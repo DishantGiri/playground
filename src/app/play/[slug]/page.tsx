@@ -135,9 +135,14 @@ export default async function PlayPage({ params }: PageProps) {
     }
   }
 
-  let activity = await prisma.activity.findUnique({
-    where: { slug },
-  });
+  let activity = null;
+  try {
+    activity = await prisma.activity.findUnique({
+      where: { slug },
+    });
+  } catch {
+    activity = null;
+  }
 
   // Graceful fallback to static definition if not seeded in DB
   if (!activity) {

@@ -116,6 +116,8 @@ export function getActivityIcon(slug: string, className = "w-6 h-6") {
       return <Music className={`${className} text-[#BEF43E]`} />;
     case "color-switch-challenge":
       return <Compass className={`${className} text-[#38BDF8]`} />;
+    case "rps-arena":
+      return <Swords className={`${className} text-[#A78BFA]`} />;
     default:
       return <ActivityIcon className={`${className} text-violet-500`} />;
   }

@@ -138,6 +138,7 @@ const ClickFrenzy = dynamic(() => import("./ClickFrenzy").then(m=>m.ClickFrenzy)
 const ShowerThoughts = dynamic(() => import("./ShowerThoughts").then(m=>m.ShowerThoughts), { ssr:false, loading:GameLoadFallback });
 const DadJokes = dynamic(() => import("./DadJokes").then(m=>m.DadJokes), { ssr:false, loading:GameLoadFallback });
 const PersonalityArchetype = dynamic(() => import("./PersonalityArchetype").then(m=>m.PersonalityArchetype), { ssr:false, loading:GameLoadFallback });
+const SoloRpsArena = dynamic(() => import("./SoloRpsArena").then(m=>m.SoloRpsArena), { ssr:false, loading:GameLoadFallback });
 export function ArcadeGameRenderer({ slug }: { slug: string }) {
   const [retryKey, setRetryKey] = React.useState(0);
 
@@ -213,6 +214,8 @@ export function ArcadeGameRenderer({ slug }: { slug: string }) {
         return <DadJokes key={retryKey} activitySlug={slug} />;
       case "personality-archetype":
         return <PersonalityArchetype key={retryKey} activitySlug={slug} />;
+      case "rps-arena":
+        return <SoloRpsArena key={retryKey} activitySlug={slug} />;
       default:
         return <ReactionTest key={retryKey} activitySlug={slug} />;
     }
