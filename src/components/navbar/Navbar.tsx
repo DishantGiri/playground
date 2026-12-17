@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { useSession, signOut } from "next-auth/react";
@@ -109,13 +110,23 @@ export function Navbar() {
                 <span>Explore</span>
               </Link>
               <div className="h-4 w-px bg-[#2C303A]" />
-              <Link href="/" className="flex items-center gap-2" aria-label="Bored? Home">
-                <span className="w-7 h-7 rounded-lg bg-[#C1FA38] text-[#0C0E13] font-display font-bold text-sm flex items-center justify-center">
-                  B
-                </span>
-                <span className="font-display font-bold text-sm text-white hidden sm:inline">
-                  Bored?
-                </span>
+              <Link href="/" className="flex items-center gap-2 shrink-0" aria-label="Bored? Home">
+                <Image
+                  src="/images/bored-alien-mark.png"
+                  alt="Bored?"
+                  width={512}
+                  height={512}
+                  className="h-7 w-7 object-contain sm:hidden"
+                  priority
+                />
+                <Image
+                  src="/images/bored-logo.png"
+                  alt="Bored?"
+                  width={1932}
+                  height={376}
+                  className="hidden sm:block h-7 w-auto object-contain"
+                  priority
+                />
               </Link>
             </div>
 
@@ -177,15 +188,17 @@ export function Navbar() {
           <div className="flex items-center gap-6 min-w-0">
             <Link
               href="/"
-              className="flex items-center gap-2.5 group min-h-[44px] shrink-0"
+              className="flex items-center group min-h-[44px] shrink-0"
               aria-label="Bored? Home"
             >
-              <div className="w-8 h-8 rounded-xl bg-[#C1FA38] text-[#0C0E13] flex items-center justify-center font-display font-extrabold text-base group-hover:bg-[#D0FC65] transition-colors">
-                B
-              </div>
-              <span className="font-display font-bold text-lg tracking-tight text-white">
-                Bored<span className="text-[#C1FA38]">?</span>
-              </span>
+              <Image
+                src="/images/bored-logo.png"
+                alt="Bored?"
+                width={1932}
+                height={376}
+                className="h-7 sm:h-8 w-auto object-contain transition-transform duration-150 group-hover:scale-[1.03]"
+                priority
+              />
             </Link>
 
             <nav className="hidden md:flex items-center gap-1 h-16" aria-label="Main navigation">

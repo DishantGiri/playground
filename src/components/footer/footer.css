@@ -1,0 +1,113 @@
+/* Scoped retro-futuristic animations for the Bored? Arcade footer */
+
+@keyframes footer-grid-scroll {
+  0% {
+    background-position-y: 0px;
+  }
+  100% {
+    background-position-y: 56px;
+  }
+}
+
+@keyframes footer-globe-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes footer-barcode-scan {
+  0% {
+    transform: translateX(-12%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(112%);
+    opacity: 0;
+  }
+}
+
+@keyframes footer-glitch-nudge {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(-1.5px, 0.5px, 0);
+  }
+  50% {
+    transform: translate3d(1.5px, -0.5px, 0);
+  }
+  75% {
+    transform: translate3d(-1px, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.footer-perspective-plane {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(32, 46, 58, 0.95) 0px,
+      rgba(32, 46, 58, 0.95) 1px,
+      transparent 1px,
+      transparent 56px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(32, 46, 58, 0.95) 0px,
+      rgba(32, 46, 58, 0.95) 1px,
+      transparent 1px,
+      transparent 56px
+    );
+  background-size: 56px 56px;
+  animation: footer-grid-scroll 32s linear infinite;
+}
+
+.footer-globe-idle {
+  transition: transform 250ms ease;
+}
+
+.footer-globe-spin {
+  animation: footer-globe-spin 10s linear infinite;
+}
+
+.footer-globe-fast {
+  animation: footer-globe-spin 1.6s linear infinite;
+}
+
+.footer-barcode-laser {
+  opacity: 0;
+  transform: translateX(-12%);
+}
+
+.group:hover .footer-barcode-laser,
+.group:focus-visible .footer-barcode-laser {
+  animation: footer-barcode-scan 1.15s ease-in-out infinite;
+}
+
+.footer-social-link:hover .footer-glitch-target,
+.footer-social-link:focus-visible .footer-glitch-target {
+  animation: footer-glitch-nudge 220ms steps(2, end) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-perspective-plane,
+  .footer-globe-spin,
+  .footer-globe-fast,
+  .group:hover .footer-barcode-laser,
+  .group:focus-visible .footer-barcode-laser,
+  .footer-social-link:hover .footer-glitch-target,
+  .footer-social-link:focus-visible .footer-glitch-target {
+    animation: none !important;
+  }
+}
