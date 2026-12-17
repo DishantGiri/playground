@@ -114,11 +114,15 @@ select:focus-visible {
 }
 
 /* Dark theme harmonization for legacy solo mini-game surfaces inside PlayActivityShell */
-.game-arena-surface .bg-white {
+.game-arena-surface .bg-white,
+.game-arena-surface .bg-\[\#FFFFFF\] {
   background-color: var(--surface);
+  color: var(--text-primary);
 }
 .game-arena-surface .bg-\[\#F7F7F5\],
 .game-arena-surface .bg-\[\#F0F0ED\],
+.game-arena-surface .bg-\[\#F1F5F9\],
+.game-arena-surface .bg-\[\#F8FAFC\],
 .game-arena-surface .bg-slate-50,
 .game-arena-surface .bg-slate-100 {
   background-color: var(--surface-elevated);
@@ -133,16 +137,19 @@ select:focus-visible {
   border-color: var(--border);
 }
 .game-arena-surface .text-\[\#202124\],
+.game-arena-surface .text-\[\#0F172A\],
+.game-arena-surface .text-\[\#1E293B\],
 .game-arena-surface .text-slate-900,
 .game-arena-surface .text-slate-800,
 .game-arena-surface .text-slate-700 {
   color: var(--text-primary);
 }
 .game-arena-surface .text-\[\#6B7280\],
+.game-arena-surface .text-\[\#64748B\],
 .game-arena-surface .text-slate-600,
 .game-arena-surface .text-slate-500,
 .game-arena-surface .text-slate-400 {
-  color: var(--text-secondary);
+  color: #c3c9d8;
 }
 
 @media (prefers-reduced-motion: reduce) {

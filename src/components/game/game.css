@@ -86,16 +86,33 @@ body:has(.game-shell){overflow:hidden;padding:0}
 .intro-art{grid-row:1/5;height:100%}
 }
 
-/* Tabletop games */
-.game-shell .game-content :is(.bg-white,.bg-slate-900,.bg-slate-900\/90,.bg-\[\#171A22\]){background-color:var(--game-panel);border-color:var(--game-border)}
-.game-shell .game-content :is(.bg-slate-50,.bg-slate-100,.bg-slate-50\/70,.bg-\[\#F0F0ED\],.bg-\[\#F7F7F5\],.bg-\[\#F1F5F9\]){background:#ffffff0b;border-color:#ffffff1c;color:#edf1fc}
-.game-shell .game-content :is(.text-slate-800,.text-\[\#1E293B\],.text-\[\#0F172A\],.text-slate-900,.text-\[\#202124\]){color:#fafafa}
-.game-shell .game-content :is(.text-\[\#6B7280\],.text-\[\#64748B\],.text-slate-500,.text-slate-600,.text-slate-400){color:var(--muted)}
-.game-shell .game-content :is(.bg-\[\#FFF7ED\],.bg-\[\#EEF2FF\],.bg-\[\#F0FDF4\],.bg-amber-50,.bg-violet-50,.bg-indigo-50,.bg-emerald-50){background:color-mix(in srgb,var(--p1) 12%,var(--game-panel));border-color:var(--game-border);color:var(--p1)}
-.game-shell .game-content :is(.text-violet-700,.text-indigo-700,.text-\[\#4338CA\],.text-\[\#6366F1\],.text-violet-600,.text-indigo-600){color:var(--p1)}
-.game-shell .game-content :is(.text-amber-800,.text-\[\#F97316\],.text-\[\#C2410C\]){color:var(--p2)}
-.game-shell .game-content :is(.border-\[\#E8E8E5\],.border-\[\#F0F0ED\],.border-slate-200,.border-slate-300){border-color:var(--game-border)}
-.game-shell .game-content :is(.bg-white\/95,.bg-white\/90,.bg-white\/80){background:color-mix(in srgb,var(--game-bg) 93%,transparent)}
+/* Legacy & tabletop game dark-theme harmonization */
+.game-shell .game-content :is(.bg-white,.bg-\[\#FFFFFF\],.bg-slate-900,.bg-slate-900\/90,.bg-\[\#171A22\]){background-color:var(--game-panel);border-color:var(--game-border);color:#f8fafc}
+.game-shell .game-content :is(.bg-slate-50,.bg-slate-50\/60,.bg-slate-50\/70,.bg-slate-100,.bg-slate-100\/80,.bg-slate-200,.bg-zinc-300,.bg-\[\#F8FAFC\],.bg-\[\#F0F0ED\],.bg-\[\#F7F7F5\],.bg-\[\#F1F5F9\],.bg-\[\#E8E8E5\],.bg-\[\#D1D5DB\]){background-color:rgba(255,255,255,0.06);border-color:var(--game-border);color:#edf1fc}
+.game-shell .game-content :is(.hover\:bg-slate-50,.hover\:bg-slate-100,.hover\:bg-slate-200,.hover\:bg-\[\#F0F0ED\],.hover\:bg-\[\#E8E8E5\],.hover\:bg-\[\#D1D5DB\]):hover:not(:disabled){background-color:rgba(255,255,255,0.12);color:#ffffff}
+.game-shell .game-content :is(.bg-\[\#EEF2FF\],.bg-\[\#EEF2FF\]\/50,.bg-\[\#E0E7FF\],.bg-\[\#F0F9FF\],.bg-violet-50,.bg-violet-50\/20,.bg-violet-50\/30,.bg-violet-50\/50,.bg-violet-50\/60,.bg-violet-50\/80,.bg-violet-100,.bg-indigo-50,.bg-indigo-100,.bg-purple-50,.bg-purple-100,.bg-blue-50,.bg-sky-50,.bg-sky-100,.bg-cyan-50,.bg-teal-50,.bg-teal-100,.hover\:bg-\[\#EEF2FF\]:hover,.hover\:bg-\[\#EEF2FF\]\/50:hover,.hover\:bg-violet-50:hover,.hover\:bg-violet-50\/50:hover,.hover\:bg-violet-100:hover){background-color:color-mix(in srgb,var(--p1) 16%,var(--game-panel));border-color:color-mix(in srgb,var(--p1) 36%,var(--game-border));color:var(--p1)}
+.game-shell .game-content :is(.bg-\[\#FFF7ED\],.bg-\[\#FFFBEB\],.bg-\[\#FFEDD5\],.bg-\[\#FEF3C7\],.bg-amber-50,.bg-amber-100,.bg-orange-50,.bg-orange-100,.bg-yellow-50,.hover\:bg-\[\#FFEDD5\]:hover,.hover\:bg-amber-100:hover){background-color:color-mix(in srgb,var(--p2) 15%,var(--game-panel));border-color:color-mix(in srgb,var(--p2) 38%,var(--game-border));color:var(--p2)}
+.game-shell .game-content :is(.bg-\[\#F0FDF4\],.bg-\[\#DCFCE7\],.bg-emerald-50,.bg-emerald-50\/70,.bg-emerald-100,.bg-lime-50,.hover\:bg-\[\#DCFCE7\]:hover){background-color:color-mix(in srgb,#22c55e 16%,var(--game-panel));border-color:color-mix(in srgb,#22c55e 40%,var(--game-border));color:#4ade80}
+.game-shell .game-content :is(.bg-\[\#FEF2F2\],.bg-\[\#FEE2E2\],.bg-rose-50,.bg-rose-50\/70,.bg-rose-100,.bg-red-50,.bg-red-100,.bg-pink-50,.bg-pink-50\/30){background-color:color-mix(in srgb,#f43f5e 18%,var(--game-panel));border-color:color-mix(in srgb,#f43f5e 44%,var(--game-border));color:#fda4af}
+.game-shell .game-content :is(.bg-white\/95,.bg-white\/90,.bg-white\/80,.bg-white\/70,.bg-slate-50\/80){background-color:color-mix(in srgb,var(--game-bg) 94%,transparent);color:#f8fafc}
+.game-shell .game-content :is(.text-\[\#0F172A\],.text-\[\#1E293B\],.text-\[\#202124\],.text-slate-900,.text-slate-800,.text-slate-700,.text-\[\#4B5563\]){color:#f8fafc}
+.game-shell .game-content :is(.text-\[\#6B7280\],.text-\[\#64748B\],.text-slate-600,.text-slate-500,.text-slate-400,.text-zinc-500){color:#c4cad8}
+.game-shell .game-content :is(.text-violet-600,.text-violet-700,.text-violet-800,.text-violet-900,.text-indigo-600,.text-indigo-700,.text-indigo-800,.text-purple-600,.text-purple-700,.text-purple-800,.text-pink-600,.text-pink-700,.text-\[\#4338CA\],.text-\[\#4F46E5\],.text-\[\#6366F1\]){color:var(--p1)}
+.game-shell .game-content :is(.text-blue-600,.text-blue-700,.text-sky-600,.text-sky-700,.text-sky-800,.text-cyan-600,.text-\[\#0284C7\],.text-\[\#2563EB\]){color:#7dd3fc}
+.game-shell .game-content :is(.text-emerald-600,.text-emerald-700,.text-emerald-800,.text-emerald-950,.text-teal-600,.text-teal-700,.text-teal-800,.text-lime-600,.text-\[\#16A34A\],.text-\[\#15803D\]){color:#4ade80}
+.game-shell .game-content :is(.text-amber-600,.text-amber-700,.text-amber-800,.text-amber-950,.text-orange-600,.text-orange-700,.text-orange-800,.text-yellow-600,.text-yellow-700,.text-\[\#F97316\],.text-\[\#C2410C\]){color:var(--p2)}
+.game-shell .game-content :is(.text-rose-600,.text-rose-700,.text-rose-800,.text-rose-950,.text-red-700,.text-red-800){color:#fda4af}
+.game-shell .game-content :is(.border-\[\#E8E8E5\],.border-\[\#E2E8F0\],.border-\[\#D1D5DB\],.border-\[\#F0F0ED\],.border-\[\#E0E7FF\],.border-\[\#C7D2FE\],.border-\[\#DCFCE7\],.border-\[\#FEE2E2\],.border-\[\#FEF3C7\],.border-\[\#FFEDD5\],.border-slate-100,.border-slate-200,.border-slate-200\/90,.border-slate-300,.border-indigo-100,.border-indigo-200,.border-violet-100,.border-violet-200,.border-violet-300,.border-emerald-200,.border-rose-200,.border-amber-200,.border-amber-300,.border-orange-200,.border-orange-300,.border-sky-200,.border-blue-200,.border-cyan-200,.border-teal-200,.border-purple-200,.border-red-200,.border-yellow-200,.border-lime-200,.border-pink-300){border-color:var(--game-border)}
+/* High-contrast Sudoku cell states across all GameShell themes */
+.game-shell[data-slug=sudoku] [data-square="plain"]{background-color:color-mix(in srgb,var(--game-bg) 52%,#111827)}
+.game-shell[data-slug=sudoku] [data-square="plain"]:hover{background-color:color-mix(in srgb,var(--p1) 10%,#182132)}
+.game-shell[data-slug=sudoku] [data-square="near"]{background-color:color-mix(in srgb,var(--p1) 11%,#192234)}
+.game-shell[data-slug=sudoku] [data-square="same"]{background-color:color-mix(in srgb,var(--p1) 26%,#0d1626);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--p1) 72%,white);color:#ffffff!important}
+.game-shell[data-slug=sudoku] [data-square="selected"]{background-color:var(--p1)!important;color:#090b10!important;box-shadow:inset 0 0 0 2px #ffffffaa}
+.game-shell[data-slug=sudoku] [data-square="error"]{background-color:color-mix(in srgb,#f43f5e 28%,#180f18);color:#fecdd3!important;box-shadow:inset 0 0 0 1.5px #fb7185}
+.game-shell[data-slug=sudoku] [data-square][data-given="true"]:not([data-square="selected"]):not([data-square="error"]){color:#ffffff}
+.game-shell[data-slug=sudoku] [data-square][data-given="false"]:not([data-square="selected"]):not([data-square="error"]):not([data-square="same"]){color:var(--p1)}
+.game-shell[data-slug=sudoku] [data-square="selected"] *{color:#090b10!important}
 .game-shell .game-content button:not(:disabled):hover{filter:brightness(1.13)}
 .game-shell :is(.board-tools,.board-layout){width:min(100%,1040px);margin-inline:auto}
 .game-shell .board-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:6px;gap:4px;background:#111420b0}

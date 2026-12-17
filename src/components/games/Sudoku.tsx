@@ -485,8 +485,8 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
                 onClick={() => startNewPuzzle(d)}
                 className={`px-2.5 sm:px-3 py-1.5 rounded-lg uppercase tracking-wider text-[10px] sm:text-[11px] transition-all cursor-pointer ${
                   difficulty === d
-                    ? "bg-[#202124] text-white shadow-xs font-black"
-                    : "text-[#6B7280] hover:text-[#202124]"
+                    ? "bg-[var(--p1)] text-[#090B10] shadow-xs font-black"
+                    : "text-[#C4CAD8] hover:text-white"
                 }`}
               >
                 {d}
@@ -524,26 +524,26 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
           
           {/* LEFT COLUMN: 9x9 Sudoku Board (Matching User's Left Box) */}
           <div className="flex-1 w-full max-w-[430px] sm:max-w-[450px]">
-            <div className="relative bg-white border-2 border-[#1E293B] rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-md aspect-square w-full">
+            <div className="relative bg-[var(--game-panel)] border-2 border-[#64748B]/70 rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-md aspect-square w-full">
               {/* Paused Overlay */}
               {isPaused && (
                 <div className="absolute inset-0 bg-white/95 backdrop-blur-md rounded-2xl sm:rounded-3xl flex flex-col items-center justify-center p-6 text-center space-y-4 z-20 animate-in fade-in">
                   <div className="w-14 h-14 rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600 shadow-sm">
                     <Pause className="w-7 h-7" />
                   </div>
-                  <h3 className="text-xl font-black text-[#202124]">Game Paused</h3>
-                  <p className="text-xs text-[#6B7280]">Take a breather! Board is concealed while paused.</p>
+                  <h3 className="text-xl font-black text-white">Game Paused</h3>
+                  <p className="text-xs text-[#C4CAD8]">Take a breather! Board is concealed while paused.</p>
                   <button
                     onClick={() => setIsPaused(false)}
-                    className="px-6 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-2"
+                    className="px-6 py-2.5 rounded-xl bg-[var(--p1)] text-[#090B10] font-extrabold text-xs shadow-md transition-all active:scale-95 cursor-pointer flex items-center gap-2"
                   >
-                    <Play className="w-3.5 h-3.5 fill-white" />
+                    <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Resume Game</span>
                   </button>
                 </div>
               )}
 
-              <div className="grid grid-cols-9 grid-rows-9 w-full h-full border border-[#1E293B] rounded-xl overflow-hidden bg-slate-100">
+              <div className="grid grid-cols-9 grid-rows-9 w-full h-full border-2 border-[#94A3B8]/65 rounded-xl overflow-hidden bg-[#0E1522]">
                 {currentGrid.map((row, r) =>
                   row.map((val, c) => {
                     const isInitial = initialGrid[r][c] !== 0;
@@ -556,48 +556,40 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
                     const isSameNum = selectedNumber !== null && val === selectedNumber;
                     const hasConflict = conflicts.has(`${r}-${c}`);
 
-                    // 3x3 Block borders
+                    // Crisp visible 3x3 block dividers and subtle cell gridlines
                     const borderBottom =
                       (r + 1) % 3 === 0 && r !== 8
-                        ? "border-b-[2.5px] border-b-[#1E293B]"
-                        : "border-b border-[#E2E8F0]";
+                        ? "border-b-[2.5px] border-b-[#94A3B8]/65"
+                        : "border-b border-b-[#334155]/65";
                     const borderRight =
                       (c + 1) % 3 === 0 && c !== 8
-                        ? "border-r-[2.5px] border-r-[#1E293B]"
-                        : "border-r border-[#E2E8F0]";
+                        ? "border-r-[2.5px] border-r-[#94A3B8]/65"
+                        : "border-r border-r-[#334155]/65";
 
                     return (
                       <div
-                        data-square={isSelected?"selected":hasConflict?"error":isSameNum?"same":isSameRowOrCol||isSameBox?"near":"plain"} data-given={isInitial} key={`${r}-${c}`}
+                        data-square={isSelected?"selected":hasConflict?"error":isSameNum?"same":isSameRowOrCol||isSameBox?"near":"plain"}
+                        data-given={isInitial}
+                        key={`${r}-${c}`}
                         onClick={() => {
                           sound.playClick();
                           setSelectedCell([r, c]);
                         }}
-                        className={`relative flex items-center justify-center font-bold text-base sm:text-lg cursor-pointer transition-all ${borderBottom} ${borderRight} ${
+                        className={`relative flex items-center justify-center font-bold text-base sm:text-lg cursor-pointer transition-colors ${borderBottom} ${borderRight} ${
                           isSelected
-                            ? "bg-[#4F46E5] text-white shadow-inner font-black z-10"
+                            ? "font-black z-10"
                             : hasConflict
-                            ? "bg-rose-100 text-rose-700 font-black animate-pulse"
+                            ? "font-black animate-pulse"
                             : isSameNum
-                            ? "bg-indigo-100 text-[#4338CA] font-black"
-                            : isSameRowOrCol || isSameBox
-                            ? "bg-[#F1F5F9]"
-                            : "bg-white hover:bg-slate-50"
-                        } ${
-                          isInitial
-                            ? isSelected
-                              ? "text-white"
-                              : "text-[#0F172A]"
-                            : isSelected
-                            ? "text-white"
-                            : "text-blue-600 font-extrabold"
+                            ? "font-black"
+                            : ""
                         }`}
                       >
                         {val > 0 ? (
                           <span>{val}</span>
                         ) : notes[r][c].length > 0 ? (
                           // 3x3 Candidate notes grid inside empty cell
-                          <div className="grid grid-cols-3 grid-rows-3 w-full h-full p-0.5 text-[8px] sm:text-[9px] leading-none text-[#64748B] font-semibold pointer-events-none select-none">
+                          <div className="grid grid-cols-3 grid-rows-3 w-full h-full p-0.5 text-[8px] sm:text-[9px] leading-none text-[#A8B3C8] font-semibold pointer-events-none select-none">
                             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
                               <span key={n} className="flex items-center justify-center">
                                 {notes[r][c].includes(n) ? n : ""}
@@ -670,8 +662,8 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
                   onClick={() => setNotesMode(!notesMode)}
                   className={`flex flex-col items-center justify-center gap-1 py-2.5 rounded-xl border text-xs font-bold shadow-2xs transition-all cursor-pointer ${
                     notesMode
-                      ? "bg-[#4F46E5] text-white border-[#4F46E5] shadow-xs"
-                      : "bg-white border-[#E8E8E5] text-[#6B7280] hover:text-[#202124] hover:bg-[#F0F0ED]"
+                      ? "bg-[var(--p1)] text-[#090B10] border-[var(--p1)] shadow-xs"
+                      : "bg-white border-[#E8E8E5] text-[#C4CAD8] hover:text-white"
                   }`}
                   title="Toggle pencil candidate notes [N]"
                 >
@@ -713,10 +705,10 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
                       disabled={isNumComplete}
                       className={`group relative flex flex-col items-center justify-center py-2.5 sm:py-3 rounded-2xl border transition-all duration-150 active:scale-95 cursor-pointer select-none ${
                         isNumComplete
-                          ? "bg-[#F8FAFC] border-[#E2E8F0] text-[#94A3B8] opacity-50 cursor-default"
+                          ? "bg-[#0E1522] border-white/10 text-[#64748B] opacity-45 cursor-default"
                           : isSelectedNum
-                          ? "bg-[#4F46E5] text-white border-[#4338CA] shadow-sm ring-2 ring-indigo-400"
-                          : "bg-white border-[#E8E8E5] hover:border-[#4F46E5]/50 hover:bg-[#EEF2FF]/50 text-[#1E293B] shadow-2xs"
+                          ? "bg-[var(--p1)] text-[#090B10] border-[var(--p1)] shadow-sm ring-2 ring-[var(--p1)]/50"
+                          : "bg-[#151D2B] border-[var(--game-border)] hover:border-[var(--p1)]/60 text-white shadow-2xs"
                       }`}
                     >
                       {/* Large Number Digit */}
@@ -728,10 +720,10 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
                       <span
                         className={`text-[10px] font-bold mt-1 leading-none ${
                           isNumComplete
-                            ? "text-emerald-500 font-extrabold"
+                            ? "text-[#4ADE80] font-extrabold"
                             : isSelectedNum
-                            ? "text-indigo-200"
-                            : "text-[#64748B]"
+                            ? "text-[#090B10]/80 font-extrabold"
+                            : "text-[#B6BBCB]"
                         }`}
                       >
                         {isNumComplete ? "✓" : `${remaining} left`}
