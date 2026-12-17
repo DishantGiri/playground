@@ -7,6 +7,9 @@ import {
   handleRoomAction,
   listOpenRooms,
   matchmakeRoom,
+  cancelMatchmaking,
+  getMultiplayerStats,
+  extractRoomCode,
   MORRIS_MILLS,
   checkMorrisMillFormed,
 } from "../src/lib/multiplayerStore";
@@ -220,6 +223,94 @@ test("Multiplayer: Memory Duel grid sizing, pair counts, and card matching", () 
   let flipRes = handleRoomAction("MEM4X4", mHostToken, "flip_card", { index: 0 });
   assert.equal(flipRes.success, true);
   assert.deepEqual(flipRes.room?.memoryDuel?.flippedIndices, [0]);
+});
+
+test("Multiplayer: Room code extraction normalizes URLs, spaces, and case", () => {
+  assert.equal(extractRoomCode("  a b c 1 2 3 "), "ABC123");
+  assert.equal(extractRoomCode("https://example.com/room/4829"), "4829");
+  assert.equal(extractRoomCode("http://localhost:3000/multiplayer?room=epic77&game=connect-4"), "EPIC77");
+  assert.equal(extractRoomCode("/room/xy99"), "XY99");
+});
+
+test("Multiplayer: Lobby mode ready check, host-only start, kick, and reconnect", () => {
+  const { room, playerToken: hostToken } = createRoom(
+    "connect-4",
+    "HostA",
+    "LOBBY1",
+    { isPublic: true, lobbyMode: true },
+    { clientId: "client-host-1", avatar: "fox" }
+  );
+  assert.equal(room.status, "waiting");
+
+  const joinRes = joinRoom("LOBBY1", "GuestB", {
+    clientId: "client-guest-2",
+    avatar: "bolt",
+  });
+  assert.equal(joinRes.success, true);
+  assert.equal(joinRes.room?.status, "waiting", "Lobby mode waits for host to start");
+  const guestToken = joinRes.playerToken!;
+
+  // Same clientId rejoining does not create duplicate or fail with room full
+  const rejoinRes = joinRoom("LOBBY1", "GuestB", {
+    clientId: "client-guest-2",
+    avatar: "bolt",
+  });
+  assert.equal(rejoinRes.success, true);
+  assert.equal(rejoinRes.reconnected, true);
+  assert.equal(rejoinRes.playerToken, guestToken);
+  assert.equal(rejoinRes.room?.players.length, 2);
+
+  // Third distinct client cannot join full room
+  const fullRes = joinRoom("LOBBY1", "Intruder", { clientId: "client-3" });
+  assert.equal(fullRes.success, false);
+
+  // Non-host cannot start game
+  const nonHostStart = handleRoomAction("LOBBY1", guestToken, "start_game");
+  assert.equal(nonHostStart.success, false);
+
+  // Host cannot start until guest is ready
+  const prematureStart = handleRoomAction("LOBBY1", hostToken, "start_game");
+  assert.equal(prematureStart.success, false);
+
+  // Guest readies up -> host starts game
+  const readyRes = handleRoomAction("LOBBY1", guestToken, "toggle_ready");
+  assert.equal(readyRes.success, true);
+  assert.equal(readyRes.room?.players[1].ready, true);
+
+  const startRes = handleRoomAction("LOBBY1", hostToken, "start_game");
+  assert.equal(startRes.success, true);
+  assert.equal(startRes.room?.status, "playing");
+
+  // Host leaving transfers host role and finishes active match in favor of remaining player
+  const leaveRes = handleRoomAction("LOBBY1", hostToken, "leave_room");
+  assert.equal(leaveRes.success, true);
+  assert.equal(leaveRes.room?.status, "finished");
+  assert.equal(leaveRes.room?.winner, 2);
+  assert.equal(leaveRes.room?.players[0].role, "host");
+});
+
+test("Multiplayer: /multiplayer/join URL extraction, leading zeros, cancel matchmaking, and stats", () => {
+  assert.equal(extractRoomCode("https://example.com/multiplayer/join/0429"), "0429");
+  assert.equal(extractRoomCode("/multiplayer/join/0007"), "0007");
+  assert.equal(extractRoomCode(" 0 4 2 9 "), "0429");
+
+  const statsBefore = getMultiplayerStats();
+  assert.ok(typeof statsBefore.onlinePlayers === "number");
+
+  const queued = matchmakeRoom("tic-tac-toe", "Searcher", {
+    clientId: "cid-search-cancel-1",
+  });
+  assert.equal(queued.matched, false);
+  assert.equal(queued.room.gameType, "tic-tac-toe");
+
+  const statsDuring = getMultiplayerStats();
+  assert.ok(statsDuring.onlinePlayers >= 1);
+
+  const cancelRes = cancelMatchmaking(queued.room.code, queued.playerToken);
+  assert.equal(cancelRes.success, true);
+
+  const fetched = getRoom(queued.room.code);
+  assert.ok(fetched.error, "Cancelled matchmaking room should be removed");
 });
 
 

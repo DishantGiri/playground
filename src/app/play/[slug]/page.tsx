@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { AdSlot } from "@/components/ads/AdSlot";
 import { ReactionTest } from "@/components/games/ReactionTest";
@@ -28,6 +28,8 @@ import { GuessTheCountry } from "@/components/games/GuessTheCountry";
 import { TrueOrFalse } from "@/components/games/TrueOrFalse";
 
 import { PlayActivityShell } from "@/components/layout/PlayActivityShell";
+import { ArcadeGameRenderer } from "@/components/games/ArcadeGameRenderer";
+import { getArcadeGameSpec } from "@/lib/gameRegistry";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -149,6 +151,16 @@ const FALLBACK_ACTIVITIES: Record<
 export default async function PlayPage({ params }: PageProps) {
   const { slug } = await params;
 
+  const spec = getArcadeGameSpec(slug);
+  if (spec) {
+    if (!spec.implemented) {
+      notFound();
+    }
+    if (!spec.supportedModes.includes("solo") && spec.supportedModes.includes("online")) {
+      redirect(`/multiplayer?game=${spec.id}`);
+    }
+  }
+
   let activity = await prisma.activity.findUnique({
     where: { slug },
   });
@@ -174,6 +186,24 @@ export default async function PlayPage({ params }: PageProps) {
         createdAt: new Date(),
         updatedAt: new Date(),
       };
+    } else if (spec && spec.implemented) {
+      activity = {
+        id: `arc-${spec.id}`,
+        slug: spec.id,
+        title: spec.title,
+        description: spec.objective,
+        category: spec.category,
+        type: "MINI_GAME",
+        thumbnail: spec.thumbnail,
+        difficulty: spec.difficulty,
+        estimatedTime: spec.estimatedTime,
+        points: spec.points,
+        playCount: 0,
+        rating: 4.9,
+        active: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
     } else {
       notFound();
     }
@@ -181,6 +211,10 @@ export default async function PlayPage({ params }: PageProps) {
 
   // Render appropriate game based on slug
   const renderGameComponent = () => {
+    if (spec && spec.implemented && spec.supportedModes.includes("solo")) {
+      return <ArcadeGameRenderer slug={activity.slug} />;
+    }
+
     switch (activity.slug) {
       // 11 Master Platform Games
       case "dots-and-boxes":

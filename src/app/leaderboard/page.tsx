@@ -1,167 +1,251 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Trophy, Flame, Crown, Medal, Award, Loader2 } from "lucide-react";
-import { formatNumber } from "@/lib/utils";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
+import { RotateCcw, Trophy } from "lucide-react";
+import {
+  LeaderboardEntry,
+  LeaderboardPeriod,
+  UnrankedPlayerInfo,
+} from "@/lib/leaderboard";
+import { LeaderboardHeader } from "@/components/leaderboard/LeaderboardHeader";
+import { WinnerPodium } from "@/components/leaderboard/WinnerPodium";
+import { PersonalRankCard } from "@/components/leaderboard/PersonalRankCard";
+import { LeaderboardTable } from "@/components/leaderboard/LeaderboardTable";
+import { PlayerProfileDialog } from "@/components/leaderboard/PlayerProfileDialog";
+import { LeaderboardSkeleton } from "@/components/leaderboard/LeaderboardSkeleton";
+
+interface LeaderboardApiResponse {
+  period: LeaderboardPeriod;
+  resetsAt: string | null;
+  totalPlayers: number;
+  topThree: LeaderboardEntry[];
+  tableEntries: LeaderboardEntry[];
+  hasMore: boolean;
+  currentUserRank: LeaderboardEntry | null;
+  unrankedUser: UnrankedPlayerInfo | null;
+  games: { slug: string; title: string }[];
+}
 
 export default function LeaderboardPage() {
-  const [period, setPeriod] = useState<"global" | "weekly" | "monthly">("global");
-  const [data, setData] = useState<any>(null);
+  const [period, setPeriod] = useState<LeaderboardPeriod>("global");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedGame, setSelectedGame] = useState("");
+  const [page, setPage] = useState(1);
+
+  const [topThree, setTopThree] = useState<LeaderboardEntry[]>([]);
+  const [tableEntries, setTableEntries] = useState<LeaderboardEntry[]>([]);
+  const [totalPlayers, setTotalPlayers] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [resetsAt, setResetsAt] = useState<string | null>(null);
+  const [currentUserRank, setCurrentUserRank] = useState<LeaderboardEntry | null>(null);
+  const [unrankedUser, setUnrankedUser] = useState<UnrankedPlayerInfo | null>(null);
+  const [games, setGames] = useState<{ slug: string; title: string }[]>([]);
+
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+  const [highlightedUserId, setHighlightedUserId] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    fetchLeaderboard();
-  }, [period]);
+    const id = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 180);
+    return () => clearTimeout(id);
+  }, [search]);
 
-  const fetchLeaderboard = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch(`/api/leaderboard?period=${period}`);
-      const json = await res.json();
-      setData(json);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  const fetchBoard = useCallback(
+    async (targetPage: number, append: boolean) => {
+      if (abortRef.current) abortRef.current.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+
+      if (append) setLoadingMore(true);
+      else setLoading(true);
+      setError("");
+
+      try {
+        const params = new URLSearchParams({
+          period,
+          page: String(targetPage),
+          limit: "25",
+        });
+        if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+        if (selectedGame) params.set("game", selectedGame);
+
+        const res = await fetch(`/api/leaderboard?${params.toString()}`, {
+          signal: ctrl.signal,
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Failed to load leaderboard");
+        const json: LeaderboardApiResponse = await res.json();
+
+        setTopThree(json.topThree || []);
+        setTableEntries((prev) =>
+          append ? [...prev, ...(json.tableEntries || [])] : json.tableEntries || []
+        );
+        setTotalPlayers(json.totalPlayers || 0);
+        setHasMore(Boolean(json.hasMore));
+        setResetsAt(json.resetsAt || null);
+        setCurrentUserRank(json.currentUserRank || null);
+        setUnrankedUser(json.unrankedUser || null);
+        setGames(json.games || []);
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") return;
+        setError("Unable to load rankings right now. Please retry.");
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [period, debouncedSearch, selectedGame]
+  );
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchBoard(1, false);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [fetchBoard]);
+
+  const handlePeriodChange = (next: LeaderboardPeriod) => {
+    setPeriod(next);
+    setPage(1);
   };
 
-  const getRankBadge = (rank: number) => {
-    if (rank === 1) {
-      return (
-        <div className="w-8 h-8 rounded-xl bg-[#FFF7ED] border border-[#FFEDD5] flex items-center justify-center text-[#F97316] shadow-2xs">
-          <Crown className="w-4 h-4 fill-[#F97316] text-[#F97316]" />
-        </div>
-      );
+  const handleGameChange = (slug: string) => {
+    setSelectedGame(slug);
+    setPage(1);
+  };
+
+  const handleLoadMore = () => {
+    const nextPage = page + 1;
+    setPage(nextPage);
+    void fetchBoard(nextPage, true);
+  };
+
+  const handleJumpToMyRank = () => {
+    if (!currentUserRank) return;
+    const el = document.querySelector(`[data-rank-id="${currentUserRank.id}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedUserId(currentUserRank.id);
+      setTimeout(() => setHighlightedUserId(null), 2200);
+    } else if (currentUserRank.rank <= 3) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
-    if (rank === 2) {
-      return (
-        <div className="w-8 h-8 rounded-xl bg-[#F0F0ED] border border-[#E8E8E5] flex items-center justify-center text-[#6B7280] shadow-2xs">
-          <Medal className="w-4 h-4 text-[#6B7280]" />
-        </div>
-      );
-    }
-    if (rank === 3) {
-      return (
-        <div className="w-8 h-8 rounded-xl bg-[#FFFBEB] border border-[#FEF3C7] flex items-center justify-center text-[#D97706] shadow-2xs">
-          <Award className="w-4 h-4 text-[#D97706]" />
-        </div>
-      );
-    }
-    return (
-      <span className="text-xs font-black text-[#6B7280] font-mono">
-        #{rank}
-      </span>
-    );
   };
 
   return (
-    <div className="w-full min-w-0 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Header */}
-      <div className="space-y-2">
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FFF7ED] border border-[#FFEDD5] text-[#C2410C] text-xs font-bold">
-          <Trophy className="w-3.5 h-3.5 text-[#F97316]" />
-          <span>Hall of Fame</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-black text-[#202124] tracking-tight">
-          Global Leaderboard
-        </h1>
-        <p className="text-xs sm:text-sm text-[#6B7280]">
-          Compete against players worldwide by playing mini-games, acing quizzes, and maintaining daily streaks.
-        </p>
-      </div>
+    <div className="min-h-[calc(100dvh-4rem)] w-full bg-[#0B0D12]">
+      <div className="w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* 1. Compact Competitive Header */}
+        <LeaderboardHeader
+          period={period}
+          onPeriodChange={handlePeriodChange}
+          resetsAt={resetsAt}
+        />
 
-      {/* Tabs */}
-      <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-white border border-[#E8E8E5] max-w-sm">
-        <button
-          onClick={() => setPeriod("global")}
-          className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-            period === "global"
-              ? "bg-[#6366F1] text-white border-[#6366F1] shadow-xs"
-              : "bg-white text-[#6B7280] border-transparent hover:text-[#202124] hover:bg-[#F0F0ED]"
-          }`}
-        >
-          All-Time
-        </button>
-        <button
-          onClick={() => setPeriod("weekly")}
-          className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-            period === "weekly"
-              ? "bg-[#6366F1] text-white border-[#6366F1] shadow-xs"
-              : "bg-white text-[#6B7280] border-transparent hover:text-[#202124] hover:bg-[#F0F0ED]"
-          }`}
-        >
-          This Week
-        </button>
-        <button
-          onClick={() => setPeriod("monthly")}
-          className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-            period === "monthly"
-              ? "bg-[#6366F1] text-white border-[#6366F1] shadow-xs"
-              : "bg-white text-[#6B7280] border-transparent hover:text-[#202124] hover:bg-[#F0F0ED]"
-          }`}
-        >
-          This Month
-        </button>
-      </div>
-
-      {/* Leaderboard List */}
-      {loading ? (
-        <div className="py-20 flex flex-col items-center justify-center space-y-3">
-          <Loader2 className="w-8 h-8 text-[#F97316] animate-spin" />
-          <p className="text-xs text-[#6B7280]">Loading rankings...</p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {data?.leaderboard?.map((entry: any) => (
-            <div
-              key={entry.id}
-              className={`p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-4 bg-white ${
-                entry.isCurrentUser
-                  ? "border-[#6366F1] ring-2 ring-[#6366F1]/30 shadow-xs"
-                  : "border-[#E8E8E5] hover:border-[#D1D5DB]"
-              }`}
+        {loading ? (
+          <LeaderboardSkeleton />
+        ) : error ? (
+          <div className="rounded-[20px] bg-[#171A22] border border-[#F87171]/35 p-8 text-center space-y-3">
+            <p className="font-display text-lg font-bold text-white">Couldn&apos;t load rankings</p>
+            <p className="text-xs sm:text-sm text-[#A1A1AA]">{error}</p>
+            <button
+              type="button"
+              onClick={() => void fetchBoard(1, false)}
+              className="min-h-[42px] px-4 rounded-xl bg-[#BEF43E] hover:bg-[#CCFF52] text-[#0B0D12] font-display text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                <div className="w-8 text-center flex items-center justify-center shrink-0">
-                  {getRankBadge(entry.rank)}
-                </div>
-
-                <div className="w-9 h-9 rounded-xl bg-[#F0F0ED] border border-[#E8E8E5] flex items-center justify-center text-xs font-bold text-[#202124] shrink-0">
-                  {entry.name?.slice(0, 2).toUpperCase() || "US"}
-                </div>
-
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs sm:text-sm font-bold text-[#202124] truncate">
-                      {entry.name}
-                    </span>
-                    {entry.isCurrentUser && (
-                      <span className="text-[10px] font-bold text-[#6366F1] bg-[#EEF2FF] px-1.5 py-0.5 rounded">
-                        YOU
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-[#6B7280] mt-0.5">
-                    <span className="text-[#6366F1] font-semibold">Lv. {entry.level}</span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1 text-[#C2410C] font-semibold">
-                      <Flame className="w-3 h-3 fill-[#F97316] text-[#F97316]" />
-                      {entry.streak}d streak
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-right shrink-0">
-                <div className="text-sm sm:text-base font-black text-[#202124] font-mono">
-                  {formatNumber(entry.points)} <span className="text-xs font-sans text-[#F97316] font-bold">XP</span>
-                </div>
-              </div>
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          </div>
+        ) : totalPlayers === 0 ? (
+          <div className="rounded-[20px] bg-[#171A22] border border-[#2B303B] p-10 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#1D212B] border border-[#2B303B] text-[#FBBF24] flex items-center justify-center mx-auto">
+              <Trophy className="w-6 h-6" />
             </div>
-          ))}
-        </div>
-      )}
+            <h2 className="font-display text-lg font-bold text-white">
+              No rankings recorded for this period yet
+            </h2>
+            <p className="text-xs sm:text-sm text-[#A1A1AA] max-w-md mx-auto">
+              Be the first player on the board by completing a game or quiz right now.
+            </p>
+            <div className="pt-1 flex items-center justify-center gap-2.5">
+              {(selectedGame || period !== "global") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeriod("global");
+                    setSelectedGame("");
+                  }}
+                  className="min-h-[42px] px-4 rounded-xl bg-[#1D212B] hover:bg-[#242935] border border-[#2B303B] text-xs font-semibold text-white cursor-pointer"
+                >
+                  View All-Time Ranks
+                </button>
+              )}
+              <Link
+                href="/explore"
+                className="min-h-[42px] px-5 rounded-xl bg-[#BEF43E] hover:bg-[#CCFF52] text-[#0B0D12] font-display text-xs sm:text-sm font-bold inline-flex items-center"
+              >
+                Play &amp; Earn XP
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* 2. Centerpiece 3-Player Winner Podium (hidden only while searching specific text) */}
+            {!debouncedSearch.trim() && (
+              <WinnerPodium
+                topThree={topThree}
+                onSelectPlayer={(p) => setSelectedProfileId(p.id)}
+              />
+            )}
+
+            {/* 3. Personal Rank Card */}
+            <PersonalRankCard
+              currentUserRank={currentUserRank}
+              unrankedUser={unrankedUser}
+              onSelectPlayer={(id) => setSelectedProfileId(id)}
+            />
+
+            {/* 4. Search, Filters & Ranking Table */}
+            <LeaderboardTable
+              entries={tableEntries}
+              totalPlayers={totalPlayers}
+              search={search}
+              onSearchChange={setSearch}
+              selectedGame={selectedGame}
+              onGameChange={handleGameChange}
+              games={games}
+              hasCurrentUserRank={Boolean(currentUserRank)}
+              onJumpToMyRank={handleJumpToMyRank}
+              highlightedUserId={highlightedUserId}
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              onLoadMore={handleLoadMore}
+              onSelectPlayer={(p) => setSelectedProfileId(p.id)}
+              onResetFilters={() => {
+                setSearch("");
+                setDebouncedSearch("");
+                setSelectedGame("");
+              }}
+            />
+          </>
+        )}
+
+        {/* 5. Public Player Profile Preview Dialog */}
+        <PlayerProfileDialog
+          playerId={selectedProfileId}
+          onClose={() => setSelectedProfileId(null)}
+        />
+      </div>
     </div>
   );
 }

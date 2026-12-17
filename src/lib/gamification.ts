@@ -162,63 +162,122 @@ export async function awardUserPointsAndCheckAchievements(
   if (newStreak >= 7 && !alreadyUnlockedKeys.has("STREAK_7_DAYS")) {
     const ach = await prisma.achievement.findUnique({ where: { key: "STREAK_7_DAYS" } });
     if (ach) {
-      await prisma.userAchievement.create({
-        data: { userId, achievementId: ach.id },
+      await prisma.userAchievement.createMany({
+        data: [{ userId, achievementId: ach.id }],
+        skipDuplicates: true,
       });
       newUnlockedAchievements.push(ach);
     }
   }
 
-  // Check Daily Challenge progress
-  const todayChallenge = await prisma.dailyChallenge.findFirst({
+  // Ensure Today's Daily Challenge exists even if user played directly from Explore/Quiz
+  let todayChallenge = await prisma.dailyChallenge.findFirst({
     where: { dateStr: todayStr },
   });
 
-  let dailyChallengeCompleted = false;
-  if (todayChallenge) {
-    const userChallenge = await prisma.userChallenge.findUnique({
-      where: {
-        userId_challengeId: {
-          userId,
-          challengeId: todayChallenge.id,
-        },
-      },
-    });
-
-    if (!userChallenge) {
-      await prisma.userChallenge.create({
+  if (!todayChallenge) {
+    try {
+      todayChallenge = await prisma.dailyChallenge.create({
         data: {
-          userId,
-          challengeId: todayChallenge.id,
-          progress: 1,
-          completed: todayChallenge.targetCount <= 1,
+          title: "Boredom Destroyer",
+          description: "Complete 3 games or quizzes today to earn your daily reward.",
+          dateStr: todayStr,
+          targetType: "ACTIVITIES_PLAYED",
+          targetCount: 3,
+          xpReward: 150,
         },
       });
-    } else if (!userChallenge.completed) {
-      const nextProgress = userChallenge.progress + 1;
-      const isDone = nextProgress >= todayChallenge.targetCount;
-      dailyChallengeCompleted = isDone;
+    } catch {
+      todayChallenge = await prisma.dailyChallenge.findFirst({
+        where: { dateStr: todayStr },
+      });
+    }
+  }
 
-      await prisma.userChallenge.update({
-        where: { id: userChallenge.id },
+  // Atomically increment Daily Challenge progress & prevent duplicate XP payout under concurrent calls
+  let dailyChallengeCompleted = false;
+  let finalUser = updatedUser;
+
+  if (todayChallenge) {
+    const challengeRef = todayChallenge;
+    const rewardTxResult = await prisma.$transaction(async (tx) => {
+      const existing = await tx.userChallenge.findUnique({
+        where: {
+          userId_challengeId: {
+            userId,
+            challengeId: challengeRef.id,
+          },
+        },
+      });
+
+      if (!existing) {
+        const autoDone = challengeRef.targetCount <= 1;
+        await tx.userChallenge.create({
+          data: {
+            userId,
+            challengeId: challengeRef.id,
+            progress: 1,
+            completed: autoDone,
+            completedAt: autoDone ? new Date() : null,
+          },
+        });
+        if (autoDone) {
+          const fresh = await tx.user.findUnique({ where: { id: userId }, select: { points: true } });
+          const nextPts = (fresh?.points ?? updatedUser.points) + challengeRef.xpReward;
+          const nextLvl = calculateLevel(nextPts).level;
+          const leveledUser = await tx.user.update({
+            where: { id: userId },
+            data: { points: nextPts, level: nextLvl },
+          });
+          return { completedNow: true, user: leveledUser };
+        }
+        return { completedNow: false, user: null };
+      }
+
+      if (existing.completed) {
+        return { completedNow: false, user: null };
+      }
+
+      const nextProgress = existing.progress + 1;
+      const isDone = nextProgress >= challengeRef.targetCount;
+
+      // Guard against concurrent double-payout by requiring completed=false in WHERE
+      const claim = await tx.userChallenge.updateMany({
+        where: {
+          id: existing.id,
+          completed: false,
+        },
         data: {
-          progress: nextProgress,
+          progress: Math.min(nextProgress, challengeRef.targetCount),
           completed: isDone,
           completedAt: isDone ? new Date() : null,
         },
       });
 
-      if (isDone) {
-        await prisma.user.update({
+      if (isDone && claim.count === 1) {
+        const fresh = await tx.user.findUnique({ where: { id: userId }, select: { points: true } });
+        const nextPts = (fresh?.points ?? updatedUser.points) + challengeRef.xpReward;
+        const nextLvl = calculateLevel(nextPts).level;
+        const leveledUser = await tx.user.update({
           where: { id: userId },
-          data: { points: { increment: todayChallenge.xpReward } },
+          data: { points: nextPts, level: nextLvl },
         });
+        return { completedNow: true, user: leveledUser };
+      }
+
+      return { completedNow: false, user: null };
+    });
+
+    if (rewardTxResult.completedNow) {
+      dailyChallengeCompleted = true;
+      if (rewardTxResult.user) {
+        finalUser = rewardTxResult.user;
       }
     }
   }
 
   return {
-    user: updatedUser,
+    user: finalUser,
     newUnlockedAchievements,
     dailyChallengeCompleted,
   };

@@ -1,16 +1,8 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import confetti from "canvas-confetti";
-import {
-  Trophy,
-  RotateCcw,
-  Clock,
-  Sparkles,
-  CheckCircle2,
-  Eye,
-} from "lucide-react";
-import { MultiplayerRoom, MemoryCardItem } from "@/lib/multiplayerStore";
+import React, { useEffect, useState, useRef } from "react";
+import { CheckCircle2, Eye, Sparkles } from "lucide-react";
+import { MultiplayerRoom } from "@/lib/multiplayerStore";
 import { sound } from "@/lib/audio";
 
 interface Props {
@@ -18,6 +10,7 @@ interface Props {
   playerNumber: 1 | 2;
   onAction: (action: string, payload?: any) => Promise<void>;
   isSubmitting: boolean;
+  serverClockOffsetMs?: number;
 }
 
 export function OnlineMemoryDuel({
@@ -25,53 +18,36 @@ export function OnlineMemoryDuel({
   playerNumber,
   onAction,
   isSubmitting,
+  serverClockOffsetMs = 0,
 }: Props) {
   const state = room.memoryDuel;
   const isMyTurn = room.status === "playing" && state?.currentTurn === playerNumber;
-  const isWaitingForGuest = room.status === "waiting";
   const isFinished = room.status === "finished";
 
-  const me = room.players.find((p) => p.playerNumber === playerNumber);
-  const opponent = room.players.find((p) => p.playerNumber !== playerNumber);
-
-  // Local state to manage the temporary peek window for non-matching flips
   const [localFlipped, setLocalFlipped] = useState<number[]>([]);
   const [isPeekActive, setIsPeekActive] = useState<boolean>(false);
-  const peekTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Sound effects
   useEffect(() => {
     if (isMyTurn && !isPeekActive) sound.playTurnChime();
   }, [state?.currentTurn, isMyTurn, isPeekActive]);
 
   useEffect(() => {
-    if (isFinished && room.winner === playerNumber) {
-      sound.playWin();
-      confetti({ particleCount: 80, spread: 80, origin: { y: 0.6 } });
-    } else if (isFinished && room.winner && room.winner !== playerNumber) {
-      sound.playIncorrect();
-    }
-  }, [isFinished, room.winner, playerNumber]);
-
-  // Synchronize flipped indices and enforce auto-conceal countdown (1.2s)
-  useEffect(() => {
     if (!state) return;
-
     if (peekTimerRef.current) {
       clearTimeout(peekTimerRef.current);
       peekTimerRef.current = null;
     }
 
     const serverFlipped = state.flippedIndices || [];
-
-    if (serverFlipped.length > 0 && state.flipTimestamp) {
-      const elapsed = Date.now() - state.flipTimestamp;
+    if (serverFlipped.length >= 2 && state.flipTimestamp) {
+      const serverNow = Date.now() + serverClockOffsetMs;
+      const elapsed = Math.max(0, serverNow - state.flipTimestamp);
       const remaining = Math.max(0, 1200 - elapsed);
 
       if (remaining > 50) {
         setLocalFlipped(serverFlipped);
         setIsPeekActive(true);
-
         peekTimerRef.current = setTimeout(() => {
           setLocalFlipped([]);
           setIsPeekActive(false);
@@ -86,95 +62,49 @@ export function OnlineMemoryDuel({
     }
 
     return () => {
-      if (peekTimerRef.current) {
-        clearTimeout(peekTimerRef.current);
-      }
+      if (peekTimerRef.current) clearTimeout(peekTimerRef.current);
     };
-  }, [state?.flippedIndices, state?.flipTimestamp]);
+  }, [state?.flippedIndices, state?.flipTimestamp, serverClockOffsetMs]);
 
   const handleCardClick = async (index: number) => {
-    if (!isMyTurn || isSubmitting || !state || isPeekActive) return;
+    if (!isMyTurn || isSubmitting || !state || isPeekActive || isFinished) return;
     const card = state.cards[index];
     if (!card || card.matched || card.isWildcard || localFlipped.includes(index)) return;
-
     sound.playFlip();
     await onAction("flip_card", { index });
   };
 
-  if (isWaitingForGuest) {
-    return (
-      <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-sm text-center space-y-4 max-w-lg mx-auto">
-        <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto animate-pulse">
-          <Clock className="w-8 h-8" />
-        </div>
-        <h3 className="text-xl sm:text-2xl font-black text-slate-900">
-          Waiting for Opponent to Join...
-        </h3>
-        <p className="text-sm text-slate-600 max-w-md mx-auto">
-          Share your 4-digit Room Code{" "}
-          <span className="font-mono font-bold bg-violet-100 text-violet-800 px-2.5 py-1 rounded-lg border border-violet-200">
-            {room.code}
-          </span>{" "}
-          with a friend on another device!
-        </p>
-      </div>
-    );
-  }
+  if (!state) return null;
 
-  const cards = state?.cards || [];
-  const matchedCount = state ? state.p1Score + state.p2Score : 0;
-  const cols = state?.cols || (cards.length === 24 ? 6 : 4);
-  const totalPairs = state?.totalPairs || (cards.length > 0 ? Math.floor(cards.length / 2) : 12);
+  const cards = state.cards || [];
+  const matchedCount = state.p1Score + state.p2Score;
+  const cols = state.cols || (cards.length === 24 ? 6 : 4);
+  const totalPairs = state.totalPairs || Math.floor(cards.length / 2);
 
   return (
-    <div className="rounded-2xl sm:rounded-3xl border border-[#E8E8E5] bg-white p-4 sm:p-5 shadow-xs flex flex-col items-center justify-center min-h-[440px] space-y-4">
-      {/* Peek warning notification when cards are temporarily shown */}
-      {isPeekActive && (
-        <div className="w-full p-2.5 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] text-[#B45309] text-xs font-bold flex items-center justify-center gap-2 animate-pulse shadow-xs">
-          <Eye className="w-4 h-4 text-[#D97706]" />
-          <span>Memorize quickly! Cards auto-conceal in 1s...</span>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="w-full flex items-center justify-between gap-2 pb-2 border-b border-[#E8E8E5]">
-        <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#F0F0ED] border border-[#E8E8E5] text-xs font-bold text-[#202124]">
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A]" />
-          <span>
-            {matchedCount} / {totalPairs} Pairs Found
+    <div className="w-full rounded-2xl bg-[#171B24] border border-[#2A3140] p-3 sm:p-5 flex flex-col items-center gap-4">
+      <div className="w-full flex items-center justify-between text-xs">
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#10131A] border border-[#2A3140] text-[#F8FAFC] font-semibold">
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#22C55E]" />
+          <span className="font-mono">
+            {matchedCount}/{totalPairs}
           </span>
-        </div>
-
-        <span
-          className={`text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider ${
-            isFinished
-              ? "bg-purple-100 text-purple-700 border border-purple-200"
-              : isMyTurn
-              ? "bg-emerald-100 text-emerald-700 border border-emerald-200 animate-pulse"
-              : "bg-amber-100 text-amber-700 border border-amber-200"
-          }`}
-        >
-          {isFinished
-            ? room.winner === "draw"
-              ? "Match Draw!"
-              : room.winner === playerNumber
-              ? "You Won!"
-              : "Opponent Won!"
-            : isMyTurn
-            ? isPeekActive
-              ? "Memorizing..."
-              : "Your Turn — Flip 2 Cards"
-            : `Waiting for ${opponent?.name || "Opponent"}...`}
+          <span className="text-[#94A3B8]">Pairs</span>
         </span>
+
+        {isPeekActive && (
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FBBF24]/15 border border-[#FBBF24]/30 text-[#FBBF24] font-semibold">
+            <Eye className="w-3.5 h-3.5" />
+            Memorize…
+          </span>
+        )}
       </div>
 
-      {/* Dynamic Gaming Arena Board */}
+      {/* Responsive Grid: 4 cols on mobile, 6 cols on sm+ when 24 cards */}
       <div
-        className={`grid gap-1.5 sm:gap-2.5 md:gap-3 w-full mx-auto ${
+        className={`grid gap-2 sm:gap-2.5 w-full mx-auto ${
           cols === 6
-            ? "grid-cols-6 max-w-[560px]"
-            : cols === 3
-            ? "grid-cols-3 max-w-[340px]"
+            ? "grid-cols-4 sm:grid-cols-6 max-w-[560px]"
             : "grid-cols-4 max-w-[440px]"
         }`}
       >
@@ -187,51 +117,45 @@ export function OnlineMemoryDuel({
           return (
             <button
               key={card.id}
+              type="button"
               onClick={() => handleCardClick(idx)}
               disabled={!isClickable}
-              className={`aspect-[3/4] w-full select-none relative focus:outline-hidden ${
-                isClickable ? "cursor-pointer" : isMatched ? "cursor-default" : "cursor-not-allowed"
+              aria-label={isFlipped || isMatched ? card.iconKey : `Card ${idx + 1}`}
+              className={`aspect-[3/4] w-full select-none relative ${
+                isClickable ? "cursor-pointer" : "cursor-default"
               }`}
-              style={{ perspective: "1000px" }}
+              style={{ perspective: "900px" }}
             >
-              {/* 3D Card Flip Wrapper */}
               <div
-                className="w-full h-full relative transition-transform duration-350 ease-out"
+                className="w-full h-full relative transition-transform duration-300 ease-out"
                 style={{
                   transformStyle: "preserve-3d",
                   transform: isFlipped || isMatched ? "rotateY(180deg)" : "rotateY(0deg)",
                 }}
               >
-                {/* Back of Card (Face Down) */}
+                {/* Card Back */}
                 <div
-                  className={`absolute inset-0 w-full h-full rounded-xl sm:rounded-2xl border transition-all duration-200 overflow-hidden flex flex-col items-center justify-center p-1 ${
+                  className={`absolute inset-0 rounded-xl border flex items-center justify-center transition-colors ${
                     isClickable
-                      ? "border-[#6366F1]/40 bg-gradient-to-br from-[#6366F1] via-[#5457E5] to-[#4338CA] hover:border-[#F97316] hover:scale-[1.03] shadow-xs active:scale-95"
-                      : "border-[#6366F1]/30 bg-gradient-to-br from-[#6366F1] via-[#5457E5] to-[#4338CA] shadow-2xs opacity-90"
+                      ? "bg-[#202632] border-[#3B4459] hover:border-[#A3E635]"
+                      : "bg-[#171B24] border-[#2A3140] opacity-85"
                   }`}
                   style={{
                     backfaceVisibility: "hidden",
                     WebkitBackfaceVisibility: "hidden",
                   }}
                 >
-                  <div className="w-full h-full rounded-lg sm:rounded-xl border border-white/20 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.18)_0%,transparent_75%)] relative flex flex-col items-center justify-center p-1">
-                    <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-white/30 bg-white/15 flex items-center justify-center shadow-inner">
-                      <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#F97316] fill-[#F97316]" />
-                    </div>
-                    <span className="text-[6px] sm:text-[7px] font-black tracking-widest uppercase text-white/95 mt-0.5">
-                      CARD
-                    </span>
-                  </div>
+                  <Sparkles className="w-5 h-5 text-[#818CF8]" />
                 </div>
 
-                {/* Front of Card (Face Up / Revealed) */}
+                {/* Card Front */}
                 <div
-                  className={`absolute inset-0 rounded-xl sm:rounded-2xl border-2 bg-white flex flex-col items-center justify-between p-1 overflow-hidden transition-all shadow-xs ${
+                  className={`absolute inset-0 rounded-xl border-2 bg-[#10131A] flex flex-col items-center justify-between p-1.5 overflow-hidden ${
                     isMatched
                       ? card.matchedBy === 1
-                        ? "border-[#F97316] ring-2 ring-[#FFEDD5] bg-[#FFF7ED]"
-                        : "border-[#6366F1] ring-2 ring-[#EEF2FF] bg-[#EEF2FF]"
-                      : "border-[#6366F1]"
+                        ? "border-[#818CF8]"
+                        : "border-[#A3E635]"
+                      : "border-[#F8FAFC]/60"
                   }`}
                   style={{
                     backfaceVisibility: "hidden",
@@ -239,12 +163,11 @@ export function OnlineMemoryDuel({
                     transform: "rotateY(180deg)",
                   }}
                 >
-                  <div className="w-full flex justify-between items-center px-1 pt-0.5">
-                    <span className="text-[7px] font-bold text-[#9CA3AF]">#{card.id}</span>
+                  <div className="w-full flex justify-end">
                     {isMatched && (
                       <span
-                        className={`px-1 py-0.2 rounded-full text-white font-black text-[7px] flex items-center gap-0.5 ${
-                          card.matchedBy === 1 ? "bg-[#F97316]" : "bg-[#6366F1]"
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-[#090B10] ${
+                          card.matchedBy === 1 ? "bg-[#818CF8]" : "bg-[#A3E635]"
                         }`}
                       >
                         P{card.matchedBy}
@@ -252,25 +175,21 @@ export function OnlineMemoryDuel({
                     )}
                   </div>
 
-                  <div className="flex-1 w-full flex items-center justify-center relative p-1 overflow-hidden">
+                  <div className="flex-1 w-full flex items-center justify-center overflow-hidden p-0.5">
                     {card.image && (card.image.startsWith("/") || card.image.startsWith("http")) ? (
                       <img
                         src={card.image}
                         alt={card.iconKey}
-                        className={`w-full h-full object-contain pointer-events-none select-none transition-transform duration-300 ${
-                          isMatched ? "scale-90 opacity-95" : "scale-100"
-                        }`}
+                        className="w-full h-full object-contain pointer-events-none select-none"
                       />
                     ) : (
-                      <span className="text-xl sm:text-2xl drop-shadow-xs">{card.image || card.iconKey}</span>
+                      <span className="text-2xl">{card.image || card.iconKey}</span>
                     )}
                   </div>
 
-                  <div className="w-full bg-[#F7F7F5] border-t border-[#E8E8E5] py-0.5 px-0.5 text-center shrink-0">
-                    <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-wider text-[#202124] truncate block">
-                      {card.iconKey}
-                    </span>
-                  </div>
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-[#94A3B8] truncate w-full text-center">
+                    {card.iconKey}
+                  </span>
                 </div>
               </div>
             </button>

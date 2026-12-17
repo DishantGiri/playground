@@ -29,6 +29,8 @@ import {
   Swords,
   Users,
   CircleDot,
+  Crosshair,
+  Rocket,
 } from "lucide-react";
 
 export const GAME_CARD_IMAGES: Record<string, string> = {
@@ -96,6 +98,24 @@ export function getActivityIcon(slug: string, className = "w-6 h-6") {
       return <Flag className={`${className} text-emerald-500`} />;
     case "nostalgia-quiz":
       return <Tv className={`${className} text-purple-500`} />;
+    case "aim-trainer":
+      return <Crosshair className={`${className} text-[#BEF43E]`} />;
+    case "alien-escape":
+      return <Rocket className={`${className} text-[#BEF43E]`} />;
+    case "stack-tower":
+      return <Layers className={`${className} text-[#38BDF8]`} />;
+    case "gravity-switch":
+      return <Zap className={`${className} text-[#BEF43E]`} />;
+    case "blade-toss":
+      return <CircleDot className={`${className} text-[#FBBF24]`} />;
+    case "traffic-escape":
+      return <Zap className={`${className} text-[#38BDF8]`} />;
+    case "sliding-puzzle":
+      return <Layers className={`${className} text-[#818CF8]`} />;
+    case "memory-sequence":
+      return <Music className={`${className} text-[#BEF43E]`} />;
+    case "color-switch-challenge":
+      return <Compass className={`${className} text-[#38BDF8]`} />;
     default:
       return <ActivityIcon className={`${className} text-violet-500`} />;
   }

@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import confetti from "canvas-confetti";
-import { Trophy, RotateCcw, Clock, Sparkles, Layers, ShieldAlert } from "lucide-react";
-import { MultiplayerRoom } from "@/lib/multiplayerStore";
+import React, { useEffect, useState } from "react";
+import { MultiplayerRoom, MORRIS_ADJACENCY, isPartOfAnyMill } from "@/lib/multiplayerStore";
 import { sound } from "@/lib/audio";
 
 interface Props {
@@ -14,7 +12,6 @@ interface Props {
 }
 
 const POSITIONS = [
-  // Outer ring (0-7)
   { id: 0, x: 50, y: 50 },
   { id: 1, x: 250, y: 50 },
   { id: 2, x: 450, y: 50 },
@@ -23,7 +20,6 @@ const POSITIONS = [
   { id: 5, x: 250, y: 450 },
   { id: 6, x: 50, y: 450 },
   { id: 7, x: 50, y: 250 },
-  // Middle ring (8-15)
   { id: 8, x: 115, y: 115 },
   { id: 9, x: 250, y: 115 },
   { id: 10, x: 385, y: 115 },
@@ -32,7 +28,6 @@ const POSITIONS = [
   { id: 13, x: 250, y: 385 },
   { id: 14, x: 115, y: 385 },
   { id: 15, x: 115, y: 250 },
-  // Inner ring (16-23)
   { id: 16, x: 180, y: 180 },
   { id: 17, x: 250, y: 180 },
   { id: 18, x: 320, y: 180 },
@@ -46,205 +41,165 @@ const POSITIONS = [
 export function OnlineNineMensMorris({ room, playerNumber, onAction, isSubmitting }: Props) {
   const state = room.nineMensMorris;
   const isMyTurn = room.status === "playing" && state?.currentTurn === playerNumber;
-  const isWaitingForGuest = room.status === "waiting";
   const isFinished = room.status === "finished";
-
   const [selectedNode, setSelectedNode] = useState<number | null>(null);
-
-  const me = room.players.find((p) => p.playerNumber === playerNumber);
-  const opponent = room.players.find((p) => p.playerNumber !== playerNumber);
 
   useEffect(() => {
     if (isMyTurn) sound.playTurnChime();
+    setSelectedNode(null);
   }, [state?.currentTurn, isMyTurn]);
-
-  useEffect(() => {
-    if (isFinished && room.winner === playerNumber) {
-      sound.playWin();
-      confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
-    } else if (isFinished && room.winner && room.winner !== playerNumber) {
-      sound.playIncorrect();
-    }
-  }, [isFinished, room.winner, playerNumber]);
-
-  if (isWaitingForGuest) {
-    return (
-      <div className="p-8 sm:p-10 rounded-3xl bg-white border border-[#E8E8E5] shadow-xs text-center space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-600 flex items-center justify-center mx-auto animate-pulse">
-          <Clock className="w-8 h-8" />
-        </div>
-        <h3 className="text-xl sm:text-2xl font-black text-[#202124]">
-          Waiting for Opponent to Join...
-        </h3>
-        <p className="text-sm text-[#6B7280] max-w-md mx-auto">
-          Share your 4-digit Room Code{" "}
-          <span className="font-mono font-bold bg-indigo-100 text-[#4338CA] px-2.5 py-1 rounded-lg border border-[#C7D2FE]">
-            {room.code}
-          </span>{" "}
-          with a friend on another device!
-        </p>
-      </div>
-    );
-  }
 
   if (!state) return null;
 
+  const opponentNum: 1 | 2 = playerNumber === 1 ? 2 : 1;
+  const myAlive = playerNumber === 1 ? state.p1Alive : state.p2Alive;
+  const canFly = state.phase !== "place" && myAlive === 3 && state.flyAllowed;
+
+  // Determine legal target nodes when moving
+  const legalTargets = new Set<number>();
+  if (isMyTurn && state.phase !== "place" && !state.millToClaim && selectedNode !== null) {
+    if (canFly) {
+      state.board.forEach((cell, idx) => {
+        if (cell === null) legalTargets.add(idx);
+      });
+    } else {
+      (MORRIS_ADJACENCY[selectedNode] || []).forEach((n) => {
+        if (state.board[n] === null) legalTargets.add(n);
+      });
+    }
+  }
+
+  // Determine removable enemy pieces when millToClaim is active
+  const removableTargets = new Set<number>();
+  if (isMyTurn && state.millToClaim) {
+    const oppPositions = state.board
+      .map((v, i) => (v === opponentNum ? i : -1))
+      .filter((i) => i !== -1);
+    const nonMill = oppPositions.filter((i) => !isPartOfAnyMill(state.board, i, opponentNum));
+    const eligible = nonMill.length > 0 ? nonMill : oppPositions;
+    eligible.forEach((i) => removableTargets.add(i));
+  }
+
   const handleNodeClick = async (pos: number) => {
     if (!isMyTurn || isSubmitting || isFinished) return;
-    sound.playClick();
 
-    // 1. If a mill was formed, player must remove an opponent piece
     if (state.millToClaim) {
-      const targetPiece = state.board[pos];
-      const opponentNum = playerNumber === 1 ? 2 : 1;
-      if (targetPiece === opponentNum) {
+      if (removableTargets.has(pos)) {
+        sound.playClick();
         await onAction("remove_piece", { pos });
       }
       return;
     }
 
-    // 2. Placing Phase
     if (state.phase === "place") {
       if (state.board[pos] === null) {
+        sound.playClick();
         await onAction("place_piece", { pos });
       }
       return;
     }
 
-    // 3. Moving / Flying Phase
-    const currentPiece = state.board[pos];
-    if (currentPiece === playerNumber) {
-      // Select piece to move
-      setSelectedNode(pos);
-    } else if (selectedNode !== null && currentPiece === null) {
-      // Move selected piece to empty spot
+    const piece = state.board[pos];
+    if (piece === playerNumber) {
+      sound.playClick();
+      setSelectedNode((prev) => (prev === pos ? null : pos));
+    } else if (selectedNode !== null && legalTargets.has(pos)) {
+      sound.playClick();
       await onAction("move_piece", { from: selectedNode, to: pos });
       setSelectedNode(null);
     }
   };
 
-  const myHand = playerNumber === 1 ? state.p1Hand : state.p2Hand;
-  const opponentHand = playerNumber === 1 ? state.p2Hand : state.p1Hand;
+  let instruction = "Wait for opponent's move";
+  if (isFinished) {
+    instruction = room.winReason || "Match complete";
+  } else if (isMyTurn) {
+    if (state.millToClaim) instruction = "Mill formed! Tap an enemy piece to remove it.";
+    else if (state.phase === "place") instruction = "Place a piece on any empty intersection.";
+    else if (selectedNode === null)
+      instruction = canFly
+        ? "Flying active (3 pieces): Select a piece, then tap any empty spot."
+        : "Select one of your pieces to move.";
+    else instruction = "Tap a highlighted empty spot to move.";
+  }
 
   return (
-    <div className="p-4 sm:p-6 rounded-3xl bg-white border border-[#E8E8E5] shadow-xs space-y-5">
-      {/* Turn & Status Header */}
-      <div className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#F7F7F5] border border-[#E8E8E5]">
-        {/* Player 1 (White / Cyan) */}
-        <div
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border ${
-            state.currentTurn === 1
-              ? "bg-cyan-600 text-white border-cyan-700 shadow-xs"
-              : "bg-white text-[#6B7280] border-[#E8E8E5]"
-          }`}
-        >
-          <div className="w-3.5 h-3.5 rounded-full bg-cyan-200 border border-white" />
-          <div className="text-left">
-            <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">
-              {room.players[0]?.name || "P1"} {playerNumber === 1 && "(You)"}
-            </div>
-            <div className="text-xs font-black">
-              {state.p1Hand > 0 ? `${state.p1Hand} in hand` : `${state.p1Alive} active`}
-            </div>
-          </div>
-        </div>
-
-        {/* Turn Status Message */}
-        <div className="text-center">
-          <span
-            className={`text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider ${
-              state.millToClaim
-                ? "bg-amber-100 text-amber-700 border border-amber-300 animate-bounce"
-                : isMyTurn
-                ? "bg-emerald-100 text-emerald-700 border border-emerald-200 animate-pulse"
-                : "bg-slate-200 text-slate-700"
-            }`}
-          >
-            {state.millToClaim
-              ? isMyTurn
-                ? "Mill! Remove Enemy Piece"
-                : "Opponent removing piece..."
-              : isMyTurn
-              ? "Your Turn!"
-              : "Opponent's Turn"}
+    <div className="w-full rounded-2xl bg-[#171B24] border border-[#2A3140] p-3 sm:p-5 flex flex-col items-center gap-4">
+      <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-3">
+          <span className="px-2.5 py-1 rounded-xl bg-[#10131A] border border-[#2A3140] text-[#818CF8] font-mono font-bold">
+            P1: {state.p1Hand > 0 ? `${state.p1Hand} hand` : `${state.p1Alive} on board`}
+          </span>
+          <span className="px-2.5 py-1 rounded-xl bg-[#10131A] border border-[#2A3140] text-[#A3E635] font-mono font-bold">
+            P2: {state.p2Hand > 0 ? `${state.p2Hand} hand` : `${state.p2Alive} on board`}
           </span>
         </div>
-
-        {/* Player 2 (Dark / Indigo) */}
-        <div
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border ${
-            state.currentTurn === 2
-              ? "bg-indigo-600 text-white border-indigo-700 shadow-xs"
-              : "bg-white text-[#6B7280] border-[#E8E8E5]"
+        <span
+          className={`font-semibold ${
+            state.millToClaim && isMyTurn ? "text-[#FBBF24]" : "text-[#94A3B8]"
           }`}
         >
-          <div className="w-3.5 h-3.5 rounded-full bg-indigo-950 border border-white" />
-          <div className="text-left">
-            <div className="text-[10px] font-bold uppercase tracking-wider opacity-80">
-              {room.players[1]?.name || "P2"} {playerNumber === 2 && "(You)"}
-            </div>
-            <div className="text-xs font-black">
-              {state.p2Hand > 0 ? `${state.p2Hand} in hand` : `${state.p2Alive} active`}
-            </div>
-          </div>
-        </div>
+          {instruction}
+        </span>
       </div>
 
-      {/* SVG Morris Board */}
-      <div className="w-full max-w-[440px] mx-auto aspect-square bg-[#F7F7F5] rounded-3xl border border-[#E8E8E5] p-3 shadow-inner relative select-none">
-        <svg viewBox="0 0 500 500" className="w-full h-full stroke-[#334155] stroke-[3]">
-          {/* Outer Square */}
+      {/* Board */}
+      <div className="w-full max-w-[min(88vw,460px)] aspect-square bg-[#10131A] rounded-2xl border border-[#2A3140] p-3 relative select-none">
+        <svg viewBox="0 0 500 500" className="w-full h-full stroke-[#3B4459] stroke-[3]">
           <rect x="50" y="50" width="400" height="400" fill="none" rx="4" />
-          {/* Middle Square */}
           <rect x="115" y="115" width="270" height="270" fill="none" rx="4" />
-          {/* Inner Square */}
           <rect x="180" y="180" width="140" height="140" fill="none" rx="4" />
-
-          {/* Cross lines connecting rings */}
           <line x1="250" y1="50" x2="250" y2="180" />
           <line x1="250" y1="320" x2="250" y2="450" />
           <line x1="50" y1="250" x2="180" y2="250" />
           <line x1="320" y1="250" x2="450" y2="250" />
         </svg>
 
-        {/* Clickable 24 Nodes */}
         {POSITIONS.map((pos) => {
           const piece = state.board[pos.id];
           const isSelected = selectedNode === pos.id;
-          const leftPercent = (pos.x / 500) * 100;
-          const topPercent = (pos.y / 500) * 100;
+          const isLegalTarget = legalTargets.has(pos.id);
+          const isRemovable = removableTargets.has(pos.id);
+          const canPlaceHere = isMyTurn && state.phase === "place" && !state.millToClaim && piece === null;
+          const canSelectMine = isMyTurn && state.phase !== "place" && !state.millToClaim && piece === playerNumber;
+          const clickable = canPlaceHere || canSelectMine || isLegalTarget || isRemovable;
 
           return (
             <button
               key={pos.id}
+              type="button"
               onClick={() => handleNodeClick(pos.id)}
-              disabled={!isMyTurn || isSubmitting || isFinished}
-              style={{ left: `${leftPercent}%`, top: `${topPercent}%` }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors cursor-pointer ${
-                piece === 1
-                  ? "w-8 h-8 sm:w-9 sm:h-9 bg-cyan-400 border-2 border-white shadow-md flex items-center justify-center font-bold text-xs text-white hover:brightness-110"
-                  : piece === 2
-                  ? "w-8 h-8 sm:w-9 sm:h-9 bg-indigo-950 border-2 border-indigo-400 shadow-md flex items-center justify-center font-bold text-xs text-white hover:brightness-125"
-                  : "w-5 h-5 sm:w-6 sm:h-6 bg-slate-300 border-2 border-white hover:bg-emerald-400 hover:ring-4 hover:ring-emerald-200/60 shadow-xs"
-              } ${isSelected ? "ring-4 ring-amber-400 animate-pulse" : ""}`}
+              disabled={!clickable || isSubmitting || isFinished}
+              aria-label={`Board node ${pos.id}`}
+              style={{
+                left: `${(pos.x / 500) * 100}%`,
+                top: `${(pos.y / 500) * 100}%`,
+              }}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full ${
+                clickable ? "cursor-pointer" : "cursor-default"
+              }`}
             >
-              {piece === 1 && "P1"}
-              {piece === 2 && "P2"}
+              <span
+                className={`rounded-full transition-all flex items-center justify-center font-mono text-[10px] font-bold ${
+                  piece === 1
+                    ? "w-7 h-7 sm:w-8 sm:h-8 bg-[#818CF8] text-[#090B10] border-2 border-[#F8FAFC] shadow-md"
+                    : piece === 2
+                    ? "w-7 h-7 sm:w-8 sm:h-8 bg-[#A3E635] text-[#090B10] border-2 border-[#F8FAFC] shadow-md"
+                    : isLegalTarget
+                    ? "w-5 h-5 bg-[#A3E635]/40 border-2 border-[#A3E635]"
+                    : canPlaceHere
+                    ? "w-4 h-4 bg-[#2A3140] border-2 border-[#94A3B8] hover:bg-[#A3E635]"
+                    : "w-3.5 h-3.5 bg-[#202632] border border-[#3B4459]"
+                } ${isSelected ? "ring-3 ring-[#FBBF24] scale-110" : ""} ${
+                  isRemovable ? "ring-3 ring-[#F87171] scale-110" : ""
+                }`}
+              >
+                {piece === 1 ? "1" : piece === 2 ? "2" : ""}
+              </span>
             </button>
           );
         })}
       </div>
-
-      {/* Completion Banner */}
-      {isFinished && (
-        <div className="p-6 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5] text-center space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-white border border-[#FFEDD5] flex items-center justify-center mx-auto text-[#F97316]">
-            <Trophy className="w-6 h-6 animate-bounce" />
-          </div>
-          <h4 className="text-xl font-black text-[#202124]">Match Over!</h4>
-          <p className="text-xs text-[#6B7280]">{room.winReason}</p>
-        </div>
-      )}
     </div>
   );
 }

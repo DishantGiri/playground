@@ -4,7 +4,8 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Dices, Lock, Mail, Loader2 } from "lucide-react";
+import { Lock, Mail } from "lucide-react";
+import { GameButton } from "@/components/ui/GameButton";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -31,117 +32,103 @@ export default function LoginPage() {
         router.push("/profile");
         router.refresh();
       }
-    } catch (err: any) {
+    } catch {
       setError("An unexpected error occurred");
     } finally {
       setLoading(false);
     }
   };
 
-  const fillDemo = (demoEmail: string, demoPass: string) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-  };
-
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-xl p-8 space-y-6">
-        {/* Brand Header */}
-        <div className="text-center space-y-3">
-          <Link href="/" className="inline-flex items-center justify-center group" aria-label="Bored">
-            <img
-              src="/logo.png"
-              alt="Bored"
-              className="h-12 w-auto object-contain group-hover:scale-105 transition-transform mx-auto"
-            />
-          </Link>
-          <h2 className="text-2xl font-black text-slate-900">Welcome Back</h2>
-          <p className="text-xs text-slate-500">
-            Sign in to track your XP, preserve daily streaks, and view achievements.
+    <div className="min-h-[calc(100dvh-4rem)] flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-[20px] bg-[#171B24] border border-[#2A3140] p-6 sm:p-8 space-y-5 shadow-2xl">
+        <div className="text-center space-y-1.5">
+          <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">Sign In</h1>
+          <p className="text-xs text-[#94A3B8]">
+            Track XP, daily streaks, and achievements across sessions.
           </p>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-center">
+          <div className="p-3 rounded-xl bg-[#F87171]/15 border border-[#F87171]/35 text-[#F87171] text-xs font-semibold text-center">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700">Email Address</label>
+            <label className="text-xs font-semibold text-[#94A3B8]">Email Address</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-violet-500 focus:bg-white transition-colors"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-xl bg-[#10131A] border border-[#2A3140] text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#A3E635]"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700">Password</label>
+            <label className="text-xs font-semibold text-[#94A3B8]">Password</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-violet-500 focus:bg-white transition-colors"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-xl bg-[#10131A] border border-[#2A3140] text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#A3E635]"
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-violet-600 hover:bg-violet-700 active:scale-98 transition-all shadow-md shadow-violet-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Sign In</span>}
-          </button>
+          <GameButton type="submit" variant="primary" size="lg" fullWidth loading={loading}>
+            Sign In
+          </GameButton>
         </form>
 
-        {/* Demo Accounts Quick-Fill */}
-        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-          <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">
-            Quick Demo Logins:
+        <div className="p-3.5 rounded-xl bg-[#10131A] border border-[#2A3140] space-y-2">
+          <span className="text-[10px] uppercase font-semibold text-[#94A3B8] tracking-wider block">
+            Quick Demo Accounts
           </span>
           <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => fillDemo("alex@example.com", "password123")}
-              className="flex-1 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer"
+              onClick={() => {
+                setEmail("alex@example.com");
+                setPassword("password123");
+              }}
+              className="flex-1 min-h-[38px] rounded-lg bg-[#171B24] border border-[#2A3140] hover:border-[#A3E635] text-xs font-semibold text-[#F8FAFC] cursor-pointer"
             >
               Demo User
             </button>
             <button
               type="button"
-              onClick={() => fillDemo("admin@bored.app", "admin123")}
-              className="flex-1 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-[11px] font-semibold text-amber-800 border border-amber-200 transition-colors cursor-pointer"
+              onClick={() => {
+                setEmail("admin@bored.app");
+                setPassword("admin123");
+              }}
+              className="flex-1 min-h-[38px] rounded-lg bg-[#171B24] border border-[#2A3140] hover:border-[#FBBF24] text-xs font-semibold text-[#FBBF24] cursor-pointer"
             >
               Admin
             </button>
           </div>
         </div>
 
-        <div className="text-center space-y-2 pt-2">
-          <p className="text-xs text-slate-500">
-            Don&apos;t have an account?{" "}
-            <Link href="/register" className="text-violet-600 font-bold hover:underline">
+        <div className="text-center space-y-2 text-xs text-[#94A3B8]">
+          <p>
+            No account yet?{" "}
+            <Link href="/register" className="text-[#A3E635] font-semibold hover:underline">
               Sign Up
             </Link>
           </p>
-          <div>
-            <Link href="/" className="text-xs text-slate-500 hover:text-slate-800 transition-colors">
-              Continue playing as Anonymous Guest →
-            </Link>
-          </div>
+          <Link href="/" className="block hover:text-[#F8FAFC]">
+            Continue as Guest →
+          </Link>
         </div>
       </div>
     </div>

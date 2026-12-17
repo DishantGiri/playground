@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="alienSky" x1="0" y1="0" x2="0" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#190B36"/>
+      <stop offset="60%" stop-color="#2D1554"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#alienSky)"/>
+  <!-- Ringed planet -->
+  <circle cx="470" cy="105" r="46" fill="#818CF8"/>
+  <ellipse cx="470" cy="105" rx="86" ry="18" transform="rotate(-18 470 105)" stroke="#BEF43E" stroke-width="6" fill="none"/>
+  <!-- Stars -->
+  <circle cx="95" cy="65" r="3" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="170" cy="45" r="2.5" fill="#BEF43E" opacity="0.9"/>
+  <circle cx="290" cy="80" r="3" fill="#38BDF8" opacity="0.8"/>
+  <circle cx="565" cy="52" r="2.5" fill="#FFFFFF" opacity="0.7"/>
+  <!-- Distant violet mountains & crystal spires -->
+  <polygon points="0,280 110,165 230,280" fill="#231247"/>
+  <polygon points="180,280 310,145 450,280" fill="#321B63"/>
+  <polygon points="390,280 530,175 640,280" fill="#231247"/>
+  <polygon points="130,275 152,190 174,275" fill="#38BDF8" opacity="0.85"/>
+  <polygon points="505,275 524,205 544,275" fill="#BEF43E" opacity="0.75"/>
+  <!-- Surface horizon -->
+  <rect x="0" y="275" width="640" height="85" fill="#171A22"/>
+  <rect x="0" y="275" width="640" height="4" fill="#818CF8"/>
+  <!-- Lime alien explorer -->
+  <rect x="288" y="220" width="52" height="55" rx="26" fill="#BEF43E" stroke="#0B0D12" stroke-width="3.5"/>
+  <circle cx="305" cy="242" r="5" fill="#0B0D12"/>
+  <circle cx="323" cy="242" r="5" fill="#0B0D12"/>
+</svg>

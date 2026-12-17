@@ -1,8 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculateTrendingScore } from "@/lib/algorithms/trending";
+import { getImplementedOnlineGames } from "@/lib/gameRegistry";
 
 export const dynamic = "force-dynamic";
+
+const BASE_MULTIPLAYER_SLUGS = [
+  "dots-and-boxes",
+  "nine-mens-morris",
+  "connect-4",
+  "memory-game",
+  "reaction-test",
+  "number-guess",
+];
+
+function getMultiplayerSlugs(): string[] {
+  const dynamicSlugs = getImplementedOnlineGames().map((g) => g.id);
+  return Array.from(new Set([...BASE_MULTIPLAYER_SLUGS, ...dynamicSlugs]));
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -12,40 +27,55 @@ export async function GET(req: NextRequest) {
     const duration = searchParams.get("duration");
     const search = searchParams.get("search");
     const sort = searchParams.get("sort") || "trending";
-    const limit = parseInt(searchParams.get("limit") || "24");
+    const limit = parseInt(searchParams.get("limit") || "120");
     const page = parseInt(searchParams.get("page") || "1");
 
-    const where: any = { active: true };
+    const andConditions: Record<string, unknown>[] = [{ active: true }];
 
     if (category && category !== "ALL") {
       if (category === "MULTIPLAYER") {
-        where.slug = { in: ["number-guess", "reaction-test", "memory-game"] };
+        andConditions.push({ slug: { in: getMultiplayerSlugs() } });
       } else {
-        where.category = category;
+        andConditions.push({ category });
       }
     }
 
     if (difficulty && difficulty !== "ALL") {
-      where.difficulty = difficulty;
+      andConditions.push({ difficulty });
     }
 
     if (duration === "quick") {
-      where.OR = [
-        { estimatedTime: { contains: "sec" } },
-        { estimatedTime: { contains: "1 min" } },
-        { estimatedTime: { contains: "2 min" } },
-      ];
+      andConditions.push({
+        OR: [
+          { estimatedTime: { contains: "sec" } },
+          { estimatedTime: { contains: "1 min" } },
+          { estimatedTime: { contains: "2 min" } },
+        ],
+      });
+    } else if (duration === "medium") {
+      andConditions.push({
+        OR: [
+          { estimatedTime: { contains: "3 min" } },
+          { estimatedTime: { contains: "4 min" } },
+          { estimatedTime: { contains: "5 min" } },
+        ],
+      });
     }
 
     if (search && search.trim()) {
-      where.OR = [
-        { title: { contains: search.trim() } },
-        { description: { contains: search.trim() } },
-      ];
+      const q = search.trim();
+      andConditions.push({
+        OR: [
+          { title: { contains: q } },
+          { description: { contains: q } },
+          { category: { contains: q } },
+        ],
+      });
     }
 
-    let orderBy: any = undefined;
+    const where = { AND: andConditions };
 
+    let orderBy: any = undefined;
     if (sort === "most_played") {
       orderBy = { playCount: "desc" };
     } else if (sort === "highest_rated") {
@@ -57,11 +87,10 @@ export async function GET(req: NextRequest) {
     let activities = await prisma.activity.findMany({
       where,
       orderBy,
-      take: sort === "trending" ? 50 : limit,
+      take: sort === "trending" ? 100 : limit,
       skip: sort === "trending" ? 0 : (page - 1) * limit,
     });
 
-    // If sorting by trending, calculate trending score dynamically
     if (sort === "trending") {
       activities = activities
         .map((act) => ({

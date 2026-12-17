@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#121029"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <g fill="#23273A" opacity="0.55">
+    <rect x="40" y="210" width="52" height="150" rx="4"/>
+    <rect x="108" y="170" width="44" height="190" rx="4"/>
+    <rect x="488" y="185" width="48" height="175" rx="4"/>
+    <rect x="550" y="220" width="54" height="140" rx="4"/>
+  </g>
+  <!-- Bottom isometric slab -->
+  <polygon points="320,256 420,306 320,356 220,306" fill="#818CF8"/>
+  <polygon points="220,306 320,356 320,382 220,332" fill="#5B65D4"/>
+  <polygon points="420,306 320,356 320,382 420,332" fill="#434CB5"/>
+  <!-- Layer 2 -->
+  <polygon points="320,214 412,260 320,306 228,260" fill="#38BDF8"/>
+  <polygon points="228,260 320,306 320,332 228,286" fill="#0284C7"/>
+  <polygon points="412,260 320,306 320,332 412,286" fill="#0369A1"/>
+  <!-- Layer 3 -->
+  <polygon points="320,172 404,214 320,256 236,214" fill="#FB7185"/>
+  <polygon points="236,214 320,256 320,282 236,240" fill="#E11D48"/>
+  <polygon points="404,214 320,256 320,282 404,240" fill="#BE123C"/>
+  <!-- Layer 4 -->
+  <polygon points="320,130 398,169 320,208 242,169" fill="#FBBF24"/>
+  <polygon points="242,169 320,208 320,234 242,195" fill="#D97706"/>
+  <polygon points="398,169 320,208 320,234 398,195" fill="#B45309"/>
+  <!-- Sliding top lime slab -->
+  <polygon points="356,74 434,113 356,152 278,113" fill="#BEF43E"/>
+  <polygon points="278,113 356,152 356,178 278,139" fill="#84CC16"/>
+  <polygon points="434,113 356,152 356,178 434,139" fill="#65A30D"/>
+</svg>

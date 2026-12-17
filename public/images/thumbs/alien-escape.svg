@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="shipBg" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E0B3B"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+    <radialGradient id="podGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#BEF43E" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#BEF43E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#shipBg)"/>
+  <g stroke="#3B2366" stroke-width="2" opacity="0.6">
+    <rect x="80" y="45" width="480" height="270" rx="24" fill="#140A29"/>
+    <line x1="80" y1="135" x2="560" y2="135"/>
+    <line x1="80" y1="225" x2="560" y2="225"/>
+    <line x1="200" y1="45" x2="200" y2="315"/>
+    <line x1="320" y1="45" x2="320" y2="315"/>
+    <line x1="440" y1="45" x2="440" y2="315"/>
+  </g>
+  <!-- Escape Pod -->
+  <circle cx="485" cy="180" r="85" fill="url(#podGlow)"/>
+  <rect x="442" y="128" width="86" height="104" rx="18" fill="#171A22" stroke="#BEF43E" stroke-width="5"/>
+  <circle cx="485" cy="180" r="24" fill="#BEF43E" opacity="0.25" stroke="#BEF43E" stroke-width="3"/>
+  <!-- Keycard -->
+  <rect x="332" y="88" width="54" height="34" rx="8" fill="#38BDF8" stroke="#FFFFFF" stroke-width="3"/>
+  <circle cx="348" cy="105" r="5" fill="#0B0D12"/>
+  <!-- Movable Crate -->
+  <rect x="278" y="218" width="56" height="56" rx="10" fill="#818CF8" stroke="#E0E7FF" stroke-width="3"/>
+  <line x1="290" y1="230" x2="322" y2="262" stroke="#1E1B4B" stroke-width="4" stroke-linecap="round"/>
+  <line x1="322" y1="230" x2="290" y2="262" stroke="#1E1B4B" stroke-width="4" stroke-linecap="round"/>
+  <!-- Lime Alien Mascot -->
+  <ellipse cx="170" cy="216" rx="34" ry="10" fill="#000000" opacity="0.45"/>
+  <rect x="136" y="140" width="68" height="72" rx="34" fill="#BEF43E" stroke="#0B0D12" stroke-width="4"/>
+  <line x1="170" y1="140" x2="170" y2="116" stroke="#BEF43E" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="170" cy="112" r="9" fill="#BEF43E"/>
+  <circle cx="155" cy="168" r="7" fill="#0B0D12"/>
+  <circle cx="185" cy="168" r="7" fill="#0B0D12"/>
+  <circle cx="153" cy="166" r="2.2" fill="#FFFFFF"/>
+  <circle cx="183" cy="166" r="2.2" fill="#FFFFFF"/>
+  <path d="M158 188 Q170 198 182 188" stroke="#0B0D12" stroke-width="4" stroke-linecap="round" fill="none"/>
+</svg>

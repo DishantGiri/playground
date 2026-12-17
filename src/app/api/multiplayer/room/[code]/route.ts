@@ -14,13 +14,17 @@ export async function GET(req: Request, { params }: RouteParams) {
     const { room, playerNumber, error } = getRoom(code, playerToken);
 
     if (error || !room) {
-      return NextResponse.json({ success: false, error: error || "Room not found" }, { status: 404 });
+      return NextResponse.json(
+        { success: false, error: error || "Room not found. Check your code and try again." },
+        { status: 404 }
+      );
     }
 
     return NextResponse.json({
       success: true,
       room,
       playerNumber: playerNumber || null,
+      serverTime: Date.now(),
     });
   } catch (error) {
     console.error("Fetch room error:", error);
@@ -46,7 +50,7 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     const result = handleRoomAction(code, playerToken, action, payload);
 
-    if (!result.success || !result.room) {
+    if (!result.success) {
       return NextResponse.json(
         { success: false, error: result.error || "Action rejected" },
         { status: 400 }
@@ -55,7 +59,8 @@ export async function POST(req: Request, { params }: RouteParams) {
 
     return NextResponse.json({
       success: true,
-      room: result.room,
+      room: result.room || null,
+      serverTime: Date.now(),
     });
   } catch (error) {
     console.error("Handle action error:", error);

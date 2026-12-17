@@ -1,54 +1,19 @@
 import { NextResponse } from "next/server";
 import * as store from "@/lib/multiplayerStore";
-import { MultiplayerGameType } from "@/lib/multiplayerStore";
+import { MultiplayerGameType, VALID_GAME_TYPES } from "@/lib/multiplayerStore";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const gameType: MultiplayerGameType = body.gameType || "dots-and-boxes";
+    const rawGameType = body.gameType;
+    const gameType: MultiplayerGameType = VALID_GAME_TYPES.includes(rawGameType)
+      ? rawGameType
+      : "dots-and-boxes";
     const playerName: string = body.playerName || "Player 1";
+    const clientId: string | undefined = body.clientId;
+    const avatar: string | undefined = body.avatar;
 
-    let result: {
-      matched: boolean;
-      room: any;
-      playerToken: string;
-      playerNumber: 1 | 2;
-    };
-
-    if (typeof (store as any).matchmakeRoom === "function") {
-      result = (store as any).matchmakeRoom(gameType, playerName);
-    } else {
-      const openRooms = store
-        .listOpenRooms(gameType)
-        .filter((r: any) => r.gameType === gameType);
-      let joined = false;
-      let joinRes: any = null;
-
-      if (openRooms.length > 0) {
-        const target = openRooms[0];
-        joinRes = store.joinRoom(target.code, playerName);
-        if (joinRes.success && joinRes.room && joinRes.playerToken) {
-          joined = true;
-        }
-      }
-
-      if (joined && joinRes) {
-        result = {
-          matched: true,
-          room: joinRes.room,
-          playerToken: joinRes.playerToken,
-          playerNumber: 2,
-        };
-      } else {
-        const createResult = store.createRoom(gameType, playerName, undefined, { isPublic: true });
-        result = {
-          matched: false,
-          room: createResult.room,
-          playerToken: createResult.playerToken,
-          playerNumber: 1,
-        };
-      }
-    }
+    const result = store.matchmakeRoom(gameType, playerName, { clientId, avatar });
 
     return NextResponse.json({
       success: true,
@@ -56,11 +21,33 @@ export async function POST(req: Request) {
       room: result.room,
       playerToken: result.playerToken,
       playerNumber: result.playerNumber,
+      serverTime: Date.now(),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Matchmaking API error:", error);
     return NextResponse.json(
-      { success: false, error: error?.message || String(error) },
+      { success: false, error: error instanceof Error ? error.message : String(error) },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    const body = await req.json();
+    const { roomCode, playerToken } = body || {};
+    if (!roomCode || !playerToken) {
+      return NextResponse.json(
+        { success: false, error: "Missing roomCode or playerToken" },
+        { status: 400 }
+      );
+    }
+    const result = store.cancelMatchmaking(roomCode, playerToken);
+    return NextResponse.json({ success: result.success });
+  } catch (error: unknown) {
+    console.error("Cancel matchmaking error:", error);
+    return NextResponse.json(
+      { success: false, error: error instanceof Error ? error.message : String(error) },
       { status: 500 }
     );
   }

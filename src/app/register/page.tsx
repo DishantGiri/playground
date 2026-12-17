@@ -4,7 +4,8 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Dices, Lock, Mail, User, Loader2, Sparkles } from "lucide-react";
+import { Lock, Mail, User } from "lucide-react";
+import { GameButton } from "@/components/ui/GameButton";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -27,12 +28,10 @@ export default function RegisterPage() {
       });
 
       const data = await res.json();
-
       if (!res.ok) {
         throw new Error(data.error || "Failed to register");
       }
 
-      // Auto sign in
       const signInRes = await signIn("credentials", {
         email,
         password,
@@ -53,67 +52,56 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-xl p-8 space-y-6">
-        <div className="text-center space-y-3">
-          <Link href="/" className="inline-flex items-center justify-center group" aria-label="Bored">
-            <img
-              src="/logo.png"
-              alt="Bored"
-              className="h-12 w-auto object-contain group-hover:scale-105 transition-transform mx-auto"
-            />
-          </Link>
-          <h2 className="text-2xl font-black text-slate-900">Join the Platform</h2>
-          <p className="text-xs text-slate-500">
-            Create an account to start earning XP, level up, and maintain streaks.
+    <div className="min-h-[calc(100dvh-4rem)] flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-[20px] bg-[#171B24] border border-[#2A3140] p-6 sm:p-8 space-y-5 shadow-2xl">
+        <div className="text-center space-y-1.5">
+          <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">Create Account</h1>
+          <p className="text-xs text-[#94A3B8]">
+            Save XP, climb the leaderboard, and earn +50 XP welcome bonus.
           </p>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
-            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-            <span>Instant +50 XP Welcome Gift!</span>
-          </div>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold text-center">
+          <div className="p-3 rounded-xl bg-[#F87171]/15 border border-[#F87171]/35 text-[#F87171] text-xs font-semibold text-center">
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700">Display Name</label>
+            <label className="text-xs font-semibold text-[#94A3B8]">Display Name</label>
             <div className="relative">
-              <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Alex Gamer"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-violet-500 focus:bg-white transition-colors"
+                placeholder="Alex"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-xl bg-[#10131A] border border-[#2A3140] text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#A3E635]"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700">Email Address</label>
+            <label className="text-xs font-semibold text-[#94A3B8]">Email Address</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-violet-500 focus:bg-white transition-colors"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-xl bg-[#10131A] border border-[#2A3140] text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#A3E635]"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700">Password</label>
+            <label className="text-xs font-semibold text-[#94A3B8]">Password</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 required
@@ -121,23 +109,19 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-violet-500 focus:bg-white transition-colors"
+                className="w-full min-h-[46px] pl-10 pr-4 rounded-xl bg-[#10131A] border border-[#2A3140] text-sm text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#A3E635]"
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-violet-600 hover:bg-violet-700 active:scale-98 transition-all shadow-md shadow-violet-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Sign Up & Claim +50 XP</span>}
-          </button>
+          <GameButton type="submit" variant="primary" size="lg" fullWidth loading={loading}>
+            Sign Up &amp; Claim +50 XP
+          </GameButton>
         </form>
 
-        <p className="text-center text-xs text-slate-500 pt-2">
+        <p className="text-center text-xs text-[#94A3B8]">
           Already registered?{" "}
-          <Link href="/login" className="text-violet-600 font-bold hover:underline">
+          <Link href="/login" className="text-[#A3E635] font-semibold hover:underline">
             Sign In
           </Link>
         </p>

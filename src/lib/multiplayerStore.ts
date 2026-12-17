@@ -1,6 +1,16 @@
 // Server-side in-memory store for cross-device multiplayer games
 // Attached to globalThis to persist across hot reloads in Next.js development
 
+import {
+  ReactionDuelState,
+  advanceReactionDuelClock,
+  createReactionDuelState,
+  readyUpReactionRound,
+  submitReactionTap,
+} from "@/lib/games/reactionDuel";
+
+export type { ReactionDuelState };
+
 export type MultiplayerGameType =
   | "dots-and-boxes"
   | "nine-mens-morris"
@@ -16,15 +26,29 @@ export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "connect-4": "Connect 4 Duel",
   "memory-duel": "Memory Card Duel",
   "tic-tac-toe": "Tic-Tac-Toe Blitz",
-  "reaction-duel": "Reflex Tap Duel",
+  "reaction-duel": "Reaction Duel",
   "number-guess": "Number Guess Duel",
 };
 
+export const VALID_GAME_TYPES: MultiplayerGameType[] = [
+  "dots-and-boxes",
+  "nine-mens-morris",
+  "connect-4",
+  "memory-duel",
+  "tic-tac-toe",
+  "reaction-duel",
+  "number-guess",
+];
+
 export interface Player {
   id: string; // unique token for the player
+  clientId?: string; // persistent browser/device ID to prevent duplicates & enable reconnect
   name: string;
+  avatar?: string;
   role: "host" | "guest";
   playerNumber: 1 | 2;
+  ready?: boolean;
+  connected?: boolean;
   lastSeen: number;
 }
 
@@ -77,23 +101,12 @@ export interface MemoryDuelState {
   p1Score: number;
   p2Score: number;
   totalPairs: number;
-  cols: number; // number of columns (e.g. 4, 6, 8, 10, 16)
-  gridSize: string; // e.g. "4x4", "6x6", "8x8", "16x16"
-}
-
-export interface ReactionDuelState {
-  round: number;
-  targetScore: number;
-  phase: "waiting" | "ready" | "go" | "round-over";
-  goTimestamp: number | null;
-  scheduledGoTime: number | null;
-  p1TapTime: number | null; // reaction time in ms, or -1 for false start
-  p2TapTime: number | null;
-  roundWinner: 1 | 2 | "draw" | null;
+  cols: number;
+  gridSize: string;
 }
 
 export interface DotsAndBoxesState {
-  gridSize: number; // 3, 4, 5
+  gridSize: number; // 3, 4, 5, 11
   edges: string[]; // ["h-0-0", "v-1-2", ...]
   boxes: Record<string, 1 | 2>; // "r-c": 1 | 2
   currentTurn: 1 | 2;
@@ -116,6 +129,8 @@ export interface NineMensMorrisState {
 
 export interface CustomRoomOptions {
   isPublic?: boolean;
+  lobbyMode?: boolean;
+  roomName?: string;
   timerSeconds?: number;
   dotsGridSize?: number;
   memoryGridSize?: string;
@@ -134,10 +149,15 @@ export interface QuickMessage {
 
 export interface MultiplayerRoom {
   code: string;
+  name?: string;
   gameType: MultiplayerGameType;
   createdAt: number;
   lastActivity: number;
   status: "waiting" | "playing" | "finished";
+  lobbyMode?: boolean;
+  maxPlayers: number;
+  round: number;
+  turnStartedAt: number | null;
   players: Player[];
   scores: { p1: number; p2: number };
   winner: 1 | 2 | "draw" | null;
@@ -225,15 +245,145 @@ export function isPartOfAnyMill(board: (1 | 2 | null)[], pos: number, player: 1 
   return checkMorrisMillFormed(board, pos, player);
 }
 
+type RoomSubscriber = (event: { type: "room_update" | "room_closed"; room?: MultiplayerRoom; serverTime: number }) => void;
+
 declare global {
-  // eslint-disable-next-line no-var
   var __multiplayerRooms: Map<string, MultiplayerRoom> | undefined;
+  var __multiplayerSubscribers: Map<string, Set<RoomSubscriber>> | undefined;
+  var __multiplayerTimers: Map<string, ReturnType<typeof setTimeout>> | undefined;
 }
 
 const rooms: Map<string, MultiplayerRoom> =
   globalThis.__multiplayerRooms ?? new Map<string, MultiplayerRoom>();
-
 globalThis.__multiplayerRooms = rooms;
+
+const subscribers: Map<string, Set<RoomSubscriber>> =
+  globalThis.__multiplayerSubscribers ?? new Map<string, Set<RoomSubscriber>>();
+globalThis.__multiplayerSubscribers = subscribers;
+
+const activeTimers: Map<string, ReturnType<typeof setTimeout>> =
+  globalThis.__multiplayerTimers ?? new Map<string, ReturnType<typeof setTimeout>>();
+globalThis.__multiplayerTimers = activeTimers;
+
+export function clearRoomTimer(code: string) {
+  const existing = activeTimers.get(code);
+  if (existing) {
+    clearTimeout(existing);
+    activeTimers.delete(code);
+  }
+}
+
+export function subscribeToRoom(code: string, listener: RoomSubscriber): () => void {
+  const normalized = extractRoomCode(code);
+  if (!subscribers.has(normalized)) {
+    subscribers.set(normalized, new Set());
+  }
+  subscribers.get(normalized)!.add(listener);
+  return () => {
+    const set = subscribers.get(normalized);
+    if (set) {
+      set.delete(listener);
+      if (set.size === 0) {
+        subscribers.delete(normalized);
+      }
+    }
+  };
+}
+
+export function notifyRoomSubscribers(
+  code: string,
+  type: "room_update" | "room_closed" = "room_update"
+) {
+  const normalized = extractRoomCode(code);
+  const set = subscribers.get(normalized);
+  if (!set || set.size === 0) return;
+
+  const room = rooms.get(normalized);
+  const payload = {
+    type,
+    room: room ? sanitizeRoomForClient(room) : undefined,
+    serverTime: Date.now(),
+  };
+
+  for (const listener of set) {
+    try {
+      listener(payload);
+    } catch {
+      // ignore broken stream listeners
+    }
+  }
+}
+
+export function sanitizeRoomForClient(room: MultiplayerRoom): MultiplayerRoom {
+  // Never expose raw future reaction goTimestamp or secret number-guess targetNumber while playing
+  const clone: MultiplayerRoom = {
+    ...room,
+    players: room.players.map((p) => ({ ...p })),
+    scores: { ...room.scores },
+    customOptions: room.customOptions ? { ...room.customOptions } : undefined,
+    messages: [...room.messages],
+  };
+
+  if (room.reactionDuel) {
+    clone.reactionDuel = {
+      ...room.reactionDuel,
+      scheduledGoTime:
+        room.reactionDuel.phase === "ready" ? null : room.reactionDuel.scheduledGoTime,
+      pendingResolveAt:
+        room.reactionDuel.phase === "ready" || room.reactionDuel.phase === "go"
+          ? null
+          : room.reactionDuel.pendingResolveAt,
+    };
+  }
+
+  return clone;
+}
+
+/**
+ * Extract and normalize a room code from raw input or full invitation URL.
+ * Supports:
+ *   - "4829", "4 8 2 9", "epic" -> "4829", "EPIC"
+ *   - "https://example.com/room/4829" -> "4829"
+ *   - "https://example.com/multiplayer?room=4829&game=connect-4" -> "4829"
+ */
+export function extractRoomCode(raw: string): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return "";
+
+  // Check if input looks like a URL or path containing /room/, /multiplayer/join/, or ?room=
+  if (
+    trimmed.includes("://") ||
+    trimmed.includes("/room/") ||
+    trimmed.includes("/multiplayer/join/") ||
+    trimmed.includes("room=")
+  ) {
+    try {
+      const normalizedUrl = trimmed.startsWith("http")
+        ? trimmed
+        : `https://local.host${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+      const url = new URL(normalizedUrl);
+      const queryCode = url.searchParams.get("room") || url.searchParams.get("code");
+      if (queryCode) {
+        return queryCode.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8);
+      }
+      const match = url.pathname.match(/\/(?:room|multiplayer\/join)\/([A-Za-z0-9_-]+)/i);
+      if (match?.[1]) {
+        return match[1].replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8);
+      }
+    } catch {
+      const queryMatch = trimmed.match(/[?&]room=([A-Za-z0-9]+)/i);
+      if (queryMatch?.[1]) {
+        return queryMatch[1].toUpperCase().slice(0, 8);
+      }
+      const pathMatch = trimmed.match(/\/(?:room|multiplayer\/join)\/([A-Za-z0-9]+)/i);
+      if (pathMatch?.[1]) {
+        return pathMatch[1].toUpperCase().slice(0, 8);
+      }
+    }
+  }
+
+  return trimmed.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8);
+}
 
 // Generate an easy 4-digit code (e.g. 4829)
 export function generateRoomCode(): string {
@@ -247,12 +397,26 @@ export function generateRoomCode(): string {
   return Math.random().toString(36).substring(2, 6).toUpperCase();
 }
 
-// Clean rooms inactive for > 2 hours
+// Clean rooms inactive for > 2 hours & stale disconnected lobby guests (> 45s)
 function pruneStaleRooms() {
   const now = Date.now();
   for (const [code, room] of rooms.entries()) {
     if (now - room.lastActivity > 2 * 60 * 60 * 1000) {
+      clearRoomTimer(code);
       rooms.delete(code);
+      notifyRoomSubscribers(code, "room_closed");
+      continue;
+    }
+
+    // If waiting in lobby and a guest disconnected > 45s without reconnecting, free slot
+    if (room.status === "waiting" && room.players.length > 1) {
+      const before = room.players.length;
+      room.players = room.players.filter(
+        (p) => p.role === "host" || p.connected !== false || now - p.lastSeen < 45000
+      );
+      if (room.players.length !== before) {
+        notifyRoomSubscribers(code, "room_update");
+      }
     }
   }
 }
@@ -281,16 +445,7 @@ function initGameState(
       winningLine: null,
     };
   } else if (gameType === "reaction-duel") {
-    state.reactionDuel = {
-      round: 1,
-      targetScore: config?.reactionTargetScore || 3,
-      phase: "waiting",
-      goTimestamp: null,
-      scheduledGoTime: null,
-      p1TapTime: null,
-      p2TapTime: null,
-      roundWinner: null,
-    };
+    state.reactionDuel = createReactionDuelState(config?.reactionTargetScore || 3);
   } else if (gameType === "connect-4") {
     state.connectFour = {
       board: Array(42).fill(null),
@@ -383,14 +538,10 @@ export const RICH_MEMORY_ITEMS = [
   "🏰", "🏝️", "🎪", "🎭", "🧩", "🧸", "⚔️", "🔔", "🧲", "🔦",
   "🔬", "🔭", "📡", "🔋", "💻", "📱", "⌚", "🪙", "💰", "📦",
   "⏰", "⏳", "🔒", "⚙️", "🧪", "🧬", "🎈", "🪩", "🧿", "🍄",
-  "🦀", "🦞", "🦐", "🦑", "🐍", "🦎", "🦖", "🦕", "🐬", "🐳",
-  "🦈", "🐊", "🐆", "🦓", "🦍", "🐘", "🐪", "🦒", "🦘", "🐎",
-  "🐑", "🦌", "🐓", "🦚", "🦜", "🦢", "🕊️", "🐇", "🦝", "🦦",
-  "🍇", "🍉", "🍌", "🍒", "🍑", "🍍", "🥥", "🥝", "🌽", "🥕",
-  "🥨", "🥞", "🍣", "🌮", "🍿", "🍪", "🍫", "🧁", "🎂", "☕",
 ];
 
-export function generateMemoryCards(pairCount = 12, gridSize = "4x6"): MemoryCardItem[] {
+export function generateMemoryCards(pairCount = 12, _gridSize = "4x6"): MemoryCardItem[] {
+  void _gridSize;
   const count = Math.min(pairCount, CARD_IMAGE_ITEMS.length);
   const chosen = [...CARD_IMAGE_ITEMS].sort(() => Math.random() - 0.5).slice(0, count);
   const deck: MemoryCardItem[] = [];
@@ -401,7 +552,6 @@ export function generateMemoryCards(pairCount = 12, gridSize = "4x6"): MemoryCar
     deck.push({ id: idCounter++, iconKey: c.key, image: c.image, matched: false });
   });
 
-  // Supplement if more pairs needed
   if (deck.length < pairCount * 2) {
     const remainingNeeded = pairCount - Math.floor(deck.length / 2);
     const chosenEmojis = [...RICH_MEMORY_ITEMS].sort(() => Math.random() - 0.5).slice(0, remainingNeeded);
@@ -411,7 +561,6 @@ export function generateMemoryCards(pairCount = 12, gridSize = "4x6"): MemoryCar
     });
   }
 
-  // Fisher-Yates shuffle
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -420,17 +569,23 @@ export function generateMemoryCards(pairCount = 12, gridSize = "4x6"): MemoryCar
   return deck;
 }
 
+export interface CreateRoomMeta {
+  clientId?: string;
+  avatar?: string;
+}
+
 export function createRoom(
   gameType: MultiplayerGameType,
   hostName: string,
   preferredCode?: string,
-  customOptions?: CustomRoomOptions
+  customOptions?: CustomRoomOptions,
+  meta?: CreateRoomMeta
 ): { room: MultiplayerRoom; playerToken: string } {
   pruneStaleRooms();
 
   let code = "";
   if (preferredCode && preferredCode.trim().length >= 3) {
-    const sanitized = preferredCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+    const sanitized = extractRoomCode(preferredCode);
     if (sanitized.length >= 3 && !rooms.has(sanitized)) {
       code = sanitized;
     }
@@ -440,23 +595,34 @@ export function createRoom(
     code = generateRoomCode();
   }
 
+  const safeName = hostName.trim().slice(0, 20) || "Player 1";
   const playerToken = "tok_" + Math.random().toString(36).substring(2, 10);
   const host: Player = {
     id: playerToken,
-    name: hostName.trim() || "Player 1",
+    clientId: meta?.clientId,
+    name: safeName,
+    avatar: meta?.avatar || "fox",
     role: "host",
     playerNumber: 1,
+    ready: true,
+    connected: true,
     lastSeen: Date.now(),
   };
 
   const initialGameData = initGameState(gameType, 1, customOptions);
+  const lobbyMode = customOptions?.lobbyMode ?? false;
 
   const room: MultiplayerRoom = {
     code,
+    name: customOptions?.roomName?.trim() || `${safeName}'s Room`,
     gameType,
     createdAt: Date.now(),
     lastActivity: Date.now(),
     status: "waiting",
+    lobbyMode,
+    maxPlayers: 2,
+    round: 1,
+    turnStartedAt: null,
     players: [host],
     scores: { p1: 0, p2: 0 },
     winner: null,
@@ -468,34 +634,61 @@ export function createRoom(
   };
 
   rooms.set(code, room);
-  return { room, playerToken };
+  return { room: sanitizeRoomForClient(room), playerToken };
 }
 
 export function listOpenRooms(filterGameType?: MultiplayerGameType): {
   code: string;
+  name?: string;
   gameType: MultiplayerGameType;
   hostName: string;
+  hostAvatar?: string;
+  playerCount: number;
+  maxPlayers: number;
+  status: "waiting" | "playing" | "finished";
   createdAt: number;
   customOptions?: CustomRoomOptions;
 }[] {
   pruneStaleRooms();
+  const now = Date.now();
   const openRooms: {
     code: string;
+    name?: string;
     gameType: MultiplayerGameType;
     hostName: string;
+    hostAvatar?: string;
+    playerCount: number;
+    maxPlayers: number;
+    status: "waiting" | "playing" | "finished";
     createdAt: number;
     customOptions?: CustomRoomOptions;
   }[] = [];
 
   for (const room of rooms.values()) {
-    if (room.status === "waiting" && room.isPublic !== false && room.players.length === 1) {
+    const host = room.players[0];
+    const isAbandonedHost =
+      room.players.length === 1 &&
+      host &&
+      host.connected === false &&
+      now - host.lastSeen > 20000;
+    if (
+      !isAbandonedHost &&
+      room.status === "waiting" &&
+      room.isPublic !== false &&
+      room.players.length < room.maxPlayers
+    ) {
       if (filterGameType && room.gameType !== filterGameType) {
         continue;
       }
       openRooms.push({
         code: room.code,
+        name: room.name,
         gameType: room.gameType,
-        hostName: room.players[0]?.name || "Host",
+        hostName: host?.name || "Host",
+        hostAvatar: host?.avatar,
+        playerCount: room.players.length,
+        maxPlayers: room.maxPlayers,
+        status: room.status,
         createdAt: room.createdAt,
         customOptions: room.customOptions,
       });
@@ -505,9 +698,44 @@ export function listOpenRooms(filterGameType?: MultiplayerGameType): {
   return openRooms.sort((a, b) => b.createdAt - a.createdAt);
 }
 
+export function getMultiplayerStats(): {
+  onlinePlayers: number;
+  waitingRooms: number;
+  activeMatches: number;
+  openRoomsByGame: Partial<Record<MultiplayerGameType, number>>;
+} {
+  pruneStaleRooms();
+  const now = Date.now();
+  let onlinePlayers = 0;
+  let waitingRooms = 0;
+  let activeMatches = 0;
+  const openRoomsByGame: Partial<Record<MultiplayerGameType, number>> = {};
+
+  for (const room of rooms.values()) {
+    const activeInRoom = room.players.filter(
+      (p) => p.connected !== false || now - p.lastSeen < 25000
+    ).length;
+    onlinePlayers += activeInRoom;
+
+    if (room.status === "waiting" && room.isPublic !== false && room.players.length < room.maxPlayers) {
+      const host = room.players[0];
+      const isAbandoned = host && host.connected === false && now - host.lastSeen > 20000;
+      if (!isAbandoned) {
+        waitingRooms += 1;
+        openRoomsByGame[room.gameType] = (openRoomsByGame[room.gameType] || 0) + 1;
+      }
+    } else if (room.status === "playing") {
+      activeMatches += 1;
+    }
+  }
+
+  return { onlinePlayers, waitingRooms, activeMatches, openRoomsByGame };
+}
+
 export function matchmakeRoom(
   gameType: MultiplayerGameType,
-  playerName: string
+  playerName: string,
+  meta?: CreateRoomMeta
 ): {
   matched: boolean;
   room: MultiplayerRoom;
@@ -515,28 +743,42 @@ export function matchmakeRoom(
   playerNumber: 1 | 2;
 } {
   pruneStaleRooms();
-  // 1. Search for waiting room of THIS SPECIFIC GAME ONLY
+  const now = Date.now();
+  // Search for waiting public room of THIS SPECIFIC GAME ONLY (avoid matching with self or stale host)
   for (const room of rooms.values()) {
+    const isSameClient =
+      meta?.clientId && room.players.some((p) => p.clientId === meta.clientId);
+    const host = room.players[0];
+    const isAbandonedHost = host && host.connected === false && now - host.lastSeen > 15000;
     if (
+      !isSameClient &&
+      !isAbandonedHost &&
       room.gameType === gameType &&
       room.status === "waiting" &&
       room.isPublic !== false &&
-      room.players.length === 1
+      room.players.length === 1 &&
+      !room.lobbyMode
     ) {
-      const joinResult = joinRoom(room.code, playerName);
+      const joinResult = joinRoom(room.code, playerName, meta);
       if (joinResult.success && joinResult.room && joinResult.playerToken) {
         return {
           matched: true,
           room: joinResult.room,
           playerToken: joinResult.playerToken,
-          playerNumber: 2,
+          playerNumber: joinResult.playerNumber || 2,
         };
       }
     }
   }
 
-  // 2. No open room waiting for this game: create a public room for this game
-  const createResult = createRoom(gameType, playerName, undefined, { isPublic: true });
+  // No open room waiting for this game: create a public auto-start room for this game
+  const createResult = createRoom(
+    gameType,
+    playerName,
+    undefined,
+    { isPublic: true, lobbyMode: false },
+    meta
+  );
   return {
     matched: false,
     room: createResult.room,
@@ -545,69 +787,229 @@ export function matchmakeRoom(
   };
 }
 
+export function cancelMatchmaking(roomCode: string, playerToken: string): { success: boolean } {
+  const code = extractRoomCode(roomCode);
+  const room = rooms.get(code);
+  if (!room) return { success: true };
+
+  const player = room.players.find((p) => p.id === playerToken);
+  if (!player) return { success: false };
+
+  const remaining = room.players.filter((p) => p.id !== playerToken);
+  clearRoomTimer(code);
+  if (remaining.length === 0) {
+    rooms.delete(code);
+    notifyRoomSubscribers(code, "room_closed");
+  } else {
+    room.players = remaining;
+    if (remaining[0]) {
+      remaining[0].role = "host";
+      remaining[0].playerNumber = 1;
+      remaining[0].ready = true;
+    }
+    notifyRoomSubscribers(code, "room_update");
+  }
+  return { success: true };
+}
+
+export interface JoinRoomOptions {
+  clientId?: string;
+  playerToken?: string;
+  avatar?: string;
+}
+
 export function joinRoom(
   roomCode: string,
-  playerName: string
-): { success: boolean; room?: MultiplayerRoom; playerToken?: string; error?: string } {
+  playerName: string,
+  options?: JoinRoomOptions
+): {
+  success: boolean;
+  room?: MultiplayerRoom;
+  playerToken?: string;
+  playerNumber?: 1 | 2;
+  reconnected?: boolean;
+  error?: string;
+} {
   pruneStaleRooms();
-  const code = roomCode.trim().toUpperCase();
+  const code = extractRoomCode(roomCode);
+  if (!code) {
+    return { success: false, error: "Please enter a valid room code." };
+  }
+
   const room = rooms.get(code);
-
   if (!room) {
-    return { success: false, error: "Game room not found. Please check the code." };
+    return { success: false, error: "Room not found. Check your code and try again." };
   }
 
-  if (room.players.length >= 2) {
-    return { success: false, error: "This game room is already full (2 players max)." };
+  const safeName = playerName.trim().slice(0, 20) || "Player 2";
+
+  // 1. Check if this client or token is already in the room (reconnection / duplicate request guard)
+  const existingPlayer = room.players.find(
+    (p) =>
+      (options?.playerToken && p.id === options.playerToken) ||
+      (options?.clientId && p.clientId === options.clientId)
+  );
+
+  if (existingPlayer) {
+    existingPlayer.connected = true;
+    existingPlayer.lastSeen = Date.now();
+    if (playerName.trim()) existingPlayer.name = safeName;
+    if (options?.avatar) existingPlayer.avatar = options.avatar;
+    room.lastActivity = Date.now();
+    notifyRoomSubscribers(code, "room_update");
+    return {
+      success: true,
+      room: sanitizeRoomForClient(room),
+      playerToken: existingPlayer.id,
+      playerNumber: existingPlayer.playerNumber,
+      reconnected: true,
+    };
   }
+
+  // 2. Prevent joining a finished or full room
+  if (room.players.length >= room.maxPlayers) {
+    return { success: false, error: "This room is full. Try another room." };
+  }
+
+  if (room.status === "playing") {
+    return { success: false, error: "This match has already started." };
+  }
+
+  if (room.status === "finished") {
+    return { success: false, error: "This match has already ended." };
+  }
+
+  // Assign available player number (normally 2, or 1 if host slot is somehow open)
+  const takenNums = new Set(room.players.map((p) => p.playerNumber));
+  const assignedNumber: 1 | 2 = !takenNums.has(1) ? 1 : 2;
+  const assignedRole: "host" | "guest" = room.players.length === 0 ? "host" : "guest";
 
   const playerToken = "tok_" + Math.random().toString(36).substring(2, 10);
   const guest: Player = {
     id: playerToken,
-    name: playerName.trim() || "Player 2",
-    role: "guest",
-    playerNumber: 2,
+    clientId: options?.clientId,
+    name: safeName,
+    avatar: options?.avatar || "bolt",
+    role: assignedRole,
+    playerNumber: assignedNumber,
+    ready: room.lobbyMode ? false : true,
+    connected: true,
     lastSeen: Date.now(),
   };
 
   room.players.push(guest);
-  room.status = "playing";
   room.lastActivity = Date.now();
 
-  // If reaction-duel, schedule first round
-  if (room.gameType === "reaction-duel" && room.reactionDuel) {
-    scheduleReactionRound(room);
+  if (!room.lobbyMode) {
+    room.status = "playing";
+    room.turnStartedAt = Date.now();
   }
 
-  return { success: true, room, playerToken };
+  notifyRoomSubscribers(code, "room_update");
+
+  return {
+    success: true,
+    room: sanitizeRoomForClient(room),
+    playerToken,
+    playerNumber: assignedNumber,
+  };
+}
+
+const graceTimers: Map<string, ReturnType<typeof setTimeout>> =
+  (globalThis as Record<string, unknown>).__multiplayerGraceTimers as
+    | Map<string, ReturnType<typeof setTimeout>>
+    | undefined ?? new Map<string, ReturnType<typeof setTimeout>>();
+(globalThis as Record<string, unknown>).__multiplayerGraceTimers = graceTimers;
+
+function clearPlayerGraceTimer(code: string, playerToken: string) {
+  const key = `${code}:${playerToken}`;
+  const t = graceTimers.get(key);
+  if (t) {
+    clearTimeout(t);
+    graceTimers.delete(key);
+  }
+}
+
+export function setPlayerConnection(code: string, playerToken: string, connected: boolean) {
+  const normalized = extractRoomCode(code);
+  const room = rooms.get(normalized);
+  if (!room) return;
+  const player = room.players.find((p) => p.id === playerToken);
+  if (!player) return;
+
+  if (connected) {
+    clearPlayerGraceTimer(normalized, playerToken);
+  }
+
+  if (player.connected !== connected) {
+    player.connected = connected;
+    player.lastSeen = Date.now();
+    notifyRoomSubscribers(normalized, "room_update");
+  }
+
+  if (!connected && room.status === "playing") {
+    clearPlayerGraceTimer(normalized, playerToken);
+    const timer = setTimeout(() => {
+      graceTimers.delete(`${normalized}:${playerToken}`);
+      const liveRoom = rooms.get(normalized);
+      if (!liveRoom || liveRoom.status !== "playing") return;
+      const departed = liveRoom.players.find((p) => p.id === playerToken);
+      if (!departed || departed.connected !== false) return;
+
+      const connectedPlayers = liveRoom.players.filter((p) => p.connected !== false);
+      if (connectedPlayers.length === 0) {
+        clearRoomTimer(normalized);
+        rooms.delete(normalized);
+        notifyRoomSubscribers(normalized, "room_closed");
+        return;
+      }
+
+      if (departed.role === "host") {
+        departed.role = "guest";
+        connectedPlayers[0].role = "host";
+      }
+
+      if (liveRoom.maxPlayers === 2 && connectedPlayers.length === 1) {
+        clearRoomTimer(normalized);
+        const survivor = connectedPlayers[0];
+        liveRoom.status = "finished";
+        liveRoom.winner = survivor.playerNumber;
+        liveRoom.winReason = `${departed.name} disconnected for over 20 seconds (forfeit).`;
+        liveRoom.turnStartedAt = null;
+        notifyRoomSubscribers(normalized, "room_update");
+      }
+    }, 20000);
+    graceTimers.set(`${normalized}:${playerToken}`, timer);
+  }
 }
 
 export function getRoom(
   roomCode: string,
   playerToken?: string
 ): { room?: MultiplayerRoom; playerNumber?: 1 | 2; error?: string } {
-  const code = roomCode.trim().toUpperCase();
+  const code = extractRoomCode(roomCode);
   const room = rooms.get(code);
 
   if (!room) {
-    return { error: "Room not found" };
+    return { error: "Room not found. Check your code and try again." };
   }
 
-  // Update reaction duel phase & memory duel auto-hide timer
   checkReactionTimer(room);
   checkMemoryDuelTimer(room);
+  checkTurnTimer(room);
 
   let playerNumber: 1 | 2 | undefined;
   if (playerToken) {
     const player = room.players.find((p) => p.id === playerToken);
     if (player) {
       player.lastSeen = Date.now();
+      player.connected = true;
       playerNumber = player.playerNumber;
     }
   }
 
   room.lastActivity = Date.now();
-  return { room, playerNumber };
+  return { room: sanitizeRoomForClient(room), playerNumber };
 }
 
 function checkMemoryDuelTimer(room: MultiplayerRoom) {
@@ -617,55 +1019,319 @@ function checkMemoryDuelTimer(room: MultiplayerRoom) {
     if (Date.now() - md.flipTimestamp >= 1200) {
       md.flippedIndices = [];
       md.flipTimestamp = null;
+      notifyRoomSubscribers(room.code, "room_update");
     }
   }
 }
 
-function checkReactionTimer(room: MultiplayerRoom) {
-  if (room.gameType !== "reaction-duel" || !room.reactionDuel) return;
+function getReactionPlayerNames(room: MultiplayerRoom) {
+  return {
+    p1: room.players.find((p) => p.playerNumber === 1)?.name,
+    p2: room.players.find((p) => p.playerNumber === 2)?.name,
+  };
+}
+
+function scheduleReactionPendingTimer(room: MultiplayerRoom) {
+  if (!room.reactionDuel) return;
+  clearRoomTimer(room.code);
   const rd = room.reactionDuel;
   const now = Date.now();
 
-  if (rd.phase === "ready" && rd.scheduledGoTime && now >= rd.scheduledGoTime) {
-    rd.phase = "go";
-    rd.goTimestamp = rd.scheduledGoTime;
+  if (rd.phase === "ready" && rd.scheduledGoTime !== null) {
+    const delay = Math.max(1, rd.scheduledGoTime - now);
+    const timer = setTimeout(() => {
+      const liveRoom = rooms.get(room.code);
+      if (!liveRoom || !liveRoom.reactionDuel || liveRoom.status !== "playing") return;
+      checkReactionTimer(liveRoom);
+      if (liveRoom.reactionDuel.phase === "go") {
+        scheduleReactionPendingTimer(liveRoom);
+      }
+    }, delay);
+    activeTimers.set(room.code, timer);
+    return;
+  }
+
+  if (rd.phase === "go" && rd.pendingResolveAt !== null) {
+    const delay = Math.max(1, rd.pendingResolveAt - now);
+    const timer = setTimeout(() => {
+      const liveRoom = rooms.get(room.code);
+      if (!liveRoom || !liveRoom.reactionDuel || liveRoom.status !== "playing") return;
+      checkReactionTimer(liveRoom);
+    }, delay);
+    activeTimers.set(room.code, timer);
   }
 }
 
-function scheduleReactionRound(room: MultiplayerRoom) {
-  if (!room.reactionDuel) return;
-  const rd = room.reactionDuel;
-  rd.phase = "ready";
-  rd.goTimestamp = null;
-  rd.p1TapTime = null;
-  rd.p2TapTime = null;
-  rd.roundWinner = null;
-  // Delay between 2.2s and 5.0s
-  const delay = Math.floor(2200 + Math.random() * 2800);
-  rd.scheduledGoTime = Date.now() + delay;
+function checkReactionTimer(room: MultiplayerRoom) {
+  if (room.gameType !== "reaction-duel" || !room.reactionDuel || room.status !== "playing") return;
+  const prevPhase = room.reactionDuel.phase;
+  const transition = advanceReactionDuelClock(
+    room.reactionDuel,
+    room.scores,
+    Date.now(),
+    getReactionPlayerNames(room)
+  );
+  if (transition.changed) {
+    room.reactionDuel = transition.state;
+    room.scores = transition.scores;
+    if (transition.matchEnded) {
+      clearRoomTimer(room.code);
+      room.status = "finished";
+      room.winner = transition.matchWinner;
+      room.winReason = transition.winReason;
+      room.turnStartedAt = null;
+    } else if (prevPhase === "ready" && transition.state.phase === "go") {
+      scheduleReactionPendingTimer(room);
+    }
+    notifyRoomSubscribers(room.code, "room_update");
+  }
 }
 
-// Handle in-game actions
+function checkTurnTimer(room: MultiplayerRoom) {
+  if (room.status !== "playing") return;
+  const limitSec = room.customOptions?.timerSeconds || 0;
+  if (limitSec <= 0 || !room.turnStartedAt) return;
+  if (room.gameType === "reaction-duel") return;
+
+  const elapsed = Date.now() - room.turnStartedAt;
+  if (elapsed < limitSec * 1000) return;
+
+  // Authoritatively pass turn on timeout
+  const nextTurn = (current: 1 | 2): 1 | 2 => (current === 1 ? 2 : 1);
+  if (room.dotsAndBoxes) {
+    room.dotsAndBoxes.currentTurn = nextTurn(room.dotsAndBoxes.currentTurn);
+  } else if (room.connectFour) {
+    room.connectFour.currentTurn = nextTurn(room.connectFour.currentTurn);
+  } else if (room.ticTacToe) {
+    room.ticTacToe.currentTurn = nextTurn(room.ticTacToe.currentTurn);
+  } else if (room.numberGuess) {
+    room.numberGuess.currentTurn = nextTurn(room.numberGuess.currentTurn);
+  } else if (room.memoryDuel) {
+    room.memoryDuel.flippedIndices = [];
+    room.memoryDuel.flipTimestamp = null;
+    room.memoryDuel.currentTurn = nextTurn(room.memoryDuel.currentTurn);
+  } else if (room.nineMensMorris) {
+    room.nineMensMorris.millToClaim = false;
+    room.nineMensMorris.currentTurn = nextTurn(room.nineMensMorris.currentTurn);
+  }
+
+  room.turnStartedAt = Date.now();
+  notifyRoomSubscribers(room.code, "room_update");
+}
+
+export interface RoomActionPayload {
+  name?: string;
+  avatar?: string;
+  gameType?: MultiplayerGameType;
+  roomName?: string;
+  isPublic?: boolean;
+  customOptions?: CustomRoomOptions;
+  playerNumber?: number | string;
+  playerId?: string;
+  text?: string;
+  guess?: number | string;
+  index?: number | string;
+  col?: number | string;
+  edge?: string;
+  pos?: number | string;
+  from?: number | string;
+  to?: number | string;
+  clientReactionMs?: number;
+}
+
+// Handle in-game and lobby actions
 export function handleRoomAction(
   roomCode: string,
   playerToken: string,
   action: string,
-  payload?: any
+  payload?: RoomActionPayload
 ): { success: boolean; room?: MultiplayerRoom; error?: string } {
-  const code = roomCode.trim().toUpperCase();
+  const code = extractRoomCode(roomCode);
   const room = rooms.get(code);
 
   if (!room) {
-    return { success: false, error: "Room not found" };
+    return { success: false, error: "Room not found." };
   }
 
   const player = room.players.find((p) => p.id === playerToken);
   if (!player) {
-    return { success: false, error: "Invalid player token" };
+    return { success: false, error: "Your session in this room is invalid or expired." };
   }
 
   room.lastActivity = Date.now();
   player.lastSeen = Date.now();
+  player.connected = true;
+
+  // 0A. Leave room cleanly
+  if (action === "leave_room") {
+    clearRoomTimer(code);
+    const remaining = room.players.filter((p) => p.id !== playerToken);
+
+    if (remaining.length === 0) {
+      rooms.delete(code);
+      notifyRoomSubscribers(code, "room_closed");
+      return { success: true };
+    }
+
+    if (room.status === "waiting") {
+      room.players = remaining;
+      // Promote remaining player to host and P1 in waiting lobby
+      const newHost = room.players[0];
+      newHost.role = "host";
+      newHost.playerNumber = 1;
+      newHost.ready = true;
+      room.name = `${newHost.name}'s Room`;
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
+    }
+
+    if (room.status === "playing") {
+      const remainingPlayer = remaining[0];
+      if (player.role === "host") {
+        remainingPlayer.role = "host";
+      }
+      room.players = remaining;
+      room.status = "finished";
+      room.winner = remainingPlayer.playerNumber;
+      room.winReason = `${player.name} left the match.`;
+      room.scores[remainingPlayer.playerNumber === 1 ? "p1" : "p2"] += 1;
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
+    }
+
+    // Finished state
+    if (player.role === "host" && remaining[0]) {
+      remaining[0].role = "host";
+    }
+    room.players = remaining;
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
+  }
+
+  // 0B. Toggle ready in waiting lobby
+  if (action === "toggle_ready") {
+    if (room.status !== "waiting") {
+      return { success: false, error: "Match is already in progress." };
+    }
+    player.ready = !player.ready;
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
+  }
+
+  // 0C. Update player avatar / nickname inside lobby
+  if (action === "update_profile") {
+    if (payload?.name && typeof payload.name === "string") {
+      const trimmed = payload.name.trim().slice(0, 20);
+      if (trimmed) player.name = trimmed;
+    }
+    if (payload?.avatar && typeof payload.avatar === "string") {
+      player.avatar = payload.avatar;
+    }
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
+  }
+
+  // 0D. Host updates room settings in waiting lobby
+  if (action === "update_settings") {
+    if (player.role !== "host") {
+      return { success: false, error: "Only the host can change room settings." };
+    }
+    if (room.status !== "waiting") {
+      return { success: false, error: "Settings can only be changed before starting." };
+    }
+
+    if (payload?.gameType && VALID_GAME_TYPES.includes(payload.gameType)) {
+      room.gameType = payload.gameType;
+    }
+    if (typeof payload?.roomName === "string" && payload.roomName.trim()) {
+      room.name = payload.roomName.trim().slice(0, 32);
+    }
+    if (typeof payload?.isPublic === "boolean") {
+      room.isPublic = payload.isPublic;
+    }
+
+    const nextOptions: CustomRoomOptions = {
+      ...room.customOptions,
+      ...(payload?.customOptions || {}),
+      isPublic: room.isPublic,
+      lobbyMode: room.lobbyMode,
+    };
+    room.customOptions = nextOptions;
+
+    // Reset game state preview cleanly to match updated settings
+    room.dotsAndBoxes = undefined;
+    room.nineMensMorris = undefined;
+    room.connectFour = undefined;
+    room.memoryDuel = undefined;
+    room.ticTacToe = undefined;
+    room.reactionDuel = undefined;
+    room.numberGuess = undefined;
+    Object.assign(room, initGameState(room.gameType, room.startingPlayer, nextOptions));
+
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
+  }
+
+  // 0E. Host kicks a player in waiting lobby
+  if (action === "kick_player") {
+    if (player.role !== "host") {
+      return { success: false, error: "Only the host can remove players." };
+    }
+    if (room.status !== "waiting") {
+      return { success: false, error: "Cannot remove players after match starts." };
+    }
+    const targetNum = Number(payload?.playerNumber);
+    const targetId = payload?.playerId;
+    room.players = room.players.filter(
+      (p) =>
+        p.role === "host" ||
+        (targetId ? p.id !== targetId : p.playerNumber !== targetNum)
+    );
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
+  }
+
+  // 0F. Host starts the match from lobby
+  if (action === "start_game") {
+    if (player.role !== "host") {
+      return { success: false, error: "Waiting for the host to start the match." };
+    }
+    if (room.players.length < 2) {
+      return { success: false, error: "Waiting for one more player to join." };
+    }
+    const unreadyGuest = room.players.find((p) => p.role !== "host" && p.ready === false);
+    if (unreadyGuest) {
+      return { success: false, error: `${unreadyGuest.name} is not ready yet.` };
+    }
+
+    room.status = "playing";
+    room.winner = null;
+    room.winReason = undefined;
+    room.turnStartedAt = Date.now();
+    Object.assign(room, initGameState(room.gameType, room.startingPlayer, room.customOptions));
+
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
+  }
+
+  // 0G. Return to lobby after match ends
+  if (action === "return_to_lobby") {
+    clearRoomTimer(code);
+    room.status = "waiting";
+    room.lobbyMode = true;
+    room.winner = null;
+    room.winReason = undefined;
+    room.turnStartedAt = null;
+    if (room.gameType === "reaction-duel") {
+      room.scores = { p1: 0, p2: 0 };
+    }
+    room.players.forEach((p) => {
+      p.ready = p.role === "host";
+    });
+    Object.assign(room, initGameState(room.gameType, room.startingPlayer, room.customOptions));
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
+  }
 
   // 1. Temporary In-Game Chat message (ephemeral, in-memory only)
   if (action === "send_message" || action === "send_chat") {
@@ -679,36 +1345,46 @@ export function handleRoomAction(
         timestamp: Date.now(),
       };
       room.messages.push(msg);
-      // Keep up to 40 temporary messages in active session
       if (room.messages.length > 40) {
         room.messages.shift();
       }
+      notifyRoomSubscribers(code, "room_update");
     }
-    return { success: true, room };
+    return { success: true, room: sanitizeRoomForClient(room) };
   }
 
   if (action === "clear_chat") {
     room.messages = [];
-    return { success: true, room };
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
   }
 
   // 2. Rematch
   if (action === "rematch") {
+    if (room.players.length < 2) {
+      return { success: false, error: "Need 2 players in the room to start a rematch." };
+    }
+    clearRoomTimer(code);
     room.winner = null;
     room.winReason = undefined;
     room.status = "playing";
+    room.round = (room.round || 1) + 1;
     room.startingPlayer = room.startingPlayer === 1 ? 2 : 1;
+    room.turnStartedAt = Date.now();
+    if (room.gameType === "reaction-duel") {
+      room.scores = { p1: 0, p2: 0 };
+    }
 
     const config = room.customOptions;
     const newGame = initGameState(room.gameType, room.startingPlayer, config);
     Object.assign(room, newGame);
 
-    if (room.gameType === "reaction-duel" && room.reactionDuel) {
-      scheduleReactionRound(room);
-    }
-
-    return { success: true, room };
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
   }
+
+  // Check if turn timer expired before processing gameplay moves
+  checkTurnTimer(room);
 
   // 3. Number Guessing Action
   if (room.gameType === "number-guess" && action === "guess") {
@@ -720,7 +1396,7 @@ export function handleRoomAction(
       return { success: false, error: "It is not your turn yet!" };
     }
 
-    const num = parseInt(payload?.guess);
+    const num = parseInt(String(payload?.guess ?? ""), 10);
     if (isNaN(num) || num < 1 || num > 100) {
       return { success: false, error: "Guess must be a number between 1 and 100" };
     }
@@ -733,7 +1409,6 @@ export function handleRoomAction(
     else state.p2Attempts++;
 
     if (num === state.targetNumber) {
-      // WINNER!
       state.history.unshift({
         player: player.playerNumber,
         playerName: player.name,
@@ -746,10 +1421,11 @@ export function handleRoomAction(
       room.winner = player.playerNumber;
       room.winReason = `${player.name} guessed the secret number ${num}!`;
       room.scores[player.playerNumber === 1 ? "p1" : "p2"] += 1;
-      return { success: true, room };
+      room.turnStartedAt = null;
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
 
-    // High / Low Evaluation
     const isTooLow = num < state.targetNumber;
     const diff = Math.abs(state.targetNumber - num);
     let hint = "";
@@ -775,17 +1451,18 @@ export function handleRoomAction(
       timestamp: Date.now(),
     });
 
-    // Check if both reached max attempts
     if (state.p1Attempts >= state.maxAttemptsPerPlayer && state.p2Attempts >= state.maxAttemptsPerPlayer) {
       room.status = "finished";
       room.winner = "draw";
       room.winReason = `Both players used all attempts! Secret number was ${state.targetNumber}.`;
+      room.turnStartedAt = null;
     } else {
-      // Switch turn
       state.currentTurn = state.currentTurn === 1 ? 2 : 1;
+      room.turnStartedAt = Date.now();
     }
 
-    return { success: true, room };
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
   }
 
   // 4. Tic-Tac-Toe Action
@@ -799,18 +1476,17 @@ export function handleRoomAction(
     }
 
     const cellIndex = Number(payload?.index);
-    if (cellIndex < 0 || cellIndex > 8 || state.board[cellIndex] !== null) {
+    if (isNaN(cellIndex) || cellIndex < 0 || cellIndex > 8 || state.board[cellIndex] !== null) {
       return { success: false, error: "Invalid move" };
     }
 
     const mark = player.playerNumber === 1 ? "X" : "O";
     state.board[cellIndex] = mark;
 
-    // Check winning conditions
     const winPatterns = [
-      [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
-      [0, 3, 6], [1, 4, 7], [2, 5, 8], // Cols
-      [0, 4, 8], [2, 4, 6],             // Diagonals
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6],
     ];
 
     let hasWon = false;
@@ -828,68 +1504,73 @@ export function handleRoomAction(
       room.winner = player.playerNumber;
       room.winReason = `${player.name} (${mark}) lined up 3 in a row!`;
       room.scores[player.playerNumber === 1 ? "p1" : "p2"] += 1;
+      room.turnStartedAt = null;
     } else if (state.board.every((cell) => cell !== null)) {
       room.status = "finished";
       room.winner = "draw";
       room.winReason = "Grid is full! It's a draw.";
+      room.turnStartedAt = null;
     } else {
       state.currentTurn = state.currentTurn === 1 ? 2 : 1;
+      room.turnStartedAt = Date.now();
     }
 
-    return { success: true, room };
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
   }
 
   // 5. Reaction Duel Action
   if (room.gameType === "reaction-duel") {
+    if (!room.reactionDuel) return { success: false, error: "Game not initialized" };
+    if (room.status !== "playing") return { success: false, error: "Game is not active" };
+    checkReactionTimer(room);
     const rd = room.reactionDuel;
     if (!rd) return { success: false, error: "Game not initialized" };
-    checkReactionTimer(room);
 
-    if (action === "start_round") {
-      if (rd.phase === "round-over" || rd.phase === "waiting") {
-        scheduleReactionRound(room);
+    if (action === "ready_round" || action === "start_round") {
+      const res = readyUpReactionRound(rd, player.playerNumber, Date.now(), Math.random());
+      room.reactionDuel = res.state;
+      if (res.started) {
+        scheduleReactionPendingTimer(room);
       }
-      return { success: true, room };
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
 
     if (action === "tap") {
-      if (rd.phase === "ready") {
-        // FALSE START!
-        const opponentNum = player.playerNumber === 1 ? 2 : 1;
-        rd.phase = "round-over";
-        rd.roundWinner = opponentNum;
-        if (player.playerNumber === 1) rd.p1TapTime = -1;
-        else rd.p2TapTime = -1;
-
-        room.scores[opponentNum === 1 ? "p1" : "p2"] += 1;
-
-        if (room.scores.p1 >= rd.targetScore || room.scores.p2 >= rd.targetScore) {
-          room.status = "finished";
-          room.winner = room.scores.p1 >= rd.targetScore ? 1 : 2;
-          const winnerObj = room.players.find((p) => p.playerNumber === room.winner);
-          room.winReason = `${winnerObj?.name || "Player"} won the duel with ${rd.targetScore} points!`;
+      const transition = submitReactionTap(
+        rd,
+        room.scores,
+        player.playerNumber,
+        Date.now(),
+        {
+          playerNames: getReactionPlayerNames(room),
+          clientReactionMs:
+            typeof payload?.clientReactionMs === "number" ? payload.clientReactionMs : undefined,
         }
-        return { success: true, room };
+      );
+
+      room.reactionDuel = transition.state;
+      room.scores = transition.scores;
+
+      if (transition.matchEnded) {
+        clearRoomTimer(code);
+        room.status = "finished";
+        room.winner = transition.matchWinner;
+        room.winReason = transition.winReason;
+        room.turnStartedAt = null;
+      } else if (transition.state.phase === "ready") {
+        // still waiting for GO
+      } else if (transition.state.phase === "go") {
+        scheduleReactionPendingTimer(room);
+      } else if (transition.state.phase === "round-over") {
+        clearRoomTimer(code);
       }
 
-      if (rd.phase === "go" && rd.goTimestamp) {
-        const reactionMs = Math.max(1, Date.now() - rd.goTimestamp);
-        if (player.playerNumber === 1) rd.p1TapTime = reactionMs;
-        else rd.p2TapTime = reactionMs;
-
-        rd.phase = "round-over";
-        rd.roundWinner = player.playerNumber;
-        room.scores[player.playerNumber === 1 ? "p1" : "p2"] += 1;
-
-        if (room.scores.p1 >= rd.targetScore || room.scores.p2 >= rd.targetScore) {
-          room.status = "finished";
-          room.winner = room.scores.p1 >= rd.targetScore ? 1 : 2;
-          const winnerObj = room.players.find((p) => p.playerNumber === room.winner);
-          room.winReason = `${winnerObj?.name || "Player"} won the reflex duel with ${rd.targetScore} points!`;
-        }
-
-        return { success: true, room };
+      if (transition.changed) {
+        notifyRoomSubscribers(code, "room_update");
       }
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
   }
 
@@ -908,7 +1589,6 @@ export function handleRoomAction(
       return { success: false, error: "Invalid column (must be 0 to 6)" };
     }
 
-    // Find lowest available row in column (from bottom row 5 up to top row 0)
     let targetRow = -1;
     for (let r = 5; r >= 0; r--) {
       if (state.board[r * 7 + col] === null) {
@@ -925,7 +1605,6 @@ export function handleRoomAction(
     state.board[cellIndex] = player.playerNumber;
     state.lastMove = { row: targetRow, col, player: player.playerNumber };
 
-    // Check 4-in-a-row
     const winInfo = checkConnectFourWinner(state.board);
     if (winInfo) {
       state.winningCells = winInfo.cells;
@@ -934,15 +1613,19 @@ export function handleRoomAction(
       const colorName = player.playerNumber === 1 ? "Red" : "Yellow";
       room.winReason = `${player.name} (${colorName}) connected 4 in a row!`;
       room.scores[player.playerNumber === 1 ? "p1" : "p2"] += 1;
+      room.turnStartedAt = null;
     } else if (state.board.every((cell) => cell !== null)) {
       room.status = "finished";
       room.winner = "draw";
       room.winReason = "The grid is completely full! It's a draw.";
+      room.turnStartedAt = null;
     } else {
       state.currentTurn = state.currentTurn === 1 ? 2 : 1;
+      room.turnStartedAt = Date.now();
     }
 
-    return { success: true, room };
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
   }
 
   // 7. Memory Duel Action
@@ -965,14 +1648,13 @@ export function handleRoomAction(
         return { success: false, error: "Card is already matched" };
       }
 
-      // If already 2 cards face up from a previous non-match, clear them on next flip
       if (state.flippedIndices.length >= 2) {
         state.flippedIndices = [];
         state.flipTimestamp = null;
       }
 
       if (state.flippedIndices.includes(cardIdx)) {
-        return { success: true, room };
+        return { success: true, room: sanitizeRoomForClient(room) };
       }
 
       if (state.flippedIndices.length === 0) {
@@ -983,7 +1665,6 @@ export function handleRoomAction(
         state.flippedIndices = [firstIdx, cardIdx];
 
         if (state.cards[firstIdx].iconKey === state.cards[cardIdx].iconKey) {
-          // MATCH!
           state.cards[firstIdx].matched = true;
           state.cards[cardIdx].matched = true;
           state.cards[firstIdx].matchedBy = player.playerNumber;
@@ -994,8 +1675,8 @@ export function handleRoomAction(
 
           state.flippedIndices = [];
           state.flipTimestamp = null;
+          room.turnStartedAt = Date.now();
 
-          // Check if all 12 pairs are matched
           if (state.cards.every((c) => c.matched)) {
             room.status = "finished";
             if (state.p1Score > state.p2Score) room.winner = 1;
@@ -1004,24 +1685,43 @@ export function handleRoomAction(
 
             room.scores.p1 = state.p1Score;
             room.scores.p2 = state.p2Score;
+            room.turnStartedAt = null;
             room.winReason =
               room.winner === "draw"
                 ? `Stalemate! Tied at ${state.p1Score} pairs each.`
                 : `${player.name} won with ${player.playerNumber === 1 ? state.p1Score : state.p2Score} matched pairs!`;
           }
         } else {
-          // NO MATCH: Record flip timestamp so cards auto-hide after 1.2s, turn passes to opponent
           state.flipTimestamp = Date.now();
           state.currentTurn = state.currentTurn === 1 ? 2 : 1;
+          room.turnStartedAt = Date.now();
+
+          // Schedule server-side flip clear & notify
+          setTimeout(() => {
+            const liveRoom = rooms.get(code);
+            if (liveRoom?.memoryDuel && liveRoom.memoryDuel.flippedIndices.length >= 2) {
+              if (
+                liveRoom.memoryDuel.flipTimestamp &&
+                Date.now() - liveRoom.memoryDuel.flipTimestamp >= 1150
+              ) {
+                liveRoom.memoryDuel.flippedIndices = [];
+                liveRoom.memoryDuel.flipTimestamp = null;
+                notifyRoomSubscribers(code, "room_update");
+              }
+            }
+          }, 1220);
         }
       }
 
-      return { success: true, room };
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
 
     if (action === "clear_flips") {
       state.flippedIndices = [];
-      return { success: true, room };
+      state.flipTimestamp = null;
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
   }
 
@@ -1081,6 +1781,7 @@ export function handleRoomAction(
       room.status = "finished";
       room.scores.p1 = state.p1Score;
       room.scores.p2 = state.p2Score;
+      room.turnStartedAt = null;
 
       if (state.p1Score > state.p2Score) {
         room.winner = 1;
@@ -1096,9 +1797,11 @@ export function handleRoomAction(
       if (boxesCompletedThisTurn === 0) {
         state.currentTurn = state.currentTurn === 1 ? 2 : 1;
       }
+      room.turnStartedAt = Date.now();
     }
 
-    return { success: true, room };
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room) };
   }
 
   // 9. Nine Men's Morris Actions
@@ -1143,13 +1846,14 @@ export function handleRoomAction(
       else state.p2Alive--;
       state.millToClaim = false;
 
-      // Check victory
       if (state.p1Hand === 0 && state.p2Hand === 0 && (opponentNum === 1 ? state.p1Alive : state.p2Alive) < 3) {
         room.status = "finished";
         room.winner = player.playerNumber;
         room.scores[player.playerNumber === 1 ? "p1" : "p2"] += 1;
         room.winReason = `${player.name} reduced opponent to 2 pieces!`;
-        return { success: true, room };
+        room.turnStartedAt = null;
+        notifyRoomSubscribers(code, "room_update");
+        return { success: true, room: sanitizeRoomForClient(room) };
       }
 
       if (state.phase === "place" && state.p1Hand === 0 && state.p2Hand === 0) {
@@ -1157,6 +1861,7 @@ export function handleRoomAction(
       }
 
       state.currentTurn = opponentNum;
+      room.turnStartedAt = Date.now();
 
       if (state.phase !== "place") {
         const oppAlive = opponentNum === 1 ? state.p1Alive : state.p2Alive;
@@ -1173,12 +1878,13 @@ export function handleRoomAction(
             room.winner = player.playerNumber;
             room.scores[player.playerNumber === 1 ? "p1" : "p2"] += 1;
             room.winReason = `${player.name} trapped all of opponent's pieces!`;
-            return { success: true, room };
+            room.turnStartedAt = null;
           }
         }
       }
 
-      return { success: true, room };
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
 
     // B. Place Piece (Phase 1)
@@ -1203,7 +1909,9 @@ export function handleRoomAction(
 
       if (checkMorrisMillFormed(state.board, pos, player.playerNumber)) {
         state.millToClaim = true;
-        return { success: true, room };
+        room.turnStartedAt = Date.now();
+        notifyRoomSubscribers(code, "room_update");
+        return { success: true, room: sanitizeRoomForClient(room) };
       }
 
       if (state.p1Hand === 0 && state.p2Hand === 0) {
@@ -1211,7 +1919,9 @@ export function handleRoomAction(
       }
 
       state.currentTurn = player.playerNumber === 1 ? 2 : 1;
-      return { success: true, room };
+      room.turnStartedAt = Date.now();
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
 
     // C. Move Piece (Phase 2 & 3)
@@ -1246,11 +1956,14 @@ export function handleRoomAction(
 
       if (checkMorrisMillFormed(state.board, to, player.playerNumber)) {
         state.millToClaim = true;
-        return { success: true, room };
+        room.turnStartedAt = Date.now();
+        notifyRoomSubscribers(code, "room_update");
+        return { success: true, room: sanitizeRoomForClient(room) };
       }
 
       const nextPlayer = player.playerNumber === 1 ? 2 : 1;
       state.currentTurn = nextPlayer;
+      room.turnStartedAt = Date.now();
 
       const oppAlive = nextPlayer === 1 ? state.p1Alive : state.p2Alive;
       const oppCanFly = oppAlive === 3 && state.flyAllowed;
@@ -1266,11 +1979,12 @@ export function handleRoomAction(
           room.winner = player.playerNumber;
           room.scores[player.playerNumber === 1 ? "p1" : "p2"] += 1;
           room.winReason = `${player.name} trapped all of opponent's pieces!`;
-          return { success: true, room };
+          room.turnStartedAt = null;
         }
       }
 
-      return { success: true, room };
+      notifyRoomSubscribers(code, "room_update");
+      return { success: true, room: sanitizeRoomForClient(room) };
     }
   }
 
@@ -1289,10 +2003,10 @@ export function checkConnectFourWinner(board: (1 | 2 | null)[]): { winner: 1 | 2
   const getIndex = (r: number, c: number) => r * COLS + c;
 
   const directions = [
-    [0, 1],  // Horizontal
-    [1, 0],  // Vertical
-    [1, 1],  // Diagonal down-right
-    [1, -1], // Diagonal down-left
+    [0, 1],
+    [1, 0],
+    [1, 1],
+    [1, -1],
   ];
 
   for (let r = 0; r < ROWS; r++) {

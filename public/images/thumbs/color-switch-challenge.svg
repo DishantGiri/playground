@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" fill="#0B0D12"/>
+  <!-- 4-segment rotating ring -->
+  <path d="M320 60 A100 100 0 0 1 420 160" stroke="#BEF43E" stroke-width="22" stroke-linecap="butt"/>
+  <path d="M420 160 A100 100 0 0 1 320 260" stroke="#38BDF8" stroke-width="22" stroke-linecap="butt"/>
+  <path d="M320 260 A100 100 0 0 1 220 160" stroke="#818CF8" stroke-width="22" stroke-linecap="butt"/>
+  <path d="M220 160 A100 100 0 0 1 320 60" stroke="#FBBF24" stroke-width="22" stroke-linecap="butt"/>
+  <!-- Distinct symbols on ring -->
+  <circle cx="390" cy="90" r="8" fill="#0B0D12"/>
+  <polygon points="390,222 400,240 380,240" fill="#0B0D12"/>
+  <rect x="242" y="222" width="16" height="16" rx="2" fill="#0B0D12"/>
+  <polygon points="250,78 260,88 250,98 240,88" fill="#0B0D12"/>
+  <!-- Center emblem -->
+  <circle cx="320" cy="160" r="32" fill="#171A22" stroke="#2B303B" stroke-width="3"/>
+  <!-- Player orb launching upward -->
+  <circle cx="320" cy="306" r="20" fill="#38BDF8" stroke="#FFFFFF" stroke-width="4"/>
+  <polygon points="320,296 330,313 310,313" fill="#0B0D12"/>
+</svg>

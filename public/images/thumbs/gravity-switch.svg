@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="tun" x1="0" y1="0" x2="0" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1038"/>
+      <stop offset="50%" stop-color="#0B0D12"/>
+      <stop offset="100%" stop-color="#10222E"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#tun)"/>
+  <!-- Ceiling & Floor rails -->
+  <rect x="0" y="48" width="640" height="8" fill="#818CF8"/>
+  <rect x="0" y="304" width="640" height="8" fill="#38BDF8"/>
+  <!-- Ceiling spikes -->
+  <polygon points="150,56 176,120 202,56" fill="#F87171"/>
+  <polygon points="440,56 468,128 496,56" fill="#F87171"/>
+  <!-- Floor spikes -->
+  <polygon points="290,304 320,234 350,304" fill="#F87171"/>
+  <!-- Shards -->
+  <polygon points="250,92 264,108 250,124 236,108" fill="#FBBF24"/>
+  <polygon points="395,244 409,260 395,276 381,260" fill="#FBBF24"/>
+  <!-- Motion trail + luminous runner -->
+  <path d="M90 278 L190 278 L250 110" stroke="#BEF43E" stroke-width="6" stroke-dasharray="10 10" stroke-linecap="round" opacity="0.55"/>
+  <ellipse cx="320" cy="84" rx="22" ry="6" fill="#BEF43E" opacity="0.25"/>
+  <circle cx="320" cy="128" r="24" fill="#BEF43E" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="328" cy="124" r="5" fill="#0B0D12"/>
+</svg>
