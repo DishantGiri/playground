@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Copy, Check, Share2, LogOut, Swords, RotateCcw } from "lucide-react";
-import { MultiplayerRoom, GAME_TITLES } from "@/lib/multiplayerStore";
+import { GAME_TITLES } from "@/lib/multiplayerShared";
+import type { MultiplayerRoom } from "@/lib/multiplayerStore";
 import { sound } from "@/lib/audio";
 
 interface Props {

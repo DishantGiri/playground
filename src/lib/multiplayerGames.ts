@@ -1,4 +1,4 @@
-import { MultiplayerGameType, VALID_GAME_TYPES, GAME_TITLES } from "@/lib/multiplayerStore";
+import { MultiplayerGameType, VALID_GAME_TYPES, GAME_TITLES } from "@/lib/multiplayerShared";
 import { getActivityImage } from "@/lib/activityImages";
 
 export type MultiplayerCategory = "Strategy" | "Puzzle" | "Speed" | "Memory";
@@ -76,6 +76,14 @@ const GAME_META_MAP: Record<
     durationMinutes: 1,
     soloSlug: null,
     popularityRank: 5,
+  },
+  "quiz-battle": {
+    shortDescription:"Race to answer ten questions. Fast correct answers earn bonus points.",
+    category:"Puzzle",players:20,playersLabel:"2–20 Players",badge:"Party",duration:"3 min",durationMinutes:3,soloSlug:null,popularityRank:9,
+  },
+  "bomb-pass": {
+    shortDescription:"Get the answer right to pass the orb before it pops.",
+    category:"Speed",players:10,playersLabel:"2–10 Players",badge:"Party",duration:"3 min",durationMinutes:3,soloSlug:null,popularityRank:10,
   },
   "rps-arena": {
     shortDescription: "Lock in a secret move. Win five rounds to claim the match.",

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { MultiplayerRoom, MORRIS_ADJACENCY, isPartOfAnyMill } from "@/lib/multiplayerStore";
+import { MORRIS_ADJACENCY, isPartOfAnyMill } from "@/lib/multiplayerShared";
+import type { MultiplayerRoom } from "@/lib/multiplayerStore";
 import { sound } from "@/lib/audio";
 
 interface Props {

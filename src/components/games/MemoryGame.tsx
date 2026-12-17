@@ -23,7 +23,7 @@ import {
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { sound } from "@/lib/audio";
 import { MultiplayerLobby } from "@/components/multiplayer/MultiplayerLobby";
-import { CARD_IMAGE_ITEMS } from "@/lib/multiplayerStore";
+import { CARD_IMAGE_ITEMS } from "@/lib/multiplayerShared";
 import Link from "next/link";
 
 type GameMode = "SOLO" | "LOCAL_2P" | "CROSS_DEVICE";

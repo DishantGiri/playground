@@ -7,7 +7,7 @@ import { sound } from "@/lib/audio";
 
 interface Props {
   messages: QuickMessage[];
-  playerNumber: 1 | 2;
+  playerNumber: number;
   playerName: string;
   opponentName: string;
   onSendMessage: (text: string) => void;

@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Users, Loader2, ArrowRight } from "lucide-react";
-import { MultiplayerGameType } from "@/lib/multiplayerStore";
+import { MultiplayerGameType } from "@/lib/multiplayerShared";
 import { getMultiplayerGame } from "@/lib/multiplayerGames";
 import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
 import { GameThumbnail } from "./GameThumbnail";

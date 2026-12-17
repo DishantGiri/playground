@@ -28,6 +28,8 @@ export const ACTIVITY_IMAGES: Record<string, string> = {
   "true-or-false": "/images/thumbs/true-or-false.webp",
   "tic-tac-toe": "/images/thumbs/tic-tac-toe.webp",
   "memory-duel": "/images/thumbs/memory-game.webp",
+  "quiz-battle": "/images/thumbs/quiz-battle.svg",
+  "bomb-pass": "/images/thumbs/bomb-pass.svg",
   "rps-arena": "/images/thumbs/rps-arena.svg",
   "reaction-duel": "/images/thumbs/reaction-test.webp",
   "aim-trainer": "/images/thumbs/aim-trainer.svg",

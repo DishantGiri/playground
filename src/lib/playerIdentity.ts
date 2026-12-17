@@ -89,7 +89,7 @@ export function saveAvatar(avatarId: string): void {
 export interface StoredRoomSession {
   roomCode: string;
   playerToken: string;
-  playerNumber: 1 | 2;
+  playerNumber: number;
   savedAt?: number;
 }
 

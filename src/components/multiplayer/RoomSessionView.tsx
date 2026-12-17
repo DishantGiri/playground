@@ -1,5 +1,6 @@
 "use client";
 
+import { OnlineTrivia } from "./OnlineTrivia";
 import { OnlineRps } from "./OnlineRps";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -12,12 +13,8 @@ import {
   Home,
 } from "lucide-react";
 import { motion } from "framer-motion";
-import {
-  MultiplayerRoom,
-  MultiplayerGameType,
-  RoomActionPayload,
-  GAME_TITLES,
-} from "@/lib/multiplayerStore";
+import { MultiplayerGameType, GAME_TITLES } from "@/lib/multiplayerShared";
+import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
 import {
   clearRoomSession,
   getClientId,
@@ -57,7 +54,7 @@ interface RoomSessionViewProps {
   roomCode: string;
   initialRoom?: MultiplayerRoom | null;
   initialToken?: string;
-  initialPlayerNumber?: 1 | 2;
+  initialPlayerNumber?: number;
   onExitToLobby?: () => void;
 }
 
@@ -84,7 +81,7 @@ export function RoomSessionView({
 
   const [room, setRoom] = useState<MultiplayerRoom | null>(initialRoom);
   const [playerToken, setPlayerToken] = useState<string>(initialToken);
-  const [playerNumber, setPlayerNumber] = useState<1 | 2>(initialPlayerNumber);
+  const [playerNumber, setPlayerNumber] = useState<number>(initialPlayerNumber);
   const [roomSummary, setRoomSummary] = useState<RoomSummary | null>(null);
 
   const [bootState, setBootState] = useState<"loading" | "invite" | "joined" | "error">(
@@ -642,7 +639,7 @@ export function RoomSessionView({
   // =========================================================================
   if (room.status === "waiting") {
     const lobbyGame = getMultiplayerGame(room.gameType);
-    const guest = room.players.find((p) => p.role !== "host");
+    const guest = room.players.find((p) => p.role !== "host" && p.ready === false);
     const canStart = room.players.length >= 2 && (!guest || guest.ready !== false);
 
     let startBlockerMsg = "";
@@ -807,6 +804,8 @@ export function RoomSessionView({
   }
 
   // =========================================================================
+  if(room.trivia)return <OnlineTrivia room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
+  if(playerNumber!==1&&playerNumber!==2)return null;
   // LIVE GAMEPLAY VIEW (room.status === "playing" | "finished")
   // =========================================================================
   let p1Score = room.scores.p1;

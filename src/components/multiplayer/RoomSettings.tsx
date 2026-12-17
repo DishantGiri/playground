@@ -2,12 +2,8 @@
 
 import React, { useState } from "react";
 import { Sliders, ChevronDown, ChevronUp, Globe, Lock } from "lucide-react";
-import {
-  MultiplayerGameType,
-  MultiplayerRoom,
-  GAME_TITLES,
-  CustomRoomOptions,
-} from "@/lib/multiplayerStore";
+import { MultiplayerGameType, GAME_TITLES } from "@/lib/multiplayerShared";
+import type { MultiplayerRoom, CustomRoomOptions } from "@/lib/multiplayerStore";
 import { sound } from "@/lib/audio";
 
 interface RoomSettingsProps {
@@ -27,6 +23,8 @@ const GAME_LIST: MultiplayerGameType[] = [
   "nine-mens-morris",
   "memory-duel",
   "tic-tac-toe",
+  "bomb-pass",
+  "quiz-battle",
   "rps-arena",
   "reaction-duel",
   "number-guess",
@@ -147,7 +145,7 @@ export function RoomSettings({ room, isHost, onUpdateSettings }: RoomSettingsPro
               </div>
             </div>
 
-            {room.gameType !== "reaction-duel" && room.gameType !== "rps-arena" && (
+            {room.gameType !== "reaction-duel" && room.gameType !== "rps-arena" && room.maxPlayers === 2 && (
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
                   Turn Timer

@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { LogOut, Maximize2, Minimize2, Settings } from "lucide-react";
-import { MultiplayerRoom, GAME_TITLES } from "@/lib/multiplayerStore";
+import { GAME_TITLES } from "@/lib/multiplayerShared";
+import type { MultiplayerRoom } from "@/lib/multiplayerStore";
 import { ConnectionIndicator, ConnectionState } from "@/components/ui/ConnectionIndicator";
 import { AudioControls } from "@/components/ui/AudioControls";
 import { GameTimer } from "./GameTimer";

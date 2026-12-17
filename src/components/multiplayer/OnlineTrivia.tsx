@@ -1,0 +1,87 @@
+"use client"
+import {useEffect,useState} from "react"
+import {Bomb,Check,Trophy,Volume2,VolumeX} from "lucide-react"
+import type {MultiplayerRoom,RoomActionPayload} from "@/lib/multiplayerStore"
+import {sound} from "@/lib/audio"
+import Link from "next/link"
+interface Props {
+ room:MultiplayerRoom; seat:number; offset:number; busy:boolean; error:string
+ onAction:(action:string,payload?:RoomActionPayload)=>Promise<void>; onLeave:()=>void
+}
+const colors=["#85d6ff","#fda6c9","#e9c07a","#9feca3"]
+export function OnlineTrivia({room,seat,offset,busy,onAction,onLeave,error}:Props){
+ const s=room.trivia!
+ const [time,setTime]=useState(Date.now)
+ const [muted,setMuted]=useState(()=>sound.isMuted())
+ useEffect(()=>sound.subscribe(setMuted),[])
+ const bomb=s.game==="bomb-pass"
+ const now=time+offset
+ const done=s.phase==="done"
+ const locked=s.locked.includes(seat)
+ const name=(n:number)=>room.players.find(p=>p.playerNumber===n)?.name||"Departed"
+ const left=Math.max(0,(s.until-now)/1000)
+ const canPlay=!busy&&!locked&&left>0&&s.phase==="answer"&&(!bomb||(s.holder===seat&&now>=s.freeze))
+ const rank=[...s.players].sort((a,b)=>Number(s.alive.includes(b))-Number(s.alive.includes(a))||s.scores[b]-s.scores[a]||s.correct[b]-s.correct[a])
+ function answer(i:number){
+ if(!canPlay||!s.options[i])return
+ sound.playClick()
+ void onAction("answer",{match:s.id,round:s.round,move:s.options[i].id})
+ }
+ useEffect(()=>{
+ if(done)return
+ const id=setInterval(()=>setTime(Date.now()),80)
+ return ()=>clearInterval(id)
+ },[done])
+ useEffect(()=>{
+ function key(e:KeyboardEvent){
+ if(e.repeat||e.ctrlKey||e.metaKey||!/^([1-4])$/.test(e.key)||(e.target as HTMLElement).closest("input,textarea"))return
+ answer(Number(e.key)-1)
+ }
+ window.addEventListener("keydown",key)
+ return ()=>window.removeEventListener("keydown",key)
+ })
+ return <div className="w-full max-w-3xl mx-auto px-3 py-4">
+ <header className="flex items-center gap-2 text-sm font-bold">
+ <strong className="mr-auto">{bomb?"Bomb Pass":"Quiz Battle"} · {room.code}</strong>
+ <button className="h-11 w-11 grid place-items-center" aria-label={muted?"Unmute":"Mute"} onClick={()=>sound.toggleMute()}>{muted?<VolumeX/>:<Volume2/>}</button>
+ <button className="rounded-xl bg-white/10 h-11 px-4" onClick={onLeave}>Leave</button>
+ </header>
+ <section className="mt-2 border border-white/10 rounded-3xl overflow-hidden bg-[#181b26]">
+ {done?<div className="text-center py-6 px-3 bg-[radial-gradient(ellipse_at_top,#44432b,#191925)]">
+ <Trophy className="mx-auto text-yellow-300" size={48}/>
+ <h2 className="font-bold text-2xl my-2">{s.winners.map(name).join(" & ")} {s.winners.length===1?"wins!":"tie!"}</h2>
+ <div className="flex justify-center gap-3 text-sm font-bold">
+ <button disabled={busy} onClick={()=>onAction("rematch")} className="rounded-xl bg-lime-300 text-black px-5 h-12">Rematch</button>
+ <button onClick={()=>onAction("return_to_lobby")} className="rounded-xl bg-white/10 px-5 h-12">Lobby</button>
+ <Link href="/explore" className="px-3 grid place-items-center">Back to Games</Link>
+ </div></div>:
+ <>
+ <div className="flex items-center justify-between px-4 py-3 text-sm font-bold">
+ <span>{bomb?s.alive.length+" left":"Round "+s.round+" / 10"}</span>
+ <span className="text-lime-300">{s.scores[seat]} {bomb?"passes":"pts"}</span>
+ <span className={"font-mono text-lg "+(left<4?"text-red-300":"")}>{left.toFixed(1)}s</span>
+ </div>
+ <div className="bg-black/40 h-1"><div className="h-full bg-amber-400" style={{width:Math.min(100,left/(bomb?28:s.phase==="reveal"?3.6:15)*100)+"%"}}/></div>
+ <div className="bg-[radial-gradient(ellipse_at_top,#373461,#141521)] text-center p-4 sm:p-6">
+ {bomb&&<div className="flex items-center justify-center gap-3 font-bold text-amber-300">
+ <Bomb size={42} className="fill-[#393245]"/>
+ {s.holder===seat?"Your orb!":name(s.holder)+" has the orb"}</div>}
+ <h2 className="mx-auto max-w-xl font-bold text-xl sm:text-3xl my-3">{s.question}</h2>
+ <div role="status" className="text-sm min-h-6 text-slate-300">{bomb?(!s.alive.includes(seat)?"Out · Spectating":s.freeze>now?"Locked for one second":s.notice||"Answer correctly to pass clockwise"):s.explanation||(locked?"Answer locked":"Choose an answer · Keys 1–4")}</div>
+ </div>
+ <div className="grid grid-cols-2 p-3 gap-2 sm:gap-3">{s.options.map((o,i)=>{
+ const correct=s.solution===o.id
+ return <button disabled={!canPlay} onClick={()=>answer(i)} key={o.id} style={{color:colors[i],backgroundColor:colors[i]+"16",borderColor:correct?"#bafa52":colors[i]+"50"}} className={"min-h-20 border-2 rounded-2xl flex items-center gap-2 p-2 sm:p-4 font-bold text-left text-sm sm:text-lg enabled:hover:brightness-125 enabled:cursor-pointer "+(s.solution&&!correct?"opacity-50":"")}>
+ <span className="grid place-items-center bg-black/30 rounded-lg size-7 shrink-0 text-xs">{correct?<Check size={18}/>:i+1}</span>{o.text}
+ </button>
+ })}</div>
+ </>}
+ {error&&<p role="alert" className="text-rose-300 p-2">{error}</p>}
+ <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 border-t border-white/10 max-h-60 overflow-auto">
+ {(bomb&&!done?s.players:rank).map(n=><div key={n} className={"rounded-xl flex items-center gap-2 p-2 text-sm "+(bomb&&s.holder===n?"bg-orange-400/20 text-amber-200":"bg-black/20")}>
+ <span className="text-xs text-slate-400">#{n}</span><span className="truncate">{seat===n?"You":name(n)}</span>
+ {s.locked.includes(n)&&<Check size={13}/>}
+ <strong className="ml-auto text-lime-300">{s.alive.includes(n)?s.scores[n]:"Out"}</strong></div>)}
+ </div>
+ </section></div>
+}

@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { X, ChevronDown, ChevronUp, Lock, Globe, Loader2, ArrowRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { MultiplayerGameType, CustomRoomOptions, MultiplayerRoom } from "@/lib/multiplayerStore";
+import { MultiplayerGameType } from "@/lib/multiplayerShared";
+import type { CustomRoomOptions, MultiplayerRoom } from "@/lib/multiplayerStore";
 import { MULTIPLAYER_GAMES } from "@/lib/multiplayerGames";
 import {
   getClientId,

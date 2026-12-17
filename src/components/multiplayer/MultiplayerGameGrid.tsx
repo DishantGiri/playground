@@ -3,7 +3,7 @@
 import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { MultiplayerGameMeta } from "@/lib/multiplayerGames";
-import { MultiplayerGameType } from "@/lib/multiplayerStore";
+import { MultiplayerGameType } from "@/lib/multiplayerShared";
 import { MultiplayerGameCard } from "./MultiplayerGameCard";
 
 interface MultiplayerGameGridProps {

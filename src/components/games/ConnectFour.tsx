@@ -20,7 +20,7 @@ import {
   Send,
   HelpCircle,
 } from "lucide-react";
-import { checkConnectFourWinner } from "@/lib/multiplayerStore";
+import { checkConnectFourWinner } from "@/lib/multiplayerShared";
 import { sound } from "@/lib/audio";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { MultiplayerLobby } from "@/components/multiplayer/MultiplayerLobby";

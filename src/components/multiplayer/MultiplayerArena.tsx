@@ -8,7 +8,7 @@ import {
   MultiplayerGameMeta,
   getDynamicCategories,
 } from "@/lib/multiplayerGames";
-import { MultiplayerGameType } from "@/lib/multiplayerStore";
+import { MultiplayerGameType } from "@/lib/multiplayerShared";
 import {
   extractRoomCodeClient,
   getClientId,

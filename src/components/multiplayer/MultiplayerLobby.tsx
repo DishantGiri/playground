@@ -14,11 +14,8 @@ import {
   Binary,
   RefreshCw,
 } from "lucide-react";
-import {
-  MultiplayerGameType,
-  MultiplayerRoom,
-  GAME_TITLES,
-} from "@/lib/multiplayerStore";
+import { MultiplayerGameType, GAME_TITLES } from "@/lib/multiplayerShared";
+import type { MultiplayerRoom } from "@/lib/multiplayerStore";
 import {
   extractRoomCodeClient,
   getClientId,
