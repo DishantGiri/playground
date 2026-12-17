@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import confetti from "canvas-confetti";
@@ -27,6 +28,7 @@ interface Props {
 type LetterStatus = "correct" | "present" | "absent" | "empty";
 
 export function DailyWordGuess({ activitySlug = "daily-word-guess" }: Props) {
+  const clock=useGameClock();
   const [isDaily, setIsDaily] = useState(true);
   const [targetWord, setTargetWord] = useState<string>("REACT");
   const [guesses, setGuesses] = useState<string[]>([]);
@@ -73,7 +75,7 @@ export function DailyWordGuess({ activitySlug = "daily-word-guess" }: Props) {
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 1800);
+    clock.delay(() => setToastMessage(null), 1800);
   };
 
   // Evaluate single row guesses with correct handling of duplicate letters
@@ -135,14 +137,14 @@ export function DailyWordGuess({ activitySlug = "daily-word-guess" }: Props) {
 
     if (currentInput.length !== WORD_LENGTH) {
       setShakeRow(guesses.length);
-      setTimeout(() => setShakeRow(null), 500);
+      clock.delay(() => setShakeRow(null), 500);
       showToast("Word must be 5 letters");
       return;
     }
 
     if (!isValidWord(currentInput) && currentInput !== targetWord) {
       setShakeRow(guesses.length);
-      setTimeout(() => setShakeRow(null), 500);
+      clock.delay(() => setShakeRow(null), 500);
       showToast("Not in word list");
       return;
     }
@@ -228,7 +230,7 @@ export function DailyWordGuess({ activitySlug = "daily-word-guess" }: Props) {
 
     navigator.clipboard.writeText(text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    clock.delay(() => setCopied(false), 2000);
   };
 
   const KEYBOARD_ROWS = [

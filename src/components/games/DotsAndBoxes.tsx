@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import confetti from "canvas-confetti";
@@ -45,6 +46,7 @@ interface Box {
 }
 
 export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
+  const clock=useGameClock();
   const [gridSize, setGridSize] = useState<GridSize>(4);
   const [mode, setMode] = useState<GameMode>("ai");
   const [onlineInitialMode, setOnlineInitialMode] = useState<"friends" | "random">("friends");
@@ -93,7 +95,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
 
       // If in AI mode and Player 1 sent something, bot responds playfully
       if (mode === "ai" && sender === "p1") {
-        setTimeout(() => {
+        clock.delay(() => {
           const botReplies = [
             "Nice move! Let me calculate my counter... 🤔",
             "You think you can outsmart my algorithm? 😎",
@@ -271,7 +273,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
     if (mode !== "ai" || turn !== 2 || gameOver) return;
 
     setIsAIThinking(true);
-    const timer = setTimeout(() => {
+    const timer = clock.delay(() => {
       // Find all available moves
       const availableMoves: { type: "h" | "v"; r: number; c: number; score: number }[] = [];
       const bRows = gridSize - 1;
@@ -364,7 +366,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
       makeMove(chosenMove.type, chosenMove.r, chosenMove.c, 2);
     }, 400);
 
-    return () => clearTimeout(timer);
+    return () => clock.cancel(timer);
   }, [difficulty, gameOver, gridSize, hEdges, makeMove, mode, turn, vEdges]);
 
   if (mode === "online") {

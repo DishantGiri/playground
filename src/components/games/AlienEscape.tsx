@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -69,6 +70,7 @@ function saveStars(starsByRoom: Record<number, number>): void {
 }
 
 export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const [savedStars, setSavedStars] = useState<Record<number, number>>(() => loadSavedStars());
   const [mode, setMode] = useState<EscapeMode>("standard");
   const [showPregame, setShowPregame] = useState(true);
@@ -119,9 +121,9 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
       return;
     }
 
-    lastTickRef.current = performance.now();
-    const interval = setInterval(() => {
-      const now = performance.now();
+    lastTickRef.current = clock.now();
+    const interval = clock.repeat(() => {
+      const now = clock.now();
       const delta = lastTickRef.current !== null ? Math.min(250, now - lastTickRef.current) : 100;
       lastTickRef.current = now;
       setGameState((prev) => {
@@ -134,7 +136,7 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
       });
     }, 120);
 
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [gameState.mode, gameState.phase, showPregame]);
 
   // Pause solo play on blur in standard mode
@@ -186,12 +188,12 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
   // Step through queued tap-to-move path cleanly
   useEffect(() => {
     if (autoPathQueue.length === 0 || gameState.phase !== "active") return;
-    const timer = setTimeout(() => {
+    const timer = clock.delay(() => {
       const [nextDir, ...rest] = autoPathQueue;
       setAutoPathQueue(rest);
       applyStep(nextDir);
     }, 80);
-    return () => clearTimeout(timer);
+    return () => clock.cancel(timer);
   }, [applyStep, autoPathQueue, gameState.phase]);
 
   const startRoom = useCallback(

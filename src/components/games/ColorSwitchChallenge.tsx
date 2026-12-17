@@ -1,4 +1,5 @@
 "use client";
+import {useRunPause} from "@/components/game/Session";
 import "./padLandscape.css";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -350,6 +351,7 @@ export function ColorSwitchChallenge({
   const targetMeta = GATE_SEGMENTS[hud.targetSeg];
   const nextMeta = GATE_SEGMENTS[hud.nextSeg];
 
+  useRunPause(phase==="active"||String(phase)==="countdown",phase==="paused",togglePause);
   return (
     <div data-gate={phase} className="w-full max-w-2xl mx-auto flex flex-col gap-3">
       <div className="relative w-full rounded-2xl overflow-hidden bg-[#0B0D12] border border-[#2B303B] shadow-2xl select-none">

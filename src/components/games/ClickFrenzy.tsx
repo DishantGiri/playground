@@ -1,4 +1,6 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
+import type {GameTask} from "@/lib/game/clock";
 
 import { useState, useEffect } from "react";
 import confetti from "canvas-confetti";
@@ -17,6 +19,7 @@ import { sound } from "@/lib/audio";
 import Link from "next/link";
 
 export function ClickFrenzy({ activitySlug = "click-frenzy" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const [clicks, setClicks] = useState(0);
   const [timeLeft, setTimeLeft] = useState(10);
   const [isActive, setIsActive] = useState(false);
@@ -25,15 +28,15 @@ export function ClickFrenzy({ activitySlug = "click-frenzy" }: { activitySlug?: 
   const [showRewardedAd, setShowRewardedAd] = useState(false);
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: GameTask;
     if (isActive && timeLeft > 0) {
-      timer = setTimeout(() => {
+      timer = clock.delay(() => {
         setTimeLeft((t) => t - 1);
       }, 1000);
     } else if (isActive && timeLeft === 0) {
       finishGame();
     }
-    return () => clearTimeout(timer);
+    return () => clock.cancel(timer);
   }, [isActive, timeLeft]);
 
   const handleClick = () => {

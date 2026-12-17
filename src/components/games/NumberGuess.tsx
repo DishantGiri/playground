@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import confetti from "canvas-confetti";
@@ -47,6 +48,7 @@ interface GuessRecord {
 }
 
 export function NumberGuess({ activitySlug = "number-guess" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const [mode, setMode] = useState<GameMode>("SOLO");
   const [onlineInitialMode, setOnlineInitialMode] = useState<"friends" | "random">("friends");
   const [difficulty, setDifficulty] = useState<Difficulty>("NORMAL");
@@ -103,7 +105,7 @@ export function NumberGuess({ activitySlug = "number-guess" }: { activitySlug?: 
       setChatMessages((prev) => [...prev.slice(-30), newMsg]);
 
       if (mode === "SOLO" && sender === "p1") {
-        setTimeout(() => {
+        clock.delay(() => {
           const botReplies = [
             "Good deduction! Check if you are warmer or colder 🔥",
             "Binary search is your best friend here! 💡",

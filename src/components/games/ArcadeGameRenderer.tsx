@@ -115,6 +115,29 @@ const DualTracks = dynamic(() => import("./arcade/DualTracks"), { ssr: false, lo
 
 const FeedAlien = dynamic(() => import("./arcade/FeedAlien"), { ssr: false, loading: GameLoadFallback });
 
+const DotsAndBoxes = dynamic(() => import("./DotsAndBoxes").then(m=>m.DotsAndBoxes), { ssr:false, loading:GameLoadFallback });
+const NineMensMorris = dynamic(() => import("./NineMensMorris").then(m=>m.NineMensMorris), { ssr:false, loading:GameLoadFallback });
+const WhackAMole = dynamic(() => import("./WhackAMole").then(m=>m.WhackAMole), { ssr:false, loading:GameLoadFallback });
+const Sudoku = dynamic(() => import("./Sudoku").then(m=>m.Sudoku), { ssr:false, loading:GameLoadFallback });
+const DailyWordGuess = dynamic(() => import("./DailyWordGuess").then(m=>m.DailyWordGuess), { ssr:false, loading:GameLoadFallback });
+const Hangman = dynamic(() => import("./Hangman").then(m=>m.Hangman), { ssr:false, loading:GameLoadFallback });
+const GeneralKnowledgeQuiz = dynamic(() => import("./GeneralKnowledgeQuiz").then(m=>m.GeneralKnowledgeQuiz), { ssr:false, loading:GameLoadFallback });
+const FlagCountryQuiz = dynamic(() => import("./FlagCountryQuiz").then(m=>m.FlagCountryQuiz), { ssr:false, loading:GameLoadFallback });
+const ScienceQuiz = dynamic(() => import("./ScienceQuiz").then(m=>m.ScienceQuiz), { ssr:false, loading:GameLoadFallback });
+const GuessTheCountry = dynamic(() => import("./GuessTheCountry").then(m=>m.GuessTheCountry), { ssr:false, loading:GameLoadFallback });
+const TrueOrFalse = dynamic(() => import("./TrueOrFalse").then(m=>m.TrueOrFalse), { ssr:false, loading:GameLoadFallback });
+const ConnectFour = dynamic(() => import("./ConnectFour").then(m=>m.ConnectFour), { ssr:false, loading:GameLoadFallback });
+const ReactionTest = dynamic(() => import("./ReactionTest").then(m=>m.ReactionTest), { ssr:false, loading:GameLoadFallback });
+const MemoryGame = dynamic(() => import("./MemoryGame").then(m=>m.MemoryGame), { ssr:false, loading:GameLoadFallback });
+const NumberGuess = dynamic(() => import("./NumberGuess").then(m=>m.NumberGuess), { ssr:false, loading:GameLoadFallback });
+const TypingTest = dynamic(() => import("./TypingTest").then(m=>m.TypingTest), { ssr:false, loading:GameLoadFallback });
+const WouldYouRather = dynamic(() => import("./WouldYouRather").then(m=>m.WouldYouRather), { ssr:false, loading:GameLoadFallback });
+const PixelArtStudio = dynamic(() => import("./PixelArtStudio").then(m=>m.PixelArtStudio), { ssr:false, loading:GameLoadFallback });
+const Soundboard = dynamic(() => import("./Soundboard").then(m=>m.Soundboard), { ssr:false, loading:GameLoadFallback });
+const ClickFrenzy = dynamic(() => import("./ClickFrenzy").then(m=>m.ClickFrenzy), { ssr:false, loading:GameLoadFallback });
+const ShowerThoughts = dynamic(() => import("./ShowerThoughts").then(m=>m.ShowerThoughts), { ssr:false, loading:GameLoadFallback });
+const DadJokes = dynamic(() => import("./DadJokes").then(m=>m.DadJokes), { ssr:false, loading:GameLoadFallback });
+const PersonalityArchetype = dynamic(() => import("./PersonalityArchetype").then(m=>m.PersonalityArchetype), { ssr:false, loading:GameLoadFallback });
 export function ArcadeGameRenderer({ slug }: { slug: string }) {
   const [retryKey, setRetryKey] = React.useState(0);
 
@@ -144,8 +167,54 @@ export function ArcadeGameRenderer({ slug }: { slug: string }) {
         return <DualTracks key={retryKey} />;
       case "feed-the-alien":
         return <FeedAlien key={retryKey} />;
+      case "dots-and-boxes":
+        return <DotsAndBoxes key={retryKey} activitySlug={slug} />;
+      case "nine-mens-morris":
+        return <NineMensMorris key={retryKey} activitySlug={slug} />;
+      case "whack-a-mole":
+        return <WhackAMole key={retryKey} activitySlug={slug} />;
+      case "sudoku":
+        return <Sudoku key={retryKey} activitySlug={slug} />;
+      case "daily-word-guess":
+        return <DailyWordGuess key={retryKey} activitySlug={slug} />;
+      case "hangman":
+        return <Hangman key={retryKey} activitySlug={slug} />;
+      case "general-knowledge-quiz":
+        return <GeneralKnowledgeQuiz key={retryKey} activitySlug={slug} />;
+      case "flag-country-quiz":
+        return <FlagCountryQuiz key={retryKey} activitySlug={slug} />;
+      case "science-quiz":
+        return <ScienceQuiz key={retryKey} activitySlug={slug} />;
+      case "guess-the-country":
+        return <GuessTheCountry key={retryKey} activitySlug={slug} />;
+      case "true-or-false":
+        return <TrueOrFalse key={retryKey} activitySlug={slug} />;
+      case "connect-4":
+        return <ConnectFour key={retryKey} activitySlug={slug} />;
+      case "reaction-test":
+        return <ReactionTest key={retryKey} activitySlug={slug} />;
+      case "memory-game":
+        return <MemoryGame key={retryKey} activitySlug={slug} />;
+      case "number-guess":
+        return <NumberGuess key={retryKey} activitySlug={slug} />;
+      case "typing-test":
+        return <TypingTest key={retryKey} activitySlug={slug} />;
+      case "would-you-rather":
+        return <WouldYouRather key={retryKey} activitySlug={slug} />;
+      case "pixel-art":
+        return <PixelArtStudio key={retryKey} activitySlug={slug} />;
+      case "soundboard":
+        return <Soundboard key={retryKey} activitySlug={slug} />;
+      case "click-frenzy":
+        return <ClickFrenzy key={retryKey} activitySlug={slug} />;
+      case "shower-thoughts":
+        return <ShowerThoughts key={retryKey} activitySlug={slug} />;
+      case "dad-jokes":
+        return <DadJokes key={retryKey} activitySlug={slug} />;
+      case "personality-archetype":
+        return <PersonalityArchetype key={retryKey} activitySlug={slug} />;
       default:
-        return null;
+        return <ReactionTest key={retryKey} activitySlug={slug} />;
     }
   };
 

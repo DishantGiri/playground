@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import confetti from "canvas-confetti";
@@ -27,6 +28,7 @@ interface MoleState {
 }
 
 export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
+  const clock=useGameClock();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [timeLeft, setTimeLeft] = useState(30);
@@ -62,10 +64,10 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
   useEffect(() => {
     if (!isPlaying || isPaused || timeLeft <= 0) return;
 
-    const interval = setInterval(() => {
+    const interval = clock.repeat(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
-          clearInterval(interval);
+          clock.cancel(interval);
           handleGameOver();
           return 0;
         }
@@ -73,7 +75,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
       });
     }, 1000);
 
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [isPaused, isPlaying, timeLeft]);
 
   // Mole spawner with dynamic difficulty
@@ -85,7 +87,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
     const spawnInterval = 400 + 400 * speedMultiplier;
     const hideTimeoutDuration = 600 + 350 * speedMultiplier;
 
-    const spawnTimer = setInterval(() => {
+    const spawnTimer = clock.repeat(() => {
       // Pick 1 to 2 random inactive holes
       setMoles((prevMoles) => {
         const inactiveHoles = prevMoles
@@ -111,7 +113,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
         };
 
         // Auto hide mole after hideTimeoutDuration
-        setTimeout(() => {
+        clock.delay(() => {
           setMoles((cur) => {
             const updated = [...cur];
             if (updated[pickIdx] && updated[pickIdx].active && !updated[pickIdx].whacked) {
@@ -128,7 +130,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
       });
     }, spawnInterval);
 
-    return () => clearInterval(spawnTimer);
+    return () => clock.cancel(spawnTimer);
   }, [isPaused, isPlaying, timeLeft]);
 
   // Handle Game Over
@@ -180,7 +182,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
     setMoles((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], whacked: true };
-      setTimeout(() => {
+      clock.delay(() => {
         setMoles((cur) => {
           const u = [...cur];
           u[index] = { ...u[index], active: false, whacked: false };
@@ -220,7 +222,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
   const spawnHitEffect = (x: number, y: number, text: string) => {
     const id = Date.now() + Math.random();
     setHitEffects((prev) => [...prev, { id, x, y, text }]);
-    setTimeout(() => {
+    clock.delay(() => {
       setHitEffects((prev) => prev.filter((item) => item.id !== id));
     }, 700);
   };

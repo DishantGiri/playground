@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import confetti from "canvas-confetti";
@@ -354,6 +355,7 @@ const COUNTRIES_DB: CountryInfo[] = [
 type InputMode = "multiple-choice" | "text-input";
 
 export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
+  const clock=useGameClock();
   const [deck, setDeck] = useState<CountryInfo[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [inputMode, setInputMode] = useState<InputMode>("multiple-choice");
@@ -406,7 +408,7 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
     setIsCorrect(false);
 
     if (inputMode === "text-input") {
-      setTimeout(() => inputRef.current?.focus(), 100);
+      clock.delay(() => inputRef.current?.focus(), 100);
     }
   };
 
@@ -695,7 +697,7 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
               <button
                 onClick={() => {
                   setInputMode("text-input");
-                  setTimeout(() => inputRef.current?.focus(), 50);
+                  clock.delay(() => inputRef.current?.focus(), 50);
                 }}
                 className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
                   inputMode === "text-input"

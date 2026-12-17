@@ -1,4 +1,5 @@
 "use client";
+import {useRunPause} from "@/components/game/Session";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -289,6 +290,8 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
     };
 
     resize();
+    const observer=new ResizeObserver(resize);
+    if(containerRef.current)observer.observe(containerRef.current);
     window.addEventListener("resize", resize);
 
     const loop = (now: number) => {
@@ -431,11 +434,13 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
     rafRef.current = requestAnimationFrame(loop);
     return () => {
       disposed = true;
+      observer.disconnect();
       window.removeEventListener("resize", resize);
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
+  useRunPause(phase==="active"||String(phase)==="countdown",phase==="paused",togglePause);
   return (
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-3">
       <div

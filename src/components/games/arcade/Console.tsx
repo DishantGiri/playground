@@ -1,4 +1,5 @@
 "use client"
+import {useRunPause} from "@/components/game/Session"
 import {useState,useEffect,useRef} from "react"
 import Link from "next/link"
 import {Pause,Play,Volume2,VolumeX,Trophy} from "lucide-react"
@@ -23,6 +24,7 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  const [hud,setHud]=useState({score:0,status:"",best:0,practice:false,end:"",won:false})
  const [warning,setWarning]=useState("")
  const action=useRef<(next:Phase,practice?:boolean)=>void>(()=>{})
+ useRunPause(phase==="playing",phase==="paused",()=>action.current(phase==="playing"?"paused":"playing"))
  const spec=getArcadeGameSpec(game.slug)!
  useEffect(()=>sound.subscribe(setMuted),[])
  useEffect(()=>{
@@ -110,7 +112,7 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  window.removeEventListener("blur",blur);document.removeEventListener("visibilitychange",visibility)}
  },[game])
  const playing=phase==="playing",paused=phase==="paused",over=phase==="over"
- return <section className="arcade-console" data-game={game.slug} data-phase={phase} style={{maxWidth:"min(820px, max(330px, calc((100dvh - 290px) * "+game.width/game.height+")))"}}>
+ return <section className="arcade-console" data-game={game.slug} data-phase={phase} style={{maxWidth:"min(1100px, max(290px, calc((var(--play-height) - 162px) * "+game.width/game.height+")))"}}>
  <header><strong>{hud.score} <small>PTS</small></strong><span><Trophy size={15}/> {hud.best}</span>
  <div>{hud.practice?"Practice":"Solo"}</div>
  <button aria-label={muted?"Unmute sound":"Mute sound"} onClick={()=>sound.toggleMute()}>{muted?<VolumeX/>:<Volume2/>}</button>

@@ -4,6 +4,31 @@ const MUTE_KEY = "bored_sound_muted";
 const HAPTICS_KEY = "bored_haptics_disabled";
 
 class SoundFX {
+  private volume = 100;
+  private outputs = new WeakMap<AudioContext,GainNode>();
+  private active = new Set<GainNode>();
+
+  public getVolume() { this.initFromStorage();return this.volume; }
+  public setVolume(value:number) {
+    this.volume = Math.max(0,Math.min(100,value));
+    try{localStorage.setItem("bored.volume",String(this.volume))}catch{}
+    this.syncOutputs();
+  }
+  private syncOutputs() {
+    for(const gain of this.active){
+      if(gain.context.state==="closed")this.active.delete(gain);
+      else gain.gain.value=this.muted?0:this.volume/100;
+    }
+  }
+  public output(ctx:AudioContext){
+    this.initFromStorage();
+    let node=this.outputs.get(ctx);
+    if(!node){
+      node=ctx.createGain();node.connect(ctx.destination);
+      this.outputs.set(ctx,node);this.active.add(node);this.syncOutputs();
+    }
+    return node;
+  }
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
   private initialized: boolean = false;
@@ -13,6 +38,8 @@ class SoundFX {
     if (this.initialized || typeof window === "undefined") return;
     this.initialized = true;
     try {
+      const saved=Number(localStorage.getItem("bored.volume")??100);
+      if(Number.isFinite(saved)&&saved>=0&&saved<=100)this.volume=saved;
       this.muted = localStorage.getItem(MUTE_KEY) === "true";
     } catch {
       this.muted = false;
@@ -45,6 +72,7 @@ class SoundFX {
         localStorage.setItem(MUTE_KEY, String(next));
       } catch {}
     }
+    this.syncOutputs();
     this.listeners.forEach((cb) => cb(this.muted));
     return this.muted;
   }
@@ -106,7 +134,7 @@ class SoundFX {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.04);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.output(ctx));
 
       osc.start(now);
       osc.stop(now + 0.04);
@@ -132,7 +160,7 @@ class SoundFX {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.output(ctx));
 
       osc.start(now);
       osc.stop(now + 0.08);
@@ -158,7 +186,7 @@ class SoundFX {
         gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.24);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.output(ctx));
 
         osc.start(now + i * 0.08);
         osc.stop(now + i * 0.08 + 0.24);
@@ -189,7 +217,7 @@ class SoundFX {
         gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.09 + 0.34);
 
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(this.output(ctx));
 
         osc.start(now + i * 0.09);
         osc.stop(now + i * 0.09 + 0.34);
@@ -216,7 +244,7 @@ class SoundFX {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
 
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.output(ctx));
 
       osc.start(now);
       osc.stop(now + 0.14);
@@ -243,7 +271,7 @@ class SoundFX {
       gain.gain.setValueAtTime(0.25, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.output(ctx));
       osc.start(now);
       osc.stop(now + 0.12);
     } catch {}
@@ -265,7 +293,7 @@ class SoundFX {
       gain.gain.setValueAtTime(0.16, now);
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.output(ctx));
       osc.start(now);
       osc.stop(now + 0.12);
     } catch {}

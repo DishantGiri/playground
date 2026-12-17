@@ -1,4 +1,5 @@
 "use client";
+import {useRunPause} from "@/components/game/Session";
 import "./padLandscape.css";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -81,7 +82,7 @@ function playPadTone(freqHz: number, durationMs = 240): void {
     gain.gain.setValueAtTime(0.22, now);
     gain.gain.exponentialRampToValueAtTime(0.01, now + durationMs / 1000);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(sound.output(ctx));
     osc.start(now);
     osc.stop(now + durationMs / 1000);
     osc.onended = () => { void ctx.close().catch(() => {}); };
@@ -279,6 +280,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handlePadInput]);
 
+  useRunPause(gameState.phase==="playback"||gameState.phase==="input",gameState.phase==="paused",()=>{setLitPad(null);setGameState(prev=>prev.phase==="paused"?resumeMemorySequence(prev):pauseMemorySequence(prev))});
   return (
     <div data-recall={gameState.phase} className="w-full max-w-2xl mx-auto rounded-2xl bg-[#171A22] border border-[#2B303B] p-3 space-y-2 shadow-2xl select-none">
       {/* Top Bar */}

@@ -1,4 +1,6 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
+import type {GameTask} from "@/lib/game/clock";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import confetti from "canvas-confetti";
@@ -38,6 +40,7 @@ interface Card {
 }
 
 export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const [mode, setMode] = useState<GameMode>("SOLO");
   const [onlineInitialMode, setOnlineInitialMode] = useState<"friends" | "random">("friends");
   const [showRules, setShowRules] = useState(false);
@@ -91,7 +94,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
       setChatMessages((prev) => [...prev.slice(-30), newMsg]);
 
       if (mode === "SOLO" && sender === "p1") {
-        setTimeout(() => {
+        clock.delay(() => {
           const botReplies = [
             "Good memory! Remember where that duplicate was 🃏",
             "Pair found! Keep up the momentum 🔥",
@@ -163,13 +166,13 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
 
   // Timer (for Solo mode)
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: GameTask;
     if (mode === "SOLO" && !isGameOver && cards.length > 0 && !cards.every((c) => c.matched)) {
-      interval = setInterval(() => {
+      interval = clock.repeat(() => {
         setTimeSeconds((s) => s + 1);
       }, 1000);
     }
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [isGameOver, cards, mode]);
 
   const handleCardClick = (index: number) => {
@@ -205,7 +208,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
 
       if (firstCard.iconKey === clickedCard.iconKey) {
         // MATCH!
-        setTimeout(() => {
+        clock.delay(() => {
           sound.playSuccess();
           setCards((prev) =>
             prev.map((c, i) =>
@@ -231,7 +234,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
         }, 320);
       } else {
         // NO MATCH: auto flip back in 850ms
-        setTimeout(() => {
+        clock.delay(() => {
           sound.playIncorrect();
           setFlippedIndices([]);
           if (mode === "LOCAL_2P") {

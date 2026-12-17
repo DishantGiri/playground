@@ -1,4 +1,6 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
+import type {GameTask} from "@/lib/game/clock";
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import confetti from "canvas-confetti";
@@ -160,6 +162,7 @@ const BUILTIN_PRESETS: Record<string, { name: string; bpm: number; grid: Record<
 };
 
 export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const audioCtxRef = useRef<AudioContext | null>(null);
   const noiseBufferRef = useRef<AudioBuffer | null>(null);
 
@@ -271,7 +274,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
             gain.gain.setValueAtTime(0.9, now);
             gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
             osc.start(now);
             osc.stop(now + 0.26);
           } else if (track.id === "snare") {
@@ -283,7 +286,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
             oscGain.gain.setValueAtTime(0.4, now);
             oscGain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
             osc.connect(oscGain);
-            oscGain.connect(ctx.destination);
+            oscGain.connect(sound.output(ctx));
             osc.start(now);
             osc.stop(now + 0.1);
 
@@ -298,7 +301,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
             noiseGain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
             noise.connect(filter);
             filter.connect(noiseGain);
-            noiseGain.connect(ctx.destination);
+            noiseGain.connect(sound.output(ctx));
             noise.start(now);
             noise.stop(now + 0.18);
           } else if (track.id === "hihat-c" || track.id === "hihat-o" || track.id === "crash" || track.id === "shaker") {
@@ -322,7 +325,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
 
             noise.connect(filter);
             filter.connect(noiseGain);
-            noiseGain.connect(ctx.destination);
+            noiseGain.connect(sound.output(ctx));
             noise.start(now);
             noise.stop(now + decay);
           } else if (track.id.startsWith("tom")) {
@@ -338,7 +341,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
             gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
 
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
             osc.start(now);
             osc.stop(now + dur);
           } else if (track.id === "clap") {
@@ -353,7 +356,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
               gain.gain.exponentialRampToValueAtTime(0.01, now + offset + 0.12);
               noise.connect(filter);
               filter.connect(gain);
-              gain.connect(ctx.destination);
+              gain.connect(sound.output(ctx));
               noise.start(now + offset);
               noise.stop(now + offset + 0.12);
             });
@@ -370,7 +373,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
               gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
               osc.connect(filter);
               filter.connect(gain);
-              gain.connect(ctx.destination);
+              gain.connect(sound.output(ctx));
               osc.start(now);
               osc.stop(now + 0.18);
             });
@@ -404,7 +407,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
           osc2.connect(filter);
           osc3.connect(filter);
           filter.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(sound.output(ctx));
 
           osc1.start(now);
           osc2.start(now);
@@ -431,7 +434,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
 
             osc.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
 
             osc.start(now);
             osc.stop(now + 0.65);
@@ -452,7 +455,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
 
             osc.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
 
             osc.start(now);
             osc.stop(now + 0.9);
@@ -480,7 +483,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
           gain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
 
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          gain.connect(sound.output(ctx));
 
           osc.start(now);
           osc.stop(now + 0.55);
@@ -495,7 +498,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
             gain.gain.setValueAtTime(0.9, now);
             gain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
             osc.start(now);
             osc.stop(now + 0.55);
           } else {
@@ -512,7 +515,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
             gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
             osc.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
             osc.start(now);
             osc.stop(now + 0.3);
           }
@@ -539,7 +542,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
             osc1.connect(filter);
             osc2.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
 
             osc1.start(now);
             osc2.start(now);
@@ -562,7 +565,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
 
             osc.connect(filter);
             filter.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(sound.output(ctx));
 
             osc.start(now);
             osc.stop(now + 0.4);
@@ -570,7 +573,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
         }
 
         setActivePadId(track.id);
-        setTimeout(() => setActivePadId(null), 150);
+        clock.delay(() => setActivePadId(null), 150);
       } catch (e) {
         console.error(e);
       }
@@ -580,10 +583,10 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
 
   // 16-Step loop playback sequencer
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: GameTask;
     if (isPlaying) {
       const stepDurationMs = Math.round(60000 / bpm / 4);
-      interval = setInterval(() => {
+      interval = clock.repeat(() => {
         setCurrentStep((prev) => {
           const nextStep = (prev + 1) % NUM_STEPS;
 
@@ -597,7 +600,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
         });
       }, stepDurationMs);
     }
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [isPlaying, bpm, grid, layerMutes, triggerTrackSound]);
 
   // Toggle step in grid

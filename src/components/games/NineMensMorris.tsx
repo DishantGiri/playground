@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import confetti from "canvas-confetti";
@@ -116,6 +117,7 @@ const MILLS: number[][] = [
 ];
 
 export function NineMensMorris({ activitySlug = "nine-mens-morris" }: Props) {
+  const clock=useGameClock();
   const [mode, setMode] = useState<GameMode>("ai");
   const [onlineInitialMode, setOnlineInitialMode] = useState<"friends" | "random">("friends");
   const [board, setBoard] = useState<(Player | null)[]>(() => Array(24).fill(null));
@@ -171,7 +173,7 @@ export function NineMensMorris({ activitySlug = "nine-mens-morris" }: Props) {
       setChatMessages((prev) => [...prev.slice(-30), newMsg]);
 
       if (mode === "ai" && sender === "p1") {
-        setTimeout(() => {
+        clock.delay(() => {
           const botReplies = [
             "Good move! I'm planning my mill... 🏛️",
             "You won't capture my pieces that easily! ⚔️",
@@ -479,7 +481,7 @@ export function NineMensMorris({ activitySlug = "nine-mens-morris" }: Props) {
     if (mode !== "ai" || turn !== 2 || gameOver) return;
 
     setIsAIThinking(true);
-    const timer = setTimeout(() => {
+    const timer = clock.delay(() => {
       // 1. If AI must remove an opponent piece
       if (mustRemoveOpponent) {
         const allInMills = areAllPiecesInMills(1, board);
@@ -631,7 +633,7 @@ export function NineMensMorris({ activitySlug = "nine-mens-morris" }: Props) {
       }
     }, 550);
 
-    return () => clearTimeout(timer);
+    return () => clock.cancel(timer);
   }, [
     areAllPiecesInMills,
     board,

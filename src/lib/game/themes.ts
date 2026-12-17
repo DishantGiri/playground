@@ -1,0 +1,61 @@
+export type Palette = readonly [string,string,string,string]
+export const themes:Record<string,Palette>={
+ "Classic Dark":["#090B10","#bef43e","#fb923c","#38bdf8"],
+ "Neon Arcade":["#0d0720","#e879f9","#2dd4bf","#facc15"],
+ "Cyber Purple":["#120b27","#b295ff","#38bdf8","#f472b6"],
+ "Ocean Blue":["#06182b","#53d9ff","#ffb980","#5eead4"],
+ "Sunset Orange":["#220e19","#ff9c63","#c4b5fd","#fcd34d"],
+ "Forest Green":["#071a12","#86efac","#fbbf24","#2dd4bf"],
+ "Midnight Space":["#06091c","#a5b4fc","#22d3ee","#bef43e"],
+ "Retro Pixel":["#201529","#ff8dac","#73ebef","#fde047"],
+ "High Contrast":["#000000","#ffed00","#46eeff","#ffffff"]
+}
+export const games:Record<string,Palette>={
+ "tic-tac-toe":["#0f172a","#38dbff","#fb7185","#a5b4fc"],
+ "dots-and-boxes":["#101827","#55afff","#fb923c","#4ade80"],
+ "connect-4":["#10152b","#ff6474","#ffdb4d","#818cf8"],
+ "nine-mens-morris":["#171310","#ffd18b","#d69165","#fff3de"],
+ "memory-game":["#190f32","#c084fc","#f472b6","#2dd4bf"],
+ "memory-duel":["#160c2b","#e6a0ff","#67e8f9","#f472b6"],
+ "memory-sequence":["#140f25","#c084fc","#f472b6","#2dd4bf"],
+ "sliding-puzzle":["#131125","#a7a5ff","#5eead4","#ca8df8"],
+ "sudoku":["#0e1726","#7dd3fc","#fdba74","#2dd4bf"],
+ "daily-word-guess":["#091c1c","#4ade80","#facc15","#67e8f9"],
+ hangman:["#191329","#d8b4fe","#fda4af","#67e8f9"],
+ "quiz-battle":["#100b24","#a78bfa","#38bdf8","#facc15"],
+ "general-knowledge-quiz":["#120b29","#bc9cff","#60a5fa","#fde047"],
+ "flag-country-quiz":["#091a23","#5eead4","#93c5fd","#fdb371"],
+ "guess-the-country":["#081a21","#34d399","#facc15","#38bdf8"],
+ "science-quiz":["#09142b","#67e8f9","#a78bfa","#bef43e"],
+ "true-or-false":["#0f1421","#5eeab2","#fb7185","#93c5fd"],
+ "reaction-test":["#090c14","#bef43e","#f43f5e","#fb923c"],
+ "reaction-duel":["#10101c","#a3e635","#fb7185","#67e8f9"],
+ "number-guess":["#111023","#b0a4ff","#fdba74","#93c5fd"],
+ "typing-test":["#11131d","#fbbf24","#7dd3fc","#fb7185"],
+ "whack-a-mole":["#111b13","#b4ee69","#ffa45d","#facc15"],
+ "click-frenzy":["#150f20","#ff9548","#cd94ff","#bef43e"],
+ "aim-trainer":["#080e15","#bef43e","#fb923c","#22d3ee"],
+ "alien-escape":["#06091c","#bef43e","#8b5cf6","#22d3ee"],
+ "feed-the-alien":["#130d23","#c7f943","#ff89ad","#b7a6ff"],
+ "traffic-escape":["#101318","#f97316","#38bdf8","#facc15"],
+ "stack-tower":["#100f25","#7dd3fc","#f9a8d4","#c4b5fd"],
+ "gravity-switch":["#030712","#22d3ee","#818cf8","#c4ff5e"],
+ "blade-toss":["#1c101e","#fb923c","#ec91dc","#ffd86a"],
+ "color-switch-challenge":["#0c1020","#8be9ff","#a78bfa","#bef43e"],
+ "shadow-runner":["#0b1025","#92caff","#ff8d87","#fae7b8"],
+ "one-brain-two-hands":["#0c0e1a","#5af0ff","#ffad62","#ef95cf"],
+ "pixel-art":["#12141c","#ba9fff","#22c55e","#fafafa"],
+ soundboard:["#110c20","#e879f9","#2dd4bf","#38bdf8"],
+ "shower-thoughts":["#071729","#8ddfff","#aaa5ff","#5eead4"],
+ "dad-jokes":["#1d1210","#ffcd6b","#fb923c","#7dd3fc"],
+ "would-you-rather":["#141022","#fb7185","#60a5fa","#c084fc"],
+ "personality-archetype":["#1d0c25","#f9a8d4","#c4b5fd","#fef08a"],
+ "rps-arena":["#140f28","#a59bff","#ff916c","#ffe68a"],
+ "bomb-pass":["#210e1e","#ff9a72","#e198ff","#ffd25c"]
+}
+export function palette(slug:string,theme:string){
+ const [bg,first,second,third]=themes[theme]??games[slug]??games["quiz-battle"]
+ return {"--game-bg":bg,"--p1":first,"--p2":second,"--highlight":third,
+ "--game-border":theme==="High Contrast"?"#ffffff":"color-mix(in srgb, var(--p1) 19%, #222631)",
+ "--game-panel":theme==="High Contrast"?"black":"color-mix(in srgb, var(--game-bg) 60%, #242a36)"}
+}

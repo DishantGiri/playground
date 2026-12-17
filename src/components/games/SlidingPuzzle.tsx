@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -138,6 +139,7 @@ function AlienLandscapeArtwork({
 }
 
 export function SlidingPuzzle({ activitySlug = "sliding-puzzle" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const [size, setSize] = useState<PuzzleSize>(3);
   const [gameState, setGameState] = useState<SlidingPuzzleState>(() =>
     createSlidingPuzzleState(3, 101)
@@ -192,14 +194,14 @@ export function SlidingPuzzle({ activitySlug = "sliding-puzzle" }: { activitySlu
       lastTickRef.current = null;
       return;
     }
-    lastTickRef.current = performance.now();
-    const interval = setInterval(() => {
-      const now = performance.now();
+    lastTickRef.current = clock.now();
+    const interval = clock.repeat(() => {
+      const now = clock.now();
       const delta = lastTickRef.current !== null ? Math.min(250, now - lastTickRef.current) : 100;
       lastTickRef.current = now;
       setGameState((prev) => tickSlidingPuzzle(prev, delta));
     }, 100);
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [gameState.phase, gameState.timingStarted]);
 
   // Pause on blur

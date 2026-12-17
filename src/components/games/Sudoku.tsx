@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import confetti from "canvas-confetti";
@@ -106,6 +107,7 @@ function createPuzzle(fullBoard: number[][], diff: Difficulty): {
 }
 
 export function Sudoku({ activitySlug = "sudoku" }: Props) {
+  const clock=useGameClock();
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [initialGrid, setInitialGrid] = useState<number[][]>(() =>
     Array.from({ length: 9 }, () => Array(9).fill(0))
@@ -166,10 +168,10 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
   // Timer tick
   useEffect(() => {
     if (isPaused || isCompleted) return;
-    const interval = setInterval(() => {
+    const interval = clock.repeat(() => {
       setTimerSeconds((s) => s + 1);
     }, 1000);
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [isCompleted, isPaused]);
 
   // Count placed numbers and calculate remaining instances for 1-9

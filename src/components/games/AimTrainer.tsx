@@ -1,4 +1,5 @@
 "use client";
+import {useRunPause} from "@/components/game/Session";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -202,8 +203,10 @@ export function AimTrainer({ activitySlug = "aim-trainer" }: { activitySlug?: st
   useEffect(() => {
     updateCanvasBounds();
     const onResize = () => updateCanvasBounds();
+    const observer=new ResizeObserver(onResize);
+    if(arenaRef.current)observer.observe(arenaRef.current);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {observer.disconnect();window.removeEventListener("resize", onResize)};
   }, [updateCanvasBounds]);
 
   // Pause automatically on window blur or tab hidden during active/countdown play
@@ -456,6 +459,7 @@ export function AimTrainer({ activitySlug = "aim-trainer" }: { activitySlug?: st
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleTogglePause]);
 
+  useRunPause(phase==="active"||String(phase)==="countdown",phase==="paused",handleTogglePause);
   return (
     <div className="w-full max-w-5xl mx-auto flex flex-col gap-3">
       {/* Arena Container */}

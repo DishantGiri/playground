@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import confetti from "canvas-confetti";
@@ -37,6 +38,7 @@ const ROWS = 6;
 const COLS = 7;
 
 export function ConnectFour({ activitySlug = "connect-4" }: Props) {
+  const clock=useGameClock();
   const [mode, setMode] = useState<GameMode>("ai");
   const [onlineInitialMode, setOnlineInitialMode] = useState<"friends" | "random">("friends");
   const [difficulty, setDifficulty] = useState<AIDifficulty>("medium");
@@ -91,7 +93,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
       setChatMessages((prev) => [...prev.slice(-30), newMsg]);
 
       if (mode === "ai" && sender === "p1") {
-        setTimeout(() => {
+        clock.delay(() => {
           const botReplies = [
             "Nice column drop! Thinking... 🤔",
             "I see what you are setting up! 🛡️",
@@ -283,7 +285,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
 
       setIsAIThinking(true);
 
-      setTimeout(() => {
+      clock.delay(() => {
         let chosenCol: number = validCols[0];
 
         if (difficulty === "easy") {

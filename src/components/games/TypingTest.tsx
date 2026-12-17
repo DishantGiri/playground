@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import confetti from "canvas-confetti";
@@ -19,6 +20,7 @@ const SENTENCES_POOL = [
 ];
 
 export function TypingTest({ activitySlug = "typing-test" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const [targetText, setTargetText] = useState("");
   const [userInput, setUserInput] = useState("");
   const [startTime, setStartTime] = useState<number | null>(null);
@@ -35,18 +37,6 @@ export function TypingTest({ activitySlug = "typing-test" }: { activitySlug?: st
   useEffect(() => {
     initRound();
   }, []);
-
-  // Keyboard shortcut: Press Escape to instant restart
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        initRound();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [usedIndices]);
 
   const initRound = () => {
     sound.playClick();
@@ -69,7 +59,7 @@ export function TypingTest({ activitySlug = "typing-test" }: { activitySlug?: st
     setErrors(0);
     setIsFinished(false);
 
-    setTimeout(() => inputRef.current?.focus(), 50);
+    clock.delay(() => inputRef.current?.focus(), 50);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -87,7 +77,7 @@ export function TypingTest({ activitySlug = "typing-test" }: { activitySlug?: st
     sound.playClick();
 
     if (!startTime && val.length > 0) {
-      setStartTime(Date.now());
+      setStartTime(clock.now());
     }
 
     setUserInput(val);
@@ -126,7 +116,7 @@ export function TypingTest({ activitySlug = "typing-test" }: { activitySlug?: st
 
     // Calculate real-time WPM
     if (startTime) {
-      const minutes = (Date.now() - startTime) / 60000;
+      const minutes = (clock.now() - startTime) / 60000;
       const correctChars = Math.max(0, totalTypedChars - errorCount);
       const wordsCount = correctChars / 5;
       if (minutes > 0.02) {
@@ -147,7 +137,7 @@ export function TypingTest({ activitySlug = "typing-test" }: { activitySlug?: st
 
   const finishTest = async (finalInput: string, finalErrors: number, finalAcc: number) => {
     setIsFinished(true);
-    const durationMin = startTime ? Math.max(0.05, (Date.now() - startTime) / 60000) : 0.1;
+    const durationMin = startTime ? Math.max(0.05, (clock.now() - startTime) / 60000) : 0.1;
     const correctChars = Math.max(0, finalInput.length - finalErrors);
     const finalWpm = Math.max(10, Math.round(correctChars / 5 / durationMin));
     setWpm(finalWpm);

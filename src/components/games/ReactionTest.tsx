@@ -1,4 +1,6 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
+import type {GameTask} from "@/lib/game/clock";
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import confetti from "canvas-confetti";
@@ -30,6 +32,7 @@ type Mode = "SOLO" | "DUEL" | "ONLINE";
 type State = "WAITING" | "READY" | "CLICK" | "TOO_EARLY" | "RESULT";
 
 export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?: string }) {
+  const clock=useGameClock();
   const [mode, setMode] = useState<Mode>("SOLO");
   const [onlineInitialMode, setOnlineInitialMode] = useState<"friends" | "random">("friends");
 
@@ -78,7 +81,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
       setChatMessages((prev) => [...prev.slice(-30), newMsg]);
 
       if (mode === "SOLO" && sender === "p1") {
-        setTimeout(() => {
+        clock.delay(() => {
           const botReplies = [
             "Nice tap! Can you beat 200ms? ⚡",
             "Fighter pilots react in under 190ms! ✈️",
@@ -118,21 +121,23 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
   const [p1RoundMs, setP1RoundMs] = useState<number | null>(null);
   const [p2RoundMs, setP2RoundMs] = useState<number | null>(null);
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const duelTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<GameTask | null>(null);
+  const duelTimerRef = useRef<GameTask | null>(null);
   const startTimeRef = useRef<number>(0);
   const duelStartTimeRef = useRef<number>(0);
 
   useEffect(() => {
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      if (duelTimerRef.current) clearTimeout(duelTimerRef.current);
+      if (timerRef.current) clock.cancel(timerRef.current);
+      if (duelTimerRef.current) clock.cancel(duelTimerRef.current);
     };
   }, []);
 
   // Keyboard shortcut listener for Duel Mode ('A' for P1, 'L' for P2)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if(e.repeat||(e.target as HTMLElement)?.closest("input,textarea,button,[contenteditable=true]"))return;
+      if(mode==="SOLO"&&e.code==="Space"){e.preventDefault();handleClickScreen();return}
       if (mode !== "DUEL") return;
       if (e.key === "a" || e.key === "A") {
         handleDuelTap(1);
@@ -143,7 +148,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mode, duelRoundState]);
+  }, [mode, duelRoundState, gameState, attempts]);
 
   // Solo Round
   const startRound = () => {
@@ -153,8 +158,8 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
 
     const randomDelay = Math.floor(Math.random() * 3000) + 1500;
 
-    timerRef.current = setTimeout(() => {
-      startTimeRef.current = Date.now();
+    timerRef.current = clock.delay(() => {
+      startTimeRef.current = clock.now();
       setGameState("CLICK");
       sound.playCorrect();
     }, randomDelay);
@@ -164,11 +169,11 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
     if (gameState === "WAITING") {
       startRound();
     } else if (gameState === "READY") {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (timerRef.current) clock.cancel(timerRef.current);
       sound.playIncorrect();
       setGameState("TOO_EARLY");
     } else if (gameState === "CLICK") {
-      const timeTaken = Date.now() - startTimeRef.current;
+      const timeTaken = Math.round(clock.now() - startTimeRef.current);
       setReactionTime(timeTaken);
       const newAttempts = [...attempts, timeTaken];
       setAttempts(newAttempts);
@@ -196,7 +201,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
 
   const restartAll = () => {
     sound.playClick();
-    if (timerRef.current) clearTimeout(timerRef.current);
+    if (timerRef.current) clock.cancel(timerRef.current);
     setAttempts([]);
     setBestScore(null);
     setReactionTime(null);
@@ -233,8 +238,8 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
     setP2RoundMs(null);
 
     const randomDelay = Math.floor(Math.random() * 3000) + 1500;
-    duelTimerRef.current = setTimeout(() => {
-      duelStartTimeRef.current = Date.now();
+    duelTimerRef.current = clock.delay(() => {
+      duelStartTimeRef.current = clock.now();
       setDuelRoundState("GREEN");
       sound.playCorrect();
     }, randomDelay);
@@ -248,7 +253,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
 
     if (duelRoundState === "WAITING") {
       // False start penalty! Opponent gets a point
-      if (duelTimerRef.current) clearTimeout(duelTimerRef.current);
+      if (duelTimerRef.current) clock.cancel(duelTimerRef.current);
       sound.playIncorrect();
       const opponent = player === 1 ? 2 : 1;
       const nextScores = {
@@ -269,7 +274,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
     }
 
     if (duelRoundState === "GREEN") {
-      const ms = Date.now() - duelStartTimeRef.current;
+      const ms = Math.round(clock.now() - duelStartTimeRef.current);
       sound.playWin();
 
       if (player === 1) setP1RoundMs(ms);
@@ -293,7 +298,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
 
   const resetDuelMatch = () => {
     sound.playClick();
-    if (duelTimerRef.current) clearTimeout(duelTimerRef.current);
+    if (duelTimerRef.current) clock.cancel(duelTimerRef.current);
     setDuelScores({ p1: 0, p2: 0 });
     setDuelRoundState("IDLE");
     setRoundWinnerMessage("");
@@ -488,7 +493,10 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
             <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col items-center justify-center min-h-[460px]">
               {mode === "SOLO" ? (
                 <div
-                  onClick={handleClickScreen}
+                  data-reaction={gameState} role="button" tabIndex={0}
+                  onKeyDown={e=>{if(e.key==="Enter"&&!e.repeat)handleClickScreen()}}
+                  onPointerDown={e=>{if(e.button===0)handleClickScreen()}}
+                  onClick={e=>{if(e.detail===0)handleClickScreen()}}
                   className={`w-full h-full min-h-[400px] rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all duration-200 select-none relative overflow-hidden ${
                     gameState === "READY"
                       ? "bg-[#FEF2F2] border-4 border-[#EF4444]"

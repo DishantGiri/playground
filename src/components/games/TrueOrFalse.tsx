@@ -1,4 +1,6 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
+import type {GameTask} from "@/lib/game/clock";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import confetti from "canvas-confetti";
@@ -178,6 +180,7 @@ const STATEMENTS_DB: FactStatement[] = [
 type GameMode = "classic" | "blitz" | "survival";
 
 export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
+  const clock=useGameClock();
   const [mode, setMode] = useState<GameMode>("classic");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [deck, setDeck] = useState<FactStatement[]>([]);
@@ -192,8 +195,8 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
   const [isGameOver, setIsGameOver] = useState(false);
   const [stats, setStats] = useState({ total: 0, correct: 0, totalTimeMs: 0 });
 
-  const questionStartTimeRef = useRef<number>(Date.now());
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const questionStartTimeRef = useRef<number>(clock.now());
+  const timerRef = useRef<GameTask | null>(null);
 
   const startNewGame = useCallback((chosenMode = mode, chosenCat = selectedCategory) => {
     let pool = [...STATEMENTS_DB];
@@ -211,7 +214,7 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
     setTimeLeft(60);
     setIsGameOver(false);
     setStats({ total: 0, correct: 0, totalTimeMs: 0 });
-    questionStartTimeRef.current = Date.now();
+    questionStartTimeRef.current = clock.now();
   }, [mode, selectedCategory]);
 
   useEffect(() => {
@@ -221,10 +224,10 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
   // Blitz mode countdown timer
   useEffect(() => {
     if (mode === "blitz" && !isGameOver) {
-      timerRef.current = setInterval(() => {
+      timerRef.current = clock.repeat(() => {
         setTimeLeft((prev) => {
           if (prev <= 1) {
-            clearInterval(timerRef.current!);
+            clock.cancel(timerRef.current!);
             setIsGameOver(true);
             return 0;
           }
@@ -233,7 +236,7 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
       }, 1000);
 
       return () => {
-        if (timerRef.current) clearInterval(timerRef.current);
+        if (timerRef.current) clock.cancel(timerRef.current);
       };
     }
   }, [mode, isGameOver]);
@@ -244,7 +247,7 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
     if (isAnswered || isGameOver || !currentStatement) return;
     sound.playClick();
 
-    const responseTimeMs = Date.now() - questionStartTimeRef.current;
+    const responseTimeMs = clock.now() - questionStartTimeRef.current;
     setUserChoice(choice);
     setIsAnswered(true);
 
@@ -306,7 +309,7 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
 
     setUserChoice(null);
     setIsAnswered(false);
-    questionStartTimeRef.current = Date.now();
+    questionStartTimeRef.current = clock.now();
   };
 
   // Keyboard controls: T or Left arrow for True, F or Right arrow for False, Space/Enter for Next

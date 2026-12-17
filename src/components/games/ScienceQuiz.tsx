@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback } from "react";
 import confetti from "canvas-confetti";
@@ -112,6 +113,7 @@ const SCIENCE_QUESTIONS: ScienceQuestion[] = [
 ];
 
 export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
+  const clock=useGameClock();
   const [selectedSubject, setSelectedSubject] = useState<string>("All");
   const [session, setSession] = useState<
     { q: ScienceQuestion; options: string[]; correctIdx: number }[]
@@ -169,10 +171,10 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
       return;
     }
 
-    const interval = setInterval(() => {
+    const interval = clock.repeat(() => {
       setTimer((t) => t - 1);
     }, 1000);
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [current, isAnswered, isCompleted, timer]);
 
   const handleAnswer = (idx: number) => {

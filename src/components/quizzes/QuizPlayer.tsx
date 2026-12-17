@@ -1,4 +1,6 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
+import type {GameTask} from "@/lib/game/clock";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import confetti from "canvas-confetti";
@@ -47,6 +49,7 @@ function shuffleArray<T>(array: T[]): T[] {
 const QUESTIONS_PER_GAME = 6;
 
 export function QuizPlayer({ quiz }: QuizPlayerProps) {
+  const clock=useGameClock();
   // Prepare questions with random sample, shuffled order and shuffled options
   const prepareQuestions = useCallback((): PreparedQuestion[] => {
     const shuffledPool = shuffleArray(quiz.questions);
@@ -89,13 +92,13 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
 
   // Question Timer
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: GameTask;
     if (!result && timeLeft > 0 && preparedQuestions.length > 0) {
-      timer = setTimeout(() => setTimeLeft((t) => t - 1), 1000);
+      timer = clock.delay(() => setTimeLeft((t) => t - 1), 1000);
     } else if (!result && timeLeft === 0 && preparedQuestions.length > 0) {
       handleTimeExpire();
     }
-    return () => clearTimeout(timer);
+    return () => clock.cancel(timer);
   }, [timeLeft, result, currentIdx, preparedQuestions.length]);
 
   const handleTimeExpire = () => {
@@ -115,7 +118,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
     const nextAnswers = { ...selectedAnswers, [currentQ.id]: originalIndex };
     setSelectedAnswers(nextAnswers);
 
-    setTimeout(() => {
+    clock.delay(() => {
       if (currentIdx + 1 < preparedQuestions.length) {
         setCurrentIdx((i) => i + 1);
         setTimeLeft(quiz.timeLimit || 15);

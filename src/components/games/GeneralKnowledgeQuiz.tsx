@@ -1,4 +1,5 @@
 "use client";
+import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import confetti from "canvas-confetti";
@@ -177,6 +178,7 @@ const QUESTION_BANK: Question[] = [
 type QuestionCount = 10 | 15;
 
 export function GeneralKnowledgeQuiz({ activitySlug = "general-knowledge-quiz" }: Props) {
+  const clock=useGameClock();
   const [questionCount, setQuestionCount] = useState<QuestionCount>(10);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [timeLimit, setTimeLimit] = useState<number>(20); // seconds per question
@@ -252,11 +254,11 @@ export function GeneralKnowledgeQuiz({ activitySlug = "general-knowledge-quiz" }
       return;
     }
 
-    const interval = setInterval(() => {
+    const interval = clock.repeat(() => {
       setTimer((t) => t - 1);
     }, 1000);
 
-    return () => clearInterval(interval);
+    return () => clock.cancel(interval);
   }, [currentIndex, isAnswerSubmitted, isQuizCompleted, timer, currentItem]);
 
   // Handle answer click & submission
