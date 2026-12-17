@@ -1,4 +1,5 @@
 "use client";
+import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 import type {GameTask} from "@/lib/game/clock";
 
@@ -376,7 +377,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
       ) : (
         <>
           {/* 1. TOP HEADER BAR: "level and other" */}
-          <div className="w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
+          <div className="board-tools w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
             {/* Row 1: Mode Selectors */}
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
@@ -391,7 +392,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
                 }`}
               >
                 <User className="w-3.5 h-3.5" />
-                <span>Play Solo</span>
+                <span>Solo</span>
               </button>
 
               <button
@@ -403,7 +404,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
                 className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FFF7ED] text-[#F97316] hover:bg-[#FFEDD5] border border-[#FFEDD5] cursor-pointer"
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>Play with Friends</span>
+                <span>Friends</span>
               </button>
 
               <button
@@ -432,7 +433,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
                 title="Pass & play on same device"
               >
                 <Swords className="w-3.5 h-3.5" />
-                <span>1-Device</span>
+                <span>Local</span>
               </button>
             </div>
 
@@ -482,14 +483,15 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
               </h4>
               <p>1. In Solo Mode: Click the card to begin. Wait for it to turn <strong>GREEN</strong>, then tap as fast as humanly possible.</p>
               <p>2. Don&apos;t tap early! Tapping before the green flash results in a false start penalty.</p>
-              <p>3. In 1-Device Duel: Player 1 taps left or presses &apos;A&apos;. Player 2 taps right or presses &apos;L&apos;. First to 3 round points wins!</p>
+              <p>3. In Local Duel: Player 1 taps left or presses &apos;A&apos;. Player 2 taps right or presses &apos;L&apos;. First to 3 round points wins!</p>
             </div>
           )}
 
           {/* 2. MAIN ARENA (3-COLUMN LAYOUT) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="board-layout grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             
-            {/* COLUMN 1: [game] (lg:col-span-6) */}
+            <div className="board-score" role="status">{attempts.length ? "Average "+Math.round(attempts.reduce((a,b)=>a+b,0)/attempts.length)+" ms · Best "+bestScore+" ms" : "Wait for green"}</div>
+{/* COLUMN 1: [game] (lg:col-span-6) */}
             <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col items-center justify-center min-h-[460px]">
               {mode === "SOLO" ? (
                 <div
@@ -640,7 +642,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
             </div>
 
             {/* COLUMN 2: [game details] (lg:col-span-3) */}
-            <div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
+            <BoardPanel><div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-[#E8E8E5]">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
                   Game Details
@@ -800,10 +802,10 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
                   </div>
                 </div>
               )}
-            </div>
+            </div></BoardPanel>
 
             {/* COLUMN 3: [chat] (lg:col-span-3) */}
-            <div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-4 shadow-xs flex flex-col h-[460px]">
+            <BoardPanel chat><div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-4 shadow-xs flex flex-col h-[460px]">
               <div className="flex items-center justify-between pb-2 border-b border-[#E8E8E5]">
                 <div className="flex items-center gap-1.5">
                   <MessageSquare className="w-4 h-4 text-[#6366F1]" />
@@ -893,7 +895,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
                   <Send className="w-3.5 h-3.5" />
                 </button>
               </form>
-            </div>
+            </div></BoardPanel>
 
           </div>
         </>

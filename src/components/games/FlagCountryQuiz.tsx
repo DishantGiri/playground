@@ -224,7 +224,7 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
                 <button
                   key={idx}
                   disabled={isAnswered}
-                  onClick={() => handleSelectOption(opt)}
+                  data-answer="" onClick={() => handleSelectOption(opt)}
                   className={`p-4 rounded-2xl border-2 font-bold text-sm flex items-center justify-between transition-all cursor-pointer active:scale-98 ${style}`}
                 >
                   <div className="flex items-center gap-3">

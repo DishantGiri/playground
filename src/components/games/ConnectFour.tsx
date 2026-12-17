@@ -1,4 +1,5 @@
 "use client";
+import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -129,6 +130,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
 
   // Reset board
   const resetBoard = useCallback(() => {
+    clock.clear();
     sound.playClick();
     setBoard(Array(42).fill(null));
     setCurrentTurn(1);
@@ -477,7 +479,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
   return (
     <div className="w-full max-w-6xl mx-auto space-y-4 select-none text-[#202124]">
       {/* 1. TOP HEADER BAR: "leavel and other" */}
-      <div className="w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
+      <div className="board-tools w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
         {/* Row 1: Mode Selectors */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
@@ -493,7 +495,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
             }`}
           >
             <Bot className="w-3.5 h-3.5" />
-            <span>Play with AI</span>
+            <span>Vs AI</span>
           </button>
 
           <button
@@ -505,7 +507,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
             className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FFF7ED] text-[#F97316] hover:bg-[#FFEDD5] border border-[#FFEDD5] cursor-pointer"
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Play with Friends</span>
+            <span>Friends</span>
           </button>
 
           <button
@@ -533,7 +535,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
             }`}
             title="Pass & play on same device"
           >
-            <span>1-Device</span>
+            <span>Local</span>
           </button>
         </div>
 
@@ -605,9 +607,10 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
       )}
 
       {/* 2. MAIN 3-COLUMN ARENA: [game] | [game details] | [chat] */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="board-layout grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         
-        {/* COLUMN 1: "game" (Left / Largest) */}
+        <div className="board-score" role="status">{winner ? "Finished" : isAIThinking ? "AI thinking…" : "Player "+currentTurn+" to move"}</div>
+{/* COLUMN 1: "game" (Left / Largest) */}
         <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between relative min-h-[480px]">
           {/* Header info */}
           <div className="w-full flex items-center justify-between pb-2 border-b border-[#F0F0ED]">
@@ -661,17 +664,18 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
               </div>
 
               {/* Physical 7x6 Connect 4 Grid */}
-              <div className="w-full aspect-[7/6] bg-[#4F46E5] p-2.5 sm:p-3.5 rounded-2xl sm:rounded-3xl shadow-inner border-4 border-[#4338CA] flex flex-col justify-center">
+              <div className="connect-grid w-full aspect-[7/6] bg-[#4F46E5] p-2.5 sm:p-3.5 rounded-2xl sm:rounded-3xl shadow-inner border-4 border-[#4338CA] flex flex-col justify-center">
                 <div className="grid grid-cols-7 gap-1.5 sm:gap-2 h-full">
                   {Array.from({ length: 42 }).map((_, idx) => {
                     const cellVal = board[idx];
                     const isWinning = winningCells.includes(idx);
                     const col = idx % 7;
-                    const isHoverPreview = hoverCol === col && cellVal === null && winner === null && !isAIThinking;
+                    const isHoverPreview = hoverCol === col && cellVal === null && (idx>=35||board[idx+7]!==null) && winner === null && !isAIThinking;
 
                     return (
                       <div
                         key={idx}
+                        data-disc={cellVal} style={{"--fall":Math.floor(idx/7)+1} as React.CSSProperties}
                         onClick={() => handleDrop(col)}
                         onMouseEnter={() => setHoverCol(col)}
                         onMouseLeave={() => setHoverCol(null)}
@@ -745,7 +749,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
         </div>
 
         {/* COLUMN 2: "game details" (Middle) */}
-        <div className="lg:col-span-3 flex flex-col justify-between gap-3">
+        <BoardPanel><div className="lg:col-span-3 flex flex-col justify-between gap-3">
           {/* Player 1 Scorecard */}
           <div
             className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between ${
@@ -899,10 +903,10 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
               </button>
             </div>
           </div>
-        </div>
+        </div></BoardPanel>
 
         {/* COLUMN 3: "chat" (Right) */}
-        <div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[480px]">
+        <BoardPanel chat><div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[480px]">
           {/* Chat Header */}
           <div className="pb-2.5 border-b border-[#E8E8E5] flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1018,7 +1022,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
               </button>
             </form>
           </div>
-        </div>
+        </div></BoardPanel>
 
       </div>
 

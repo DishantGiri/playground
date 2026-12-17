@@ -1,4 +1,5 @@
 "use client";
+import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 import type {GameTask} from "@/lib/game/clock";
 
@@ -127,6 +128,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
   }, [chatMessages]);
 
   const initGame = useCallback(() => {
+    clock.clear();
     sound.playClick();
 
     if (typeof window !== "undefined") {
@@ -173,7 +175,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
       }, 1000);
     }
     return () => clock.cancel(interval);
-  }, [isGameOver, cards, mode]);
+  }, [isGameOver, cards.length, mode,clock]);
 
   const handleCardClick = (index: number) => {
     if (
@@ -300,7 +302,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
   return (
     <div className="w-full max-w-6xl mx-auto space-y-4 select-none text-[#202124]">
       {/* 1. TOP HEADER BAR: "leavel and other" */}
-      <div className="w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
+      <div className="board-tools w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
         {/* Row 1: Mode Selectors */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
@@ -315,7 +317,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
             }`}
           >
             <Award className="w-3.5 h-3.5" />
-            <span>Play Solo / Bot</span>
+            <span>Solo</span>
           </button>
 
           <button
@@ -327,7 +329,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
             className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FFF7ED] text-[#F97316] hover:bg-[#FFEDD5] border border-[#FFEDD5] cursor-pointer"
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Play with Friends</span>
+            <span>Friends</span>
           </button>
 
           <button
@@ -355,7 +357,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
             title="Pass & play on same screen"
           >
             <Swords className="w-3.5 h-3.5" />
-            <span>1-Device</span>
+            <span>Local</span>
           </button>
         </div>
 
@@ -402,9 +404,10 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
       )}
 
       {/* 2. MAIN 3-COLUMN ARENA: [game] | [game details] | [chat] */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="board-layout grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         
-        {/* COLUMN 1: "game" (Left / Largest) */}
+        <div className="board-score" role="status">{moves} moves · {timeSeconds}s</div>
+{/* COLUMN 1: "game" (Left / Largest) */}
         <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between relative min-h-[480px]">
           {/* Header info */}
           <div className="w-full flex items-center justify-between pb-2 border-b border-[#F0F0ED]">
@@ -421,7 +424,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
 
           {/* Cards Grid Centered */}
           <div className="flex-1 flex items-center justify-center my-3 w-full">
-            <div className="grid grid-cols-6 gap-2 sm:gap-2.5 w-full max-w-[480px]">
+            <div className="memory-deck grid grid-cols-6 gap-2 sm:gap-2.5 w-full max-w-[480px]">
               {cards.map((card, idx) => {
                 const isFlipped = flippedIndices.includes(idx);
                 const isMatched = card.matched;
@@ -430,7 +433,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
                   <button
                     key={card.id}
                     onClick={() => handleCardClick(idx)}
-                    disabled={isMatched || isFlipped}
+                    aria-label={isMatched||isFlipped?card.iconKey:"Turn card "+(idx+1)} data-matched={isMatched} disabled={isMatched || isFlipped||flippedIndices.length>=2}
                     className="aspect-[3/4] w-full select-none relative focus:outline-hidden cursor-pointer"
                     style={{ perspective: "1000px" }}
                   >
@@ -543,7 +546,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
         </div>
 
         {/* COLUMN 2: "game details" (Middle) */}
-        <div className="lg:col-span-3 flex flex-col justify-between gap-3">
+        <BoardPanel><div className="lg:col-span-3 flex flex-col justify-between gap-3">
           {/* Player 1 Scorecard */}
           <div
             className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between ${
@@ -672,10 +675,10 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
               </button>
             </div>
           </div>
-        </div>
+        </div></BoardPanel>
 
         {/* COLUMN 3: "chat" (Right) */}
-        <div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[480px]">
+        <BoardPanel chat><div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[480px]">
           {/* Chat Header */}
           <div className="pb-2.5 border-b border-[#E8E8E5] flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -791,7 +794,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
               </button>
             </form>
           </div>
-        </div>
+        </div></BoardPanel>
 
       </div>
 

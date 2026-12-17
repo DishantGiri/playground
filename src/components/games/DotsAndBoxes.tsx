@@ -1,4 +1,5 @@
 "use client";
+import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
@@ -412,12 +413,12 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
 
   const offset = 16;
   const boardWidth = (gridSize - 1) * cellSize + offset * 2;
-  const boardHeight = (gridSize - 1) * cellSize + offset * 2;
+
 
   return (
     <div className="w-full max-w-6xl mx-auto space-y-4 select-none text-[#202124]">
       {/* 1. TOP HEADER BAR: "leavel and other" */}
-      <div className="w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
+      <div className="board-tools w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
         {/* Row 1: Mode Selectors */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
@@ -432,7 +433,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
             }`}
           >
             <Bot className="w-3.5 h-3.5" />
-            <span>Play with AI</span>
+            <span>Vs AI</span>
           </button>
 
           <button
@@ -444,7 +445,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
             className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#FFF7ED] text-[#F97316] hover:bg-[#FFEDD5] border border-[#FFEDD5] cursor-pointer"
           >
             <Users className="w-3.5 h-3.5" />
-            <span>Play with Friends</span>
+            <span>Friends</span>
           </button>
 
           <button
@@ -471,7 +472,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
             }`}
             title="Pass & play on same device"
           >
-            <span>1-Device</span>
+            <span>Local</span>
           </button>
         </div>
 
@@ -538,9 +539,10 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
       )}
 
       {/* 2. MAIN 3-COLUMN ARENA: [game] | [game details] | [chat] */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <div className="board-layout grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         
-        {/* COLUMN 1: "game" (Left / Largest) */}
+        <div className="board-score" role="status">{p1Score} – {p2Score} · {gameOver?"Finished":"Player "+turn+" to move"}</div>
+{/* COLUMN 1: "game" (Left / Largest) */}
         <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between relative min-h-[480px]">
           {/* Header info */}
           <div className="w-full flex items-center justify-between pb-2 border-b border-[#F0F0ED]">
@@ -558,10 +560,10 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
           {/* Interactive Board Centered */}
           <div className="flex-1 flex items-center justify-center my-3 overflow-x-auto">
             <div
-              className="relative inline-block my-auto"
+              className="dots-board relative inline-block my-auto"
               style={{
-                width: `${boardWidth}px`,
-                height: `${boardHeight}px`,
+                width: "min(100%, calc(var(--play-height) - 195px), 560px)",
+                aspectRatio: "1",
               }}
             >
               {/* Claimed Box Backgrounds */}
@@ -587,10 +589,10 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
                           : "text-lg"
                       }`}
                       style={{
-                        left: `${c * cellSize + offset + Math.round(dotSize / 2)}px`,
-                        top: `${r * cellSize + offset + Math.round(dotSize / 2)}px`,
-                        width: `${cellSize - dotSize}px`,
-                        height: `${cellSize - dotSize}px`,
+                        left: `${(c * cellSize + offset + Math.round(dotSize / 2))*100/boardWidth}%`,
+                        top: `${(r * cellSize + offset + Math.round(dotSize / 2))*100/boardWidth}%`,
+                        width: `${(cellSize - dotSize)*100/boardWidth}%`,
+                        height: `${(cellSize - dotSize)*100/boardWidth}%`,
                       }}
                     >
                       {owner === 1 ? "P1" : owner === 2 ? (mode === "ai" ? "AI" : "P2") : ""}
@@ -605,7 +607,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
                   const owner = hEdges[r][c];
                   return (
                     <button
-                      key={`h-${r}-${c}`}
+                      data-edge="h" data-owner={owner} key={`h-${r}-${c}`}
                       type="button"
                       disabled={owner !== null || (mode === "ai" && turn === 2) || gameOver}
                       onClick={() => makeMove("h", r, c, turn)}
@@ -617,10 +619,10 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
                           : "bg-[#E8E8E5] hover:bg-[#6366F1]/60"
                       }`}
                       style={{
-                        left: `${c * cellSize + offset + Math.round(dotSize / 3)}px`,
-                        top: `${r * cellSize + offset - Math.round(edgeThickness / 2)}px`,
-                        width: `${cellSize - Math.round(dotSize * 2 / 3)}px`,
-                        height: `${owner !== null ? edgeThickness : Math.max(edgeThickness - 2, 2.5)}px`,
+                        left: `${(c * cellSize + offset + Math.round(dotSize / 3))*100/boardWidth}%`,
+                        top: `${(r * cellSize + offset - Math.round(edgeThickness / 2))*100/boardWidth}%`,
+                        width: `${(cellSize - Math.round(dotSize * 2 / 3))*100/boardWidth}%`,
+                        height: `${(owner !== null ? edgeThickness : Math.max(edgeThickness - 2, 2.5))*100/boardWidth}%`,
                       }}
                       aria-label={`Horizontal edge row ${r} col ${c}`}
                     />
@@ -634,7 +636,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
                   const owner = vEdges[r][c];
                   return (
                     <button
-                      key={`v-${r}-${c}`}
+                      data-edge="v" data-owner={owner} key={`v-${r}-${c}`}
                       type="button"
                       disabled={owner !== null || (mode === "ai" && turn === 2) || gameOver}
                       onClick={() => makeMove("v", r, c, turn)}
@@ -646,10 +648,10 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
                           : "bg-[#E8E8E5] hover:bg-[#6366F1]/60"
                       }`}
                       style={{
-                        left: `${c * cellSize + offset - Math.round(edgeThickness / 2)}px`,
-                        top: `${r * cellSize + offset + Math.round(dotSize / 3)}px`,
-                        width: `${owner !== null ? edgeThickness : Math.max(edgeThickness - 2, 2.5)}px`,
-                        height: `${cellSize - Math.round(dotSize * 2 / 3)}px`,
+                        left: `${(c * cellSize + offset - Math.round(edgeThickness / 2))*100/boardWidth}%`,
+                        top: `${(r * cellSize + offset + Math.round(dotSize / 3))*100/boardWidth}%`,
+                        width: `${(owner !== null ? edgeThickness : Math.max(edgeThickness - 2, 2.5))*100/boardWidth}%`,
+                        height: `${(cellSize - Math.round(dotSize * 2 / 3))*100/boardWidth}%`,
                       }}
                       aria-label={`Vertical edge row ${r} col ${c}`}
                     />
@@ -664,10 +666,10 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
                     key={`dot-${r}-${c}`}
                     className="absolute rounded-full bg-[#202124] shadow-xs border-2 border-white pointer-events-none transform -translate-x-1/2 -translate-y-1/2"
                     style={{
-                      left: `${c * cellSize + offset}px`,
-                      top: `${r * cellSize + offset}px`,
-                      width: `${dotSize}px`,
-                      height: `${dotSize}px`,
+                      left: `${(c * cellSize + offset)*100/boardWidth}%`,
+                      top: `${(r * cellSize + offset)*100/boardWidth}%`,
+                      width: `${(dotSize)*100/boardWidth}%`,
+                      height: `${(dotSize)*100/boardWidth}%`,
                     }}
                   />
                 ))
@@ -712,7 +714,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
         </div>
 
         {/* COLUMN 2: "game details" (Middle) */}
-        <div className="lg:col-span-3 flex flex-col justify-between gap-3">
+        <BoardPanel><div className="lg:col-span-3 flex flex-col justify-between gap-3">
           {/* Player 1 Scorecard */}
           <div
             className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between ${
@@ -858,10 +860,10 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
               </button>
             </div>
           </div>
-        </div>
+        </div></BoardPanel>
 
         {/* COLUMN 3: "chat" (Right) */}
-        <div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[480px]">
+        <BoardPanel chat><div className="lg:col-span-3 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between min-h-[480px]">
           {/* Chat Header */}
           <div className="pb-2.5 border-b border-[#E8E8E5] flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -977,7 +979,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
               </button>
             </form>
           </div>
-        </div>
+        </div></BoardPanel>
 
       </div>
     </div>

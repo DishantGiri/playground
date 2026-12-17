@@ -279,7 +279,7 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
                 <button
                   key={idx}
                   disabled={isAnswered}
-                  onClick={() => handleAnswer(idx)}
+                  data-answer="" onClick={() => handleAnswer(idx)}
                   className={`p-3.5 rounded-xl border-2 font-bold text-sm text-left flex items-center justify-between transition-all cursor-pointer ${style}`}
                 >
                   <span>{opt}</span>

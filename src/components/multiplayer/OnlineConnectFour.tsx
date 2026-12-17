@@ -79,17 +79,18 @@ export function OnlineConnectFour({ room, playerNumber, onAction, isSubmitting }
         </div>
 
         {/* 7x6 Board */}
-        <div className="w-full aspect-[7/6] bg-[#202632] p-2 sm:p-3 rounded-2xl border-2 border-[#2A3140] shadow-inner">
+        <div className="connect-grid w-full aspect-[7/6] bg-[#202632] p-2 sm:p-3 rounded-2xl border-2 border-[#2A3140] shadow-inner">
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2 h-full">
             {Array.from({ length: 42 }).map((_, idx) => {
               const cellVal = board[idx];
               const isWinningCell = winningCells.includes(idx);
               const col = idx % 7;
-              const isPreview = isMyTurn && hoverCol === col && cellVal === null && !isFinished;
+              const isPreview = isMyTurn && hoverCol === col && cellVal === null && (idx>=35||board[idx+7]!==null) && !isFinished;
 
               return (
                 <button
                   key={idx}
+                        data-disc={cellVal} style={{"--fall":Math.floor(idx/7)+1} as React.CSSProperties}
                   type="button"
                   disabled={!isMyTurn || isFinished || board[col] !== null}
                   onClick={() => handleDrop(col)}

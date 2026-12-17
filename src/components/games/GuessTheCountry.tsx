@@ -738,7 +738,7 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
                       return (
                         <button
                           key={opt.id}
-                          onClick={() => handleSelectOption(opt)}
+                          data-answer="" onClick={() => handleSelectOption(opt)}
                           disabled={isAnswered}
                           className={`w-full flex items-center justify-between p-4 rounded-2xl border text-left font-semibold text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] ${btnStyle}`}
                         >

@@ -520,7 +520,7 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
         </div>
 
         {/* 2. SPLIT LAYOUT (Matching User's Left & Right Column Outlines) */}
-        <div className="w-full flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5 sm:gap-6">
+        <div className="sudoku-split w-full flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5 sm:gap-6">
           
           {/* LEFT COLUMN: 9x9 Sudoku Board (Matching User's Left Box) */}
           <div className="flex-1 w-full max-w-[430px] sm:max-w-[450px]">
@@ -568,7 +568,7 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
 
                     return (
                       <div
-                        key={`${r}-${c}`}
+                        data-square={isSelected?"selected":hasConflict?"error":isSameNum?"same":isSameRowOrCol||isSameBox?"near":"plain"} data-given={isInitial} key={`${r}-${c}`}
                         onClick={() => {
                           sound.playClick();
                           setSelectedCell([r, c]);

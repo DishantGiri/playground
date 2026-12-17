@@ -23,7 +23,7 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
   );
   const [selectedColor, setSelectedColor] = useState<string>("#8B5CF6");
   const [tool, setTool] = useState<"brush" | "eraser">("brush");
-  const [isMouseDown, setIsMouseDown] = useState(false);
+  const stroke=useRef<number|null>(null);
   const [earnedXp, setEarnedXp] = useState(0);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
 
@@ -38,16 +38,20 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
     });
   };
 
-  const handleCellClick = (index: number) => {
-    sound.playClick();
-    applyColor(index);
-  };
-
-  const handleMouseEnter = (index: number) => {
-    if (isMouseDown) {
-      applyColor(index);
-    }
-  };
+  const paint=(event:React.PointerEvent<HTMLDivElement>)=>{
+    const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest<HTMLElement>("[data-pixel]")
+    if(!cell||!event.currentTarget.contains(cell))return
+    const index=Number(cell.dataset.pixel)
+    const from=stroke.current??index
+    const x=from%16,y=Math.floor(from/16),dx=index%16-x,dy=Math.floor(index/16)-y
+    const steps=Math.max(1,Math.abs(dx),Math.abs(dy))
+    setPixels(previous=>{
+      const next=[...previous]
+      for(let i=0;i<=steps;i++)next[Math.round(y+dy*i/steps)*16+Math.round(x+dx*i/steps)]=tool==="eraser"?EMPTY_CELL:selectedColor
+      return next
+    })
+    stroke.current=index
+  }
 
   const clearCanvas = () => {
     sound.playClick();
@@ -155,7 +159,7 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
       <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap gap-2.5 justify-center">
         {PALETTE.map((c) => (
           <button
-            key={c}
+            key={c} aria-label={"Choose "+c}
             onClick={() => {
               sound.playClick();
               setSelectedColor(c);
@@ -174,23 +178,22 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
       {/* 16x16 Canvas Grid */}
       <div
         className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex justify-center"
-        onMouseDown={() => setIsMouseDown(true)}
-        onMouseUp={() => setIsMouseDown(false)}
-        onMouseLeave={() => setIsMouseDown(false)}
+        style={{touchAction:"none"}}
+        onPointerDown={e=>{if(!e.isPrimary)return;e.currentTarget.setPointerCapture(e.pointerId);stroke.current=null;paint(e)}}
+        onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)&&e.buttons)paint(e)}}
+        onLostPointerCapture={()=>stroke.current=null}
       >
         <div
           className="grid gap-[1px] bg-slate-200 p-1 rounded-xl shadow-inner border border-slate-300"
           style={{
             gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
-            width: "320px",
-            height: "320px",
+            width:"100%",aspectRatio:"1",
           }}
         >
           {pixels.map((color, i) => (
             <div
               key={i}
-              onClick={() => handleCellClick(i)}
-              onMouseEnter={() => handleMouseEnter(i)}
+              data-pixel={i} role="button" tabIndex={0} aria-label={"Pixel "+(i+1)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();applyColor(i)}}}
               className="cursor-pointer transition-colors"
               style={{ backgroundColor: color }}
             />

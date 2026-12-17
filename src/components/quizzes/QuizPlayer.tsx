@@ -351,7 +351,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
             return (
               <button
                 key={i}
-                onClick={() => handleSelectOption(opt.originalIndex)}
+                data-answer="" onClick={() => handleSelectOption(opt.originalIndex)}
                 className={`w-full p-4 rounded-2xl border text-left text-sm font-semibold transition-all flex items-center justify-between cursor-pointer ${
                   isSelected
                     ? "bg-violet-600 text-white border-violet-600 shadow-md shadow-violet-500/20 scale-[1.01]"

@@ -408,7 +408,7 @@ export function GeneralKnowledgeQuiz({ activitySlug = "general-knowledge-quiz" }
                 <button
                   key={optIdx}
                   disabled={isAnswerSubmitted}
-                  onClick={() => handleSubmitAnswer(optIdx)}
+                  data-answer="" onClick={() => handleSubmitAnswer(optIdx)}
                   className={`p-4 rounded-2xl border-2 text-sm font-bold text-left transition-all flex items-center justify-between cursor-pointer active:scale-98 ${btnStyle}`}
                 >
                   <span>{opt}</span>
