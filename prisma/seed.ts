@@ -1,13 +1,16 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { ensureDatabaseExists, resolveDatabaseConfig } from "../src/lib/ensureDatabase";
+
+const dbConfig = resolveDatabaseConfig();
 
 const adapter = new PrismaMariaDb({
-  host: process.env.DATABASE_HOST || "127.0.0.1",
-  user: process.env.DATABASE_USER || "root",
-  password: process.env.DATABASE_PASSWORD || "",
-  database: process.env.DATABASE_NAME || "bored_db",
-  port: process.env.DATABASE_PORT ? parseInt(process.env.DATABASE_PORT) : 3306,
+  host: dbConfig.host,
+  user: dbConfig.user,
+  password: dbConfig.password,
+  database: dbConfig.database,
+  port: dbConfig.port,
   connectionLimit: 5,
 });
 
@@ -2436,6 +2439,7 @@ const quizResultsData = [
 ];
 
 async function main() {
+  await ensureDatabaseExists();
   console.log("🌱 Seeding entire database from complete dataset snapshot...");
 
   // 1. Clean existing records in correct order of relations

@@ -1,12 +1,15 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { resolveDatabaseConfig } from "./ensureDatabase";
+
+const dbConfig = resolveDatabaseConfig();
 
 const adapter = new PrismaMariaDb({
-  host: process.env.DATABASE_HOST || "127.0.0.1",
-  user: process.env.DATABASE_USER || "root",
-  password: process.env.DATABASE_PASSWORD || "",
-  database: process.env.DATABASE_NAME || "bored_db",
-  port: process.env.DATABASE_PORT ? parseInt(process.env.DATABASE_PORT) : 3306,
+  host: dbConfig.host,
+  user: dbConfig.user,
+  password: dbConfig.password,
+  database: dbConfig.database,
+  port: dbConfig.port,
   connectionLimit: 10,
 });
 
