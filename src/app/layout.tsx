@@ -23,10 +23,26 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || "https://boardgames.work.gd";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Bored? | Instant Arcade & Multiplayer Games",
   description:
     "Explore quick mini-games, quizzes, logic puzzles, and 1v1 multiplayer duels with instant room codes.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: "Bored?",
+    title: "Bored? | Instant Arcade & Multiplayer Games",
+    description:
+      "Explore quick mini-games, quizzes, logic puzzles, and 1v1 multiplayer duels with instant room codes.",
+    images: ["/logo.png"],
+  },
   icons: {
     icon: "/logo.png",
     apple: "/logo.png",

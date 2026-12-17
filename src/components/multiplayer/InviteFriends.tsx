@@ -15,10 +15,13 @@ export function InviteFriends({ roomCode, gameTitle }: InviteFriendsProps) {
   const [copiedLink, setCopiedLink] = useState(false);
   const [showQr, setShowQr] = useState(false);
 
+  const siteOrigin =
+    process.env.NEXT_PUBLIC_SITE_URL || "https://boardgames.work.gd";
+
   const inviteUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/room/${roomCode}`
-      : `/room/${roomCode}`;
+      : `${siteOrigin}/room/${roomCode}`;
 
   const qrMatrix = useMemo(() => {
     if (!showQr) return null;

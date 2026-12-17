@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: [
+    "boardgames.work.gd",
+    "www.boardgames.work.gd",
     "192.168.110.98",
     "192.168.110.98:3000",
     "localhost",
