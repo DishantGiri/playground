@@ -87,7 +87,7 @@ body:has(.game-shell){overflow:hidden;padding:0}
 }
 
 /* Legacy & tabletop game dark-theme harmonization */
-.game-shell .game-content :is(.bg-white,.bg-\[\#FFFFFF\],.bg-slate-900,.bg-slate-900\/90,.bg-\[\#171A22\]){background-color:var(--game-panel);border-color:var(--game-border);color:#f8fafc}
+.game-shell .game-content :is(.bg-white,.bg-\[\#FFFFFF\],.bg-slate-900,.bg-slate-900\/90,.bg-\[\#171A22\]){background-color:var(--game-panel);border-color:var(--game-border)}
 .game-shell .game-content :is(.bg-slate-50,.bg-slate-50\/60,.bg-slate-50\/70,.bg-slate-100,.bg-slate-100\/80,.bg-slate-200,.bg-zinc-300,.bg-\[\#F8FAFC\],.bg-\[\#F0F0ED\],.bg-\[\#F7F7F5\],.bg-\[\#F1F5F9\],.bg-\[\#E8E8E5\],.bg-\[\#D1D5DB\]){background-color:rgba(255,255,255,0.06);border-color:var(--game-border);color:#edf1fc}
 .game-shell .game-content :is(.hover\:bg-slate-50,.hover\:bg-slate-100,.hover\:bg-slate-200,.hover\:bg-\[\#F0F0ED\],.hover\:bg-\[\#E8E8E5\],.hover\:bg-\[\#D1D5DB\]):hover:not(:disabled){background-color:rgba(255,255,255,0.12);color:#ffffff}
 .game-shell .game-content :is(.bg-\[\#EEF2FF\],.bg-\[\#EEF2FF\]\/50,.bg-\[\#E0E7FF\],.bg-\[\#F0F9FF\],.bg-violet-50,.bg-violet-50\/20,.bg-violet-50\/30,.bg-violet-50\/50,.bg-violet-50\/60,.bg-violet-50\/80,.bg-violet-100,.bg-indigo-50,.bg-indigo-100,.bg-purple-50,.bg-purple-100,.bg-blue-50,.bg-sky-50,.bg-sky-100,.bg-cyan-50,.bg-teal-50,.bg-teal-100,.hover\:bg-\[\#EEF2FF\]:hover,.hover\:bg-\[\#EEF2FF\]\/50:hover,.hover\:bg-violet-50:hover,.hover\:bg-violet-50\/50:hover,.hover\:bg-violet-100:hover){background-color:color-mix(in srgb,var(--p1) 16%,var(--game-panel));border-color:color-mix(in srgb,var(--p1) 36%,var(--game-border));color:var(--p1)}

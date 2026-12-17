@@ -316,10 +316,10 @@ export function DailyWordGuess({ activitySlug = "daily-word-guess" }: Props) {
                 }
 
                 const bgColors = {
-                  correct: "bg-emerald-500 text-white border-emerald-600 shadow-xs",
-                  present: "bg-amber-400 text-white border-amber-500 shadow-xs",
-                  absent: "bg-zinc-600 text-white border-zinc-700",
-                  empty: "bg-white border-[#D1D5DB] text-[#202124]",
+                  correct: "bg-emerald-500 text-[#090B10] border-emerald-400 shadow-xs",
+                  present: "bg-amber-400 text-[#090B10] border-amber-300 shadow-xs",
+                  absent: "bg-zinc-700 text-zinc-200 border-zinc-600",
+                  empty: "bg-[#151D2B] border-white/20 text-white",
                 };
 
                 return (
@@ -327,7 +327,7 @@ export function DailyWordGuess({ activitySlug = "daily-word-guess" }: Props) {
                     key={colIdx}
                     className={`aspect-square rounded-xl border-2 flex items-center justify-center text-xl sm:text-2xl font-black transition-all duration-300 ${
                       bgColors[status]
-                    } ${letter && status === "empty" ? "border-[#202124] scale-105" : ""}`}
+                    } ${letter && status === "empty" ? "border-[var(--p1)] scale-105" : ""}`}
                   >
                     {letter}
                   </div>
@@ -376,12 +376,12 @@ export function DailyWordGuess({ activitySlug = "daily-word-guess" }: Props) {
 
               const keyColor =
                 status === "correct"
-                  ? "bg-emerald-500 text-white"
+                  ? "bg-emerald-500 text-[#090B10]"
                   : status === "present"
-                  ? "bg-amber-400 text-white"
+                  ? "bg-amber-400 text-[#090B10]"
                   : status === "absent"
-                  ? "bg-zinc-400 text-white"
-                  : "bg-[#E8E8E5] text-[#202124] hover:bg-[#D1D5DB]";
+                  ? "bg-zinc-700 text-zinc-400"
+                  : "bg-[#1C2434] text-white border border-white/15 hover:bg-[#2A354C]";
 
               return (
                 <button

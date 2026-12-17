@@ -51,9 +51,9 @@ export function QuickEmoteBar({ messages, playerNumber, onSendMessage }: Props) 
       )}
 
       {/* Preset Action Emotes */}
-      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-2.5">
-        <div className="flex items-center gap-2 mb-2 px-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-          <MessageSquare className="w-3.5 h-3.5 text-violet-600" />
+      <div className="bg-[#161923] border border-[#2C303A] rounded-2xl p-2.5">
+        <div className="flex items-center gap-2 mb-2 px-1 text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">
+          <MessageSquare className="w-3.5 h-3.5 text-[#BEF43E]" />
           <span>Quick Chat / Reactions:</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -64,7 +64,7 @@ export function QuickEmoteBar({ messages, playerNumber, onSendMessage }: Props) 
                 sound.playClick();
                 onSendMessage(msg);
               }}
-              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-violet-50 text-slate-700 hover:text-violet-700 border border-slate-200 transition-colors cursor-pointer active:scale-95"
+              className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#202430] hover:bg-[#BEF43E]/15 text-[#E2E8F0] hover:text-[#BEF43E] border border-[#2C303A] hover:border-[#BEF43E]/40 transition-colors cursor-pointer active:scale-95"
             >
               {msg}
             </button>

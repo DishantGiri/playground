@@ -180,15 +180,15 @@ export function Hangman({ activitySlug = "hangman" }: Props) {
         <div className="w-48 h-48 relative">
           <svg viewBox="0 0 200 200" className="w-full h-full">
             {/* Gallows Base */}
-            <line x1="20" y1="180" x2="100" y2="180" stroke="#202124" strokeWidth="4" strokeLinecap="round" />
+            <line x1="20" y1="180" x2="100" y2="180" stroke="#E2E8F0" strokeWidth="4" strokeLinecap="round" />
             {/* Pole */}
-            <line x1="60" y1="180" x2="60" y2="20" stroke="#202124" strokeWidth="4" strokeLinecap="round" />
+            <line x1="60" y1="180" x2="60" y2="20" stroke="#E2E8F0" strokeWidth="4" strokeLinecap="round" />
             {/* Top Beam */}
-            <line x1="60" y1="20" x2="140" y2="20" stroke="#202124" strokeWidth="4" strokeLinecap="round" />
+            <line x1="60" y1="20" x2="140" y2="20" stroke="#E2E8F0" strokeWidth="4" strokeLinecap="round" />
             {/* Angle Brace */}
-            <line x1="60" y1="50" x2="90" y2="20" stroke="#202124" strokeWidth="3" strokeLinecap="round" />
+            <line x1="60" y1="50" x2="90" y2="20" stroke="#CBD5E1" strokeWidth="3" strokeLinecap="round" />
             {/* Rope */}
-            <line x1="140" y1="20" x2="140" y2="50" stroke="#D97706" strokeWidth="2.5" strokeLinecap="round" />
+            <line x1="140" y1="20" x2="140" y2="50" stroke="#FBBF24" strokeWidth="2.5" strokeLinecap="round" />
 
             {/* 1. Head */}
             {mistakes >= 1 && (
@@ -328,10 +328,10 @@ export function Hangman({ activitySlug = "hangman" }: Props) {
               onClick={() => guessLetter(char)}
               className={`w-9 sm:w-10 h-11 rounded-xl font-black text-sm transition-all shadow-2xs active:scale-90 cursor-pointer disabled:cursor-not-allowed ${
                 isCorrect
-                  ? "bg-emerald-500 text-white"
+                  ? "bg-emerald-500 text-[#090B10]"
                   : isGuessed
-                  ? "bg-zinc-300 text-zinc-500 line-through opacity-60"
-                  : "bg-white border border-[#E8E8E5] text-[#202124] hover:bg-[#6366F1] hover:text-white hover:border-[#6366F1]"
+                  ? "bg-white/5 border border-white/10 text-[#64748B] line-through opacity-55"
+                  : "bg-[#1A2130] border border-[var(--game-border)] text-white hover:bg-[var(--p1)] hover:text-[#090B10] hover:border-[var(--p1)]"
               }`}
             >
               {char}

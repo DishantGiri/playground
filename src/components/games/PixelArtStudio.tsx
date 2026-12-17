@@ -165,9 +165,9 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
               setSelectedColor(c);
               setTool("brush");
             }}
-            className={`w-7 h-7 rounded-lg transition-transform cursor-pointer border border-slate-300 ${
+            className={`w-7 h-7 rounded-lg transition-transform cursor-pointer border border-white/25 ${
               selectedColor === c && tool === "brush"
-                ? "scale-125 ring-2 ring-violet-600 ring-offset-2"
+                ? "scale-125 ring-2 ring-[var(--p1)] ring-offset-2 ring-offset-[#151923]"
                 : "hover:scale-110"
             }`}
             style={{ backgroundColor: c }}
@@ -184,7 +184,7 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
         onLostPointerCapture={()=>stroke.current=null}
       >
         <div
-          className="grid gap-[1px] bg-slate-200 p-1 rounded-xl shadow-inner border border-slate-300"
+          className="grid gap-[1px] bg-[#2C3344] p-1 rounded-xl shadow-inner border border-white/15"
           style={{
             gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
             width:"100%",aspectRatio:"1",
