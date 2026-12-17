@@ -22,14 +22,28 @@ import {
   MessageSquare,
   Send,
   HelpCircle,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { sound } from "@/lib/audio";
 import { MultiplayerLobby } from "@/components/multiplayer/MultiplayerLobby";
 import { CARD_IMAGE_ITEMS } from "@/lib/multiplayerShared";
+import { MemoryGameBoard } from "@/components/games/memory/MemoryGameBoard";
+import type { CardThemeMode } from "@/components/games/memory/CardBackPattern";
 import Link from "next/link";
 
 type GameMode = "SOLO" | "LOCAL_2P" | "CROSS_DEVICE";
+type DifficultyPreset = "3x4" | "4x4" | "4x6";
+
+const DIFFICULTY_META: Record<
+  DifficultyPreset,
+  { label: string; cols: number; pairs: number }
+> = {
+  "3x4": { label: "3×4 Easy", cols: 4, pairs: 6 },
+  "4x4": { label: "4×4 Medium", cols: 4, pairs: 8 },
+  "4x6": { label: "4×6 Classic", cols: 6, pairs: 12 },
+};
 
 interface Card {
   id: number;
@@ -43,8 +57,12 @@ interface Card {
 export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: string }) {
   const clock=useGameClock();
   const [mode, setMode] = useState<GameMode>("SOLO");
+  const [difficulty, setDifficulty] = useState<DifficultyPreset>("4x6");
+  const [cardTheme, setCardTheme] = useState<CardThemeMode>("dark");
   const [onlineInitialMode, setOnlineInitialMode] = useState<"friends" | "random">("friends");
   const [showRules, setShowRules] = useState(false);
+
+  const { cols: gridCols, pairs: totalPairs } = DIFFICULTY_META[difficulty];
 
   const [cards, setCards] = useState<Card[]>([]);
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
@@ -127,7 +145,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
     }
   }, [chatMessages]);
 
-  const initGame = useCallback(() => {
+  const initGame = useCallback((overridePairs?: number) => {
     clock.clear();
     sound.playClick();
 
@@ -135,8 +153,8 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
       window.dispatchEvent(new CustomEvent("bored:game_reset"));
     }
 
-    // Pick 12 random cards out of the 16 available card images
-    const chosen = [...CARD_IMAGE_ITEMS].sort(() => Math.random() - 0.5).slice(0, 12);
+    const pairTarget = overridePairs ?? totalPairs;
+    const chosen = [...CARD_IMAGE_ITEMS].sort(() => Math.random() - 0.5).slice(0, pairTarget);
     const deck: Card[] = [];
     let idCounter = 1;
 
@@ -145,7 +163,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
       deck.push({ id: idCounter++, iconKey: c.key, name: c.name, image: c.image, matched: false });
     });
 
-    // Fisher-Yates shuffle the 24 cards across the 4x6 board
+    // Fisher-Yates shuffle
     for (let i = deck.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -160,11 +178,11 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
     setActivePlayer(1);
     setP1Pairs(0);
     setP2Pairs(0);
-  }, []);
+  }, [clock, totalPairs]);
 
   useEffect(() => {
     initGame();
-  }, [mode, initGame]);
+  }, [mode, difficulty, initGame]);
 
   // Timer (for Solo mode)
   useEffect(() => {
@@ -222,7 +240,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
           setFlippedIndices([]);
           setMatchedPairsCount((prev) => {
             const nextCount = prev + 1;
-            if (nextCount === 12) {
+            if (nextCount === totalPairs) {
               handleGameWin();
             }
             return nextCount;
@@ -361,20 +379,42 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
           </button>
         </div>
 
-        {/* Row 2: Deck Info on Left, Restart & Rules on Right */}
+        {/* Row 2: Difficulty Presets on Left, Card Theme, Restart & Rules on Right */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-1 bg-[#F0F0ED] p-1 rounded-xl text-xs font-bold overflow-x-auto scrollbar-none">
-            <span className="px-3 py-1 bg-white text-[#202124] rounded-lg shadow-xs">
-              4×6 Grid (24 Cards)
-            </span>
-            <span className="px-3 py-1 text-[#6B7280]">
-              12 Matching Pairs
-            </span>
+            {(["3x4", "4x4", "4x6"] as DifficultyPreset[]).map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => {
+                  setDifficulty(preset);
+                }}
+                className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                  difficulty === preset
+                    ? "bg-white text-[#202124] shadow-xs font-black"
+                    : "text-[#6B7280] hover:text-[#202124]"
+                }`}
+              >
+                {DIFFICULTY_META[preset].label}
+              </button>
+            ))}
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
-              onClick={initGame}
+              type="button"
+              onClick={() => {
+                sound.playClick();
+                setCardTheme((t) => (t === "dark" ? "light" : "dark"));
+              }}
+              aria-label={cardTheme === "light" ? "Dark card theme" : "Light card theme"}
+              className="p-1.5 rounded-xl bg-[#F0F0ED] text-[#6B7280] hover:text-[#202124] hover:bg-[#E8E8E5] transition-colors cursor-pointer"
+              title={cardTheme === "light" ? "Dark card theme" : "Light card theme"}
+            >
+              {cardTheme === "light" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => initGame()}
               className="p-1.5 rounded-xl bg-[#F0F0ED] text-[#6B7280] hover:text-[#202124] hover:bg-[#E8E8E5] transition-colors cursor-pointer"
               title="Shuffle New Deck"
             >
@@ -414,101 +454,28 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-xs font-black text-[#202124] uppercase tracking-wider">
-                Memory Board (4×6 Grid)
+                Memory Board ({DIFFICULTY_META[difficulty].label})
               </span>
             </div>
             <span className="text-[11px] font-mono font-bold text-[#6366F1] bg-[#EEF2FF] px-2 py-0.5 rounded-lg border border-[#C7D2FE]">
-              {matchedPairsCount} / 12 pairs found
+              {matchedPairsCount} / {totalPairs} pairs found
             </span>
           </div>
 
           {/* Cards Grid Centered */}
           <div className="flex-1 flex items-center justify-center my-3 w-full">
-            <div className="memory-deck grid grid-cols-6 gap-2 sm:gap-2.5 w-full max-w-[480px]">
-              {cards.map((card, idx) => {
-                const isFlipped = flippedIndices.includes(idx);
-                const isMatched = card.matched;
-
-                return (
-                  <button
-                    key={card.id}
-                    onClick={() => handleCardClick(idx)}
-                    aria-label={isMatched||isFlipped?card.iconKey:"Turn card "+(idx+1)} data-matched={isMatched} disabled={isMatched || isFlipped||flippedIndices.length>=2}
-                    className="aspect-[3/4] w-full select-none relative focus:outline-hidden cursor-pointer"
-                    style={{ perspective: "1000px" }}
-                  >
-                    {/* 3D Card Flip Wrapper */}
-                    <div
-                      className="w-full h-full relative transition-transform duration-350 ease-out"
-                      style={{
-                        transformStyle: "preserve-3d",
-                        transform: isFlipped || isMatched ? "rotateY(180deg)" : "rotateY(0deg)",
-                      }}
-                    >
-                      {/* Card Back (Face Down) */}
-                      <div
-                        className="absolute inset-0 w-full h-full rounded-xl sm:rounded-2xl border border-[#6366F1]/30 bg-gradient-to-br from-[#6366F1] via-[#5457E5] to-[#4338CA] p-1 shadow-2xs flex items-center justify-center transition-all duration-200 overflow-hidden hover:scale-[1.03] hover:border-[#F97316]"
-                        style={{
-                          backfaceVisibility: "hidden",
-                          WebkitBackfaceVisibility: "hidden",
-                        }}
-                      >
-                        <div className="w-full h-full rounded-lg sm:rounded-xl border border-white/20 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.15)_0%,transparent_75%)] relative flex flex-col items-center justify-center p-1">
-                          <div className="w-5 h-5 sm:w-7 sm:h-7 rounded-full border border-white/30 bg-white/15 flex items-center justify-center shadow-inner">
-                            <Sparkles className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#F97316] fill-[#F97316]" />
-                          </div>
-                          <span className="text-[5px] sm:text-[6px] font-black tracking-widest uppercase text-white/95 mt-0.5">
-                            CARD
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Card Front (Face Up, 180deg) */}
-                      <div
-                        className={`absolute inset-0 w-full h-full rounded-xl sm:rounded-2xl border-2 transition-all duration-300 flex flex-col overflow-hidden bg-white ${
-                          isMatched
-                            ? "border-[#16A34A] bg-[#F0FDF4] shadow-xs"
-                            : "border-[#6366F1] shadow-xs"
-                        }`}
-                        style={{
-                          backfaceVisibility: "hidden",
-                          WebkitBackfaceVisibility: "hidden",
-                          transform: "rotateY(180deg)",
-                        }}
-                      >
-                        <div className="relative flex-1 w-full flex items-center justify-center p-1 bg-[radial-gradient(circle_at_50%_45%,rgba(249,115,22,0.06)_0%,transparent_70%)] overflow-hidden">
-                          <img
-                            src={card.image}
-                            alt={card.name || card.iconKey}
-                            className={`w-full h-full object-contain pointer-events-none select-none transition-transform duration-300 ${
-                              isMatched ? "scale-90 opacity-95" : "scale-100"
-                            }`}
-                          />
-
-                          {isMatched && (
-                            <div className="absolute top-1 right-1 z-10">
-                              <span className="px-1 py-0.2 rounded-full bg-[#16A34A] text-white font-black text-[7px] shadow-2xs flex items-center">
-                                <CheckCircle2 className="w-2.5 h-2.5" />
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="w-full bg-[#F7F7F5] border-t border-[#E8E8E5] py-0.5 px-0.5 text-center shrink-0">
-                          <span className="text-[6px] sm:text-[7px] font-black uppercase tracking-wider text-[#202124] truncate block">
-                            {card.name || card.iconKey}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+            <MemoryGameBoard
+              cards={cards}
+              flippedIndices={flippedIndices}
+              cols={gridCols}
+              disabled={isGameOver}
+              theme={cardTheme}
+              onSelectCard={handleCardClick}
+            />
           </div>
 
           <div className="text-center text-[11px] text-[#9CA3AF] pt-2 border-t border-[#F0F0ED]">
-            Tap any two cards to flip them. Remember character positions to match pairs!
+            Tap any two cards to flip them. Remember emblem positions to match pairs!
           </div>
 
           {/* Victory Modal Overlay */}
@@ -520,12 +487,12 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
 
               <h3 className="text-2xl font-black text-[#202124]">
                 {mode === "SOLO"
-                  ? "Board Cleared! 🏆"
+                  ? "Board Cleared!"
                   : p1Pairs > p2Pairs
-                  ? "Player 1 Wins! 🏆"
+                  ? "Player 1 Wins!"
                   : p2Pairs > p1Pairs
-                  ? "Player 2 Wins! 🏆"
-                  : "Tie Match! 🤝"}
+                  ? "Player 2 Wins!"
+                  : "Tie Match!"}
               </h3>
 
               <p className="text-xs font-semibold text-[#6B7280]">
@@ -535,7 +502,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
               </p>
 
               <button
-                onClick={initGame}
+                onClick={() => initGame()}
                 className="mt-2 px-6 py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs shadow-md transition-all cursor-pointer flex items-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -595,7 +562,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
               </div>
             </div>
             <div className="text-2xl font-black text-[#F97316]">
-              {mode === "SOLO" ? "12" : p2Pairs}
+              {mode === "SOLO" ? totalPairs : p2Pairs}
             </div>
           </div>
 
@@ -629,14 +596,14 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#202124]">Pairs Discovered</span>
                 <span className="text-xs font-mono font-bold text-[#6B7280]">
-                  {matchedPairsCount} / 12
+                  {matchedPairsCount} / {totalPairs}
                 </span>
               </div>
 
               {/* Progress Bar */}
               <div className="w-full h-2.5 bg-[#F0F0ED] rounded-full overflow-hidden flex">
                 <div
-                  style={{ width: `${(matchedPairsCount / 12) * 100}%` }}
+                  style={{ width: `${(matchedPairsCount / totalPairs) * 100}%` }}
                   className="bg-[#6366F1] transition-all duration-300"
                 />
               </div>
@@ -652,14 +619,14 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Remaining:</span>
-                  <span className="font-bold text-emerald-600">{12 - matchedPairsCount} pairs</span>
+                  <span className="font-bold text-emerald-600">{totalPairs - matchedPairsCount} pairs</span>
                 </div>
               </div>
             </div>
 
             <div className="space-y-1.5 pt-2 border-t border-[#F0F0ED]">
               <button
-                onClick={initGame}
+                onClick={() => initGame()}
                 className="w-full py-2 px-3 rounded-xl text-xs font-bold bg-[#F7F7F5] hover:bg-[#EEF2FF] hover:text-[#6366F1] text-[#202124] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
