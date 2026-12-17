@@ -49,7 +49,9 @@ export function GameHUD({
       statusTone = "bg-[#F87171]/15 text-[#F87171] border-[#F87171]/35";
     }
   } else if (room.status === "playing") {
-    if (room.gameType === "reaction-duel") {
+    if (room.rps) {
+      statusLabel = "Round " + room.rps.round;
+    } else if (room.gameType === "reaction-duel") {
       statusLabel = `Round ${room.reactionDuel?.round || 1}`;
       statusTone = "bg-[#A3E635]/15 text-[#A3E635] border-[#A3E635]/35";
     } else if (isMyTurn) {

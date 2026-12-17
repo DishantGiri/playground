@@ -18,6 +18,7 @@ export async function POST(req: Request) {
     }
 
     const result = joinRoom(roomCode, playerName, {
+      reconnectOnly: body.reconnectOnly === true,
       clientId,
       playerToken,
       avatar,

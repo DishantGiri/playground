@@ -82,3 +82,9 @@ test("Color Switch: Center hit awards +5 bonus and 3 misses end run with matched
   assert.equal(state.phase, "finished");
   assert.equal(createColorSwitchState(true, 10).shapeFirst, true);
 });
+
+test("contact just before a segment boundary is independent of frame rate", () => {
+  const shot = { ...startColorSwitch(), inFlight: true, targetSegment: 0 as const, gateAngleDeg: 88, angularSpeedDeg: 100, orbY: 262.6 };
+  assert.equal(stepColorSwitch(shot, 50).event, "hit");
+  assert.equal(stepColorSwitch(shot, 12).event, "hit");
+});

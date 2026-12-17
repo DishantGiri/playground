@@ -1,4 +1,5 @@
 "use client";
+import "./padLandscape.css";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -83,9 +84,7 @@ function playPadTone(freqHz: number, durationMs = 240): void {
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + durationMs / 1000);
-    setTimeout(() => {
-      void ctx.close().catch(() => {});
-    }, durationMs + 60);
+    osc.onended = () => { void ctx.close().catch(() => {}); };
   } catch {
     // ignore WebAudio failures when audio is disabled
   }
@@ -111,6 +110,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
   const [submitNote, setSubmitNote] = useState("");
 
   const resultIdRef = useRef<string>(createRunResultId(activitySlug));
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const playbackTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -118,6 +118,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
   }, []);
 
   const clearPlaybackTimers = useCallback(() => {
+    clearTimeout(feedbackTimer.current);
     for (const t of playbackTimersRef.current) clearTimeout(t);
     playbackTimersRef.current = [];
   }, []);
@@ -136,13 +137,16 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
         sound.playError();
       }
 
+      const resultId = resultIdRef.current;
       const res = await submitGameResultOnce({
         activitySlug,
         score: finalState.completedSequences * 25 + (finalState.won ? 100 : 0),
         moves: finalState.completedSequences,
-        resultId: resultIdRef.current,
+        resultId,
         casual: finalState.mode === "learning",
       });
+      if (resultId !== resultIdRef.current) return;
+      if (!res.success) setSubmitNote(res.error || "Unable to save this result.");
       if (res.success) {
         setEarnedXp(res.pointsEarned);
         if (res.casual) {
@@ -235,7 +239,8 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
       if (gameState.phase !== "input") return;
       setLitPad(padId);
       playPadTone(MEMORY_PADS[padId].freqHz, 170);
-      setTimeout(() => {
+      clearTimeout(feedbackTimer.current);
+      feedbackTimer.current = setTimeout(() => {
         setLitPad((cur) => (cur === padId ? null : cur));
       }, 180);
 
@@ -275,7 +280,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
   }, [handlePadInput]);
 
   return (
-    <div className="w-full max-w-2xl mx-auto rounded-2xl bg-[#171A22] border border-[#2B303B] p-4 sm:p-6 space-y-4 shadow-2xl select-none">
+    <div data-recall={gameState.phase} className="w-full max-w-2xl mx-auto rounded-2xl bg-[#171A22] border border-[#2B303B] p-3 space-y-2 shadow-2xl select-none">
       {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -313,7 +318,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
                 }
               }}
               aria-label={gameState.phase === "paused" ? "Resume game" : "Pause game"}
-              className="min-w-[38px] min-h-[38px] rounded-xl bg-[#0B0D12] border border-[#2B303B] text-white flex items-center justify-center cursor-pointer"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-[#0B0D12] border border-[#2B303B] text-white flex items-center justify-center cursor-pointer"
             >
               {gameState.phase === "paused" ? (
                 <Play className="w-4 h-4 fill-current" />
@@ -327,7 +332,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
             type="button"
             onClick={() => sound.toggleMute()}
             aria-label={muted ? "Unmute sound" : "Mute sound"}
-            className="min-w-[38px] min-h-[38px] rounded-xl bg-[#0B0D12] border border-[#2B303B] text-[#B4B6C5] hover:text-white flex items-center justify-center cursor-pointer"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#0B0D12] border border-[#2B303B] text-[#B4B6C5] hover:text-white flex items-center justify-center cursor-pointer"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -339,7 +344,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
         <button
           type="button"
           onClick={() => startNewRun("standard")}
-          className={`min-h-[40px] rounded-lg text-xs font-bold cursor-pointer ${
+          className={`min-h-[44px] rounded-lg text-xs font-bold cursor-pointer ${
             mode === "standard"
               ? "bg-[#BEF43E] text-[#0B0D12]"
               : "text-[#B4B6C5] hover:text-white"
@@ -350,7 +355,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
         <button
           type="button"
           onClick={() => startNewRun("learning")}
-          className={`min-h-[40px] rounded-lg text-xs font-bold cursor-pointer ${
+          className={`min-h-[44px] rounded-lg text-xs font-bold cursor-pointer ${
             mode === "learning"
               ? "bg-[#818CF8] text-[#0B0D12]"
               : "text-[#B4B6C5] hover:text-white"
@@ -375,7 +380,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
 
       {/* 4-Pad Musical Console */}
       <div className="relative">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 max-w-md mx-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 max-w-[clamp(270px,calc(100dvh-360px),440px)] mx-auto">
           {MEMORY_PADS.map((pad) => {
             const isLit = litPad === pad.id;
             const disabled = gameState.phase !== "input";
@@ -385,6 +390,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
                 type="button"
                 disabled={disabled}
                 aria-label={`${pad.name} (Key ${pad.keyLabel})`}
+                onClick={(e) => { if (e.detail === 0) handlePadInput(pad.id); }}
                 onPointerDown={(e) => {
                   if (!disabled) {
                     e.preventDefault();

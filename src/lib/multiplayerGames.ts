@@ -77,6 +77,11 @@ const GAME_META_MAP: Record<
     soloSlug: null,
     popularityRank: 5,
   },
+  "rps-arena": {
+    shortDescription: "Lock in a secret move. Win five rounds to claim the match.",
+    category: "Strategy", players: 2, playersLabel: "2 Players", badge: "1v1",
+    duration: "2 min", durationMinutes: 2, soloSlug: null, popularityRank: 8,
+  },
   "reaction-duel": {
     shortDescription: "Both players ready up, wait for GO, and tap faster than your rival.",
     category: "Speed",

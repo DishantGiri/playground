@@ -1,0 +1,29 @@
+.arcade-console{width:100%;color:white;border-radius:22px;border:1px solid #343845;background:#161922;box-shadow:0 18px 48px #0005;overflow:hidden;user-select:none;font-size:14px;font-variant-numeric:tabular-nums}
+.arcade-console header,.arcade-console nav,.arcade-console article div,.arcade-console header span{display:flex;align-items:center;gap:8px}
+.arcade-console header{padding:4px 10px;height:54px}
+.arcade-console strong{color:#bef43e;font-size:20px}
+.arcade-console small,.arcade-console header div{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#bac0d1}
+.arcade-console header span{margin-right:auto;border-left:1px solid #424655;padding-left:10px;color:#ffd281}
+.arcade-console button,.arcade-console a{display:grid;place-items:center;cursor:pointer;min-height:44px;min-width:44px;background:#292e3c;border-radius:12px;font-weight:700;touch-action:none}
+.arcade-console button:disabled{opacity:.5;cursor:default}
+.arcade-console button:active:not(:disabled){filter:brightness(1.5)}
+.arcade-console header svg{width:18px}
+.arcade-scene{position:relative;isolation:isolate}
+.arcade-console canvas{display:block;width:100%;touch-action:none}
+.arcade-console article{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(94%,440px);padding:14px;border:1px solid #ffffff30;border-radius:18px;background:#0d1019ea;backdrop-filter:blur(10px);box-shadow:0 12px 35px #0005;text-align:center}
+.arcade-console h2{font-size:clamp(19px,3vw,25px);font-weight:800;letter-spacing:-.6px}
+.arcade-console p{color:#cbd0dd;font-size:13px;margin:5px 0 12px}
+.arcade-console article button,.arcade-console a,.arcade-console nav button{flex:1;padding:0 6px}
+.arcade-console article button:first-child{color:#11151a;background:#bef43e}
+.arcade-console footer{text-align:center;color:#e4e6ef;font-weight:600;padding:7px 3px;font-size:12px}
+.arcade-console nav{padding:0 10px 10px}
+.arcade-console nav button{font-size:14px;min-height:50px;border:1px solid #ffffff20;box-shadow:inset 0 -3px #0003}
+@media(max-height:600px) and (orientation:landscape){
+.arcade-console[data-phase=playing],.arcade-console[data-phase=paused],.arcade-console[data-phase=over]{position:fixed;inset:0;z-index:100;max-width:none!important;display:grid;grid-template-columns:1fr 26%;grid-template-rows:auto 1fr auto;border-radius:0}
+.arcade-console .arcade-scene{grid-row:1/4;display:grid;place-items:center}
+.arcade-console canvas{max-width:100%;width:auto;height:96dvh;max-height:70vw}
+.arcade-console header{flex-wrap:wrap;height:auto}
+.arcade-console header div{display:none}
+.arcade-console nav{flex-wrap:wrap}
+.arcade-console footer{align-self:center}
+}

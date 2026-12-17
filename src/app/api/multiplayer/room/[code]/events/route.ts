@@ -1,4 +1,5 @@
 import {
+  roomSeat,
   getRoom,
   subscribeToRoom,
   setPlayerConnection,
@@ -35,9 +36,9 @@ export async function GET(req: Request, { params }: RouteParams) {
 
   const stream = new ReadableStream({
     start(controller) {
-      const sendEvent = (data: unknown) => {
+      const sendEvent = (data: object) => {
         try {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ ...data, playerNumber: roomSeat(normalizedCode, playerToken) })}\n\n`));
         } catch {
           // Stream closed
         }

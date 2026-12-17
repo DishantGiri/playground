@@ -1,3 +1,4 @@
+import { mergeArcadeCatalog } from "@/lib/arcadeCatalog";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { calculateTrendingScore } from "@/lib/algorithms/trending";
@@ -30,90 +31,31 @@ export async function GET(req: NextRequest) {
     const limit = parseInt(searchParams.get("limit") || "120");
     const page = parseInt(searchParams.get("page") || "1");
 
-    const andConditions: Record<string, unknown>[] = [{ active: true }];
-
-    if (category && category !== "ALL") {
-      if (category === "MULTIPLAYER") {
-        andConditions.push({ slug: { in: getMultiplayerSlugs() } });
-      } else {
-        andConditions.push({ category });
-      }
-    }
-
-    if (difficulty && difficulty !== "ALL") {
-      andConditions.push({ difficulty });
-    }
-
-    if (duration === "quick") {
-      andConditions.push({
-        OR: [
-          { estimatedTime: { contains: "sec" } },
-          { estimatedTime: { contains: "1 min" } },
-          { estimatedTime: { contains: "2 min" } },
-        ],
-      });
-    } else if (duration === "medium") {
-      andConditions.push({
-        OR: [
-          { estimatedTime: { contains: "3 min" } },
-          { estimatedTime: { contains: "4 min" } },
-          { estimatedTime: { contains: "5 min" } },
-        ],
-      });
-    }
-
-    if (search && search.trim()) {
-      const q = search.trim();
-      andConditions.push({
-        OR: [
-          { title: { contains: q } },
-          { description: { contains: q } },
-          { category: { contains: q } },
-        ],
-      });
-    }
-
-    const where = { AND: andConditions };
-
-    let orderBy: any = undefined;
-    if (sort === "most_played") {
-      orderBy = { playCount: "desc" };
-    } else if (sort === "highest_rated") {
-      orderBy = { rating: "desc" };
-    } else if (sort === "newest") {
-      orderBy = { createdAt: "desc" };
-    }
-
-    let activities = await prisma.activity.findMany({
-      where,
-      orderBy,
-      take: sort === "trending" ? 100 : limit,
-      skip: sort === "trending" ? 0 : (page - 1) * limit,
+    const online = new Set(getMultiplayerSlugs());
+    const query = search?.trim().toLowerCase();
+    const activities = mergeArcadeCatalog(await prisma.activity.findMany()).filter(row => {
+      if (category === "MULTIPLAYER" ? !online.has(row.slug) :
+          category && category !== "ALL" && category !== row.category) return false;
+      if (difficulty && difficulty !== "ALL" && row.difficulty !== difficulty) return false;
+      if (duration === "quick" && !/sec|\b[12] min/.test(row.estimatedTime)) return false;
+      if (duration === "medium" && !/\b[345] min/.test(row.estimatedTime)) return false;
+      return !query || [row.title, row.description, row.category].some(value => value.toLowerCase().includes(query));
     });
-
-    if (sort === "trending") {
-      activities = activities
-        .map((act) => ({
-          ...act,
-          trendingScore: calculateTrendingScore({
-            playCount: act.playCount,
-            rating: act.rating,
-            createdAt: act.createdAt,
-          }),
-        }))
-        .sort((a, b) => b.trendingScore - a.trendingScore)
-        .slice((page - 1) * limit, page * limit);
-    }
-
-    const totalCount = await prisma.activity.count({ where });
-
+    const rank = (row: typeof activities[number]) => {
+      if (sort === "most_played") return row.playCount;
+      if (sort === "highest_rated") return row.rating;
+      if (sort === "newest") return row.createdAt.getTime();
+      return calculateTrendingScore(row);
+    };
+    activities.sort((a,b) => rank(b) - rank(a));
+    const totalCount = activities.length;
     return NextResponse.json({
-      activities,
+      activities: activities.slice((page - 1) * limit, page * limit),
       totalCount,
       page,
       totalPages: Math.ceil(totalCount / limit),
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Activities fetch error:", error);
     return NextResponse.json(
       { error: "Failed to fetch activities" },

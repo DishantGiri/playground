@@ -60,7 +60,7 @@ export function PlayActivityShell({ activity, children }: Props) {
           <div className="hidden sm:flex items-center gap-2.5 text-[#94A3B8] bg-[#10131A] px-3 py-1.5 rounded-xl border border-[#2A3140]">
             <span className="flex items-center gap-1 font-mono font-semibold text-[#F8FAFC]">
               <Star className="w-3 h-3 fill-[#FBBF24] text-[#FBBF24]" />
-              {activity.rating.toFixed(1)}
+              {activity.rating ? activity.rating.toFixed(1) : "New"}
             </span>
             <span className="text-[#2A3140]">•</span>
             <span className="flex items-center gap-1">
@@ -70,7 +70,7 @@ export function PlayActivityShell({ activity, children }: Props) {
             <span className="text-[#2A3140]">•</span>
             <span className="flex items-center gap-1 font-mono font-bold text-[#A3E635]">
               <Trophy className="w-3 h-3" />
-              +{activity.points} XP
+              {activity.points ? "+" + activity.points + " XP" : "Casual"}
             </span>
           </div>
 

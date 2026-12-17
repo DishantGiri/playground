@@ -109,6 +109,12 @@ const ColorSwitchChallenge = dynamic(
   { ssr: false, loading: () => <GameLoadFallback /> }
 );
 
+const ShadowRunner = dynamic(() => import("./arcade/ShadowRunner"), { ssr: false, loading: GameLoadFallback });
+
+const DualTracks = dynamic(() => import("./arcade/DualTracks"), { ssr: false, loading: GameLoadFallback });
+
+const FeedAlien = dynamic(() => import("./arcade/FeedAlien"), { ssr: false, loading: GameLoadFallback });
+
 export function ArcadeGameRenderer({ slug }: { slug: string }) {
   const [retryKey, setRetryKey] = React.useState(0);
 
@@ -132,6 +138,12 @@ export function ArcadeGameRenderer({ slug }: { slug: string }) {
         return <MemorySequence key={retryKey} activitySlug={slug} />;
       case "color-switch-challenge":
         return <ColorSwitchChallenge key={retryKey} activitySlug={slug} />;
+      case "shadow-runner":
+        return <ShadowRunner key={retryKey} />;
+      case "one-brain-two-hands":
+        return <DualTracks key={retryKey} />;
+      case "feed-the-alien":
+        return <FeedAlien key={retryKey} />;
       default:
         return null;
     }

@@ -164,7 +164,10 @@ export function stepColorSwitch(
   }
 
   // Contact at world 90 deg (bottom of ring)
-  const relDeg = normalizeAngleDeg(90 - next.gateAngleDeg);
+  // Interpolate to the crossing so a slow frame cannot change the segment.
+  const flightTime = (state.orbY - rimBottomY) / ORB_LAUNCH_SPEED;
+  const contactAngle = state.gateAngleDeg + state.direction * state.angularSpeedDeg * flightTime;
+  const relDeg = normalizeAngleDeg(90 - contactAngle);
   const { segment, centerOffsetDeg } = segmentAtRelAngle(relDeg);
 
   next.inFlight = false;

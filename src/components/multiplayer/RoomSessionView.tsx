@@ -1,5 +1,6 @@
 "use client";
 
+import { OnlineRps } from "./OnlineRps";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -14,7 +15,6 @@ import { motion } from "framer-motion";
 import {
   MultiplayerRoom,
   MultiplayerGameType,
-  Player,
   RoomActionPayload,
   GAME_TITLES,
 } from "@/lib/multiplayerStore";
@@ -195,22 +195,15 @@ export function RoomSessionView({
       const savedName = getSavedPlayerName();
       const clientId = getClientId();
       if (data.playerCount > 0) {
-        const detailRes = await fetch(`/api/multiplayer/room/${normalizedCode}`);
-        if (detailRes.ok) {
-          const detailData = await detailRes.json();
-          const matchingPlayer = detailData.room?.players?.find(
-            (p: Player) => p.clientId === clientId
-          );
-          if (matchingPlayer) {
             const rejoinRes = await fetch("/api/multiplayer/room/join", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 roomCode: normalizedCode,
-                playerName: savedName || matchingPlayer.name,
+                playerName: savedName,
                 avatar: getSavedAvatar(),
                 clientId,
-                playerToken: matchingPlayer.id,
+                reconnectOnly: true,
               }),
             });
             const rejoinData = await rejoinRes.json();
@@ -227,8 +220,6 @@ export function RoomSessionView({
               setBootState("joined");
               return;
             }
-          }
-        }
       }
 
       if (data.playerCount >= data.maxPlayers) {
@@ -309,9 +300,8 @@ export function RoomSessionView({
           }
           if (payload.type === "room_update" && payload.room) {
             setRoom(payload.room);
-            const me = payload.room.players?.find((p: Player) => p.id === playerToken);
-            if (me) {
-              setPlayerNumber(me.playerNumber);
+            if (payload.playerNumber) {
+              setPlayerNumber(payload.playerNumber);
             } else {
               // Removed/kicked by host
               clearRoomSession(code);
@@ -721,7 +711,7 @@ export function RoomSessionView({
             <PlayerVersus
               players={room.players}
               maxPlayers={room.maxPlayers}
-              myToken={playerToken}
+              myToken={"seat-" + playerNumber}
               isHost={isHost}
               onKick={(playerId) => handleAction("kick_player", { playerId })}
             />
@@ -934,6 +924,7 @@ export function RoomSessionView({
             isSubmitting={isSubmitting}
           />
         )}
+        {room.rps && <OnlineRps room={room} playerNumber={playerNumber} onAction={handleAction} offset={serverClockOffsetMs} busy={isSubmitting} />}
         {room.gameType === "reaction-duel" && (
           <OnlineReactionDuel
             room={room}

@@ -93,3 +93,9 @@ test("Memory Sequence: Completing the 15th sequence wins standard play", () => {
   assert.equal(state.won, true);
   assert.equal(createMemorySequenceState("learning", 55).mode, "learning");
 });
+
+test("reset cannot accept a callback from an earlier replay", () => {
+  const replay = resumeMemorySequence(pauseMemorySequence(startMemorySequence()));
+  const fresh = startMemorySequence();
+  assert.equal(completeMemoryPlayback(fresh, replay.playbackGeneration), fresh);
+});

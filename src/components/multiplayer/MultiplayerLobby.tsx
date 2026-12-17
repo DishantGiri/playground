@@ -107,6 +107,12 @@ export const AVAILABLE_GAMES: {
     slug: "dots-and-boxes",
   },
   {
+    id: "rps-arena",
+    title: "Rock Paper Scissors Arena",
+    description: "Make a secret choice every eight seconds. First to five wins.",
+    icon: Zap, badge: "Duel", category: "strategy", slug: "rps-arena",
+  },
+  {
     id: "reaction-duel",
     title: "Reflex Tap Duel",
     description: "Wait for green and tap faster than your rival.",

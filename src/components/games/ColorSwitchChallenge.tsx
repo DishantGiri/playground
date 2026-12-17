@@ -1,4 +1,5 @@
 "use client";
+import "./padLandscape.css";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -145,12 +146,15 @@ export function ColorSwitchChallenge({
     async (finalState: ColorSwitchState) => {
       sound.playError();
       setBest(saveBest(finalState.score));
+      const resultId = resultIdRef.current;
       const res = await submitGameResultOnce({
         activitySlug,
         score: finalState.score,
         moves: finalState.crossings,
-        resultId: resultIdRef.current,
+        resultId,
       });
+      if (resultId !== resultIdRef.current) return;
+      if (!res.success) setSubmitNote(res.error || "Unable to save this result.");
       if (res.success) {
         setEarnedXp(res.pointsEarned);
         if (res.isGuest) {
@@ -347,7 +351,7 @@ export function ColorSwitchChallenge({
   const nextMeta = GATE_SEGMENTS[hud.nextSeg];
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col gap-3">
+    <div data-gate={phase} className="w-full max-w-2xl mx-auto flex flex-col gap-3">
       <div className="relative w-full rounded-2xl overflow-hidden bg-[#0B0D12] border border-[#2B303B] shadow-2xl select-none">
         {/* Top HUD */}
         <div className="px-3 sm:px-4 py-2.5 bg-[#12151D] border-b border-[#2B303B] flex flex-wrap items-center justify-between gap-2">
@@ -371,7 +375,7 @@ export function ColorSwitchChallenge({
                 />
               ))}
             </div>
-            <div className="hidden xs:flex items-center gap-1 text-xs font-mono text-[#B4B6C5] tabular-nums">
+            <div className="flex items-center gap-1 text-xs font-mono text-[#B4B6C5] tabular-nums">
               <span>{hud.speedDeg}°/s</span>
             </div>
           </div>
@@ -382,9 +386,9 @@ export function ColorSwitchChallenge({
               onClick={() => {
                 const nextSF = !shapeFirst;
                 setShapeFirst(nextSF);
-                startNewRun(nextSF);
+                stateRef.current = { ...stateRef.current, shapeFirst: nextSF };
               }}
-              className={`min-h-[36px] px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+              className={`min-h-[44px] px-2.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer ${
                 shapeFirst
                   ? "bg-[#FFFFFF] text-[#0B0D12] border-white"
                   : "bg-[#171A22] text-[#B4B6C5] border-[#2B303B] hover:text-white"
@@ -399,7 +403,7 @@ export function ColorSwitchChallenge({
                 type="button"
                 onClick={togglePause}
                 aria-label={phase === "paused" ? "Resume game" : "Pause game"}
-                className="min-w-[36px] min-h-[36px] rounded-xl bg-[#171A22] border border-[#2B303B] text-white flex items-center justify-center cursor-pointer"
+                className="min-w-[44px] min-h-[44px] rounded-xl bg-[#171A22] border border-[#2B303B] text-white flex items-center justify-center cursor-pointer"
               >
                 {phase === "paused" ? <Play className="w-4 h-4 fill-current" /> : <Pause className="w-4 h-4" />}
               </button>
@@ -408,7 +412,7 @@ export function ColorSwitchChallenge({
               type="button"
               onClick={() => sound.toggleMute()}
               aria-label={muted ? "Unmute sound" : "Mute sound"}
-              className="min-w-[36px] min-h-[36px] rounded-xl bg-[#171A22] border border-[#2B303B] text-[#B4B6C5] hover:text-white flex items-center justify-center cursor-pointer"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-[#171A22] border border-[#2B303B] text-[#B4B6C5] hover:text-white flex items-center justify-center cursor-pointer"
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
@@ -434,7 +438,7 @@ export function ColorSwitchChallenge({
         </div>
 
         {/* Canvas Arena */}
-        <div className="relative w-full aspect-[480/380] max-h-[60dvh] mx-auto flex items-center justify-center">
+        <div className="relative w-full aspect-[480/380] min-h-[310px] max-h-[54dvh] mx-auto flex items-center justify-center">
           <canvas
             ref={canvasRef}
             aria-label="Color Switch Challenge arena"
@@ -445,7 +449,7 @@ export function ColorSwitchChallenge({
                 handleLaunch();
               }
             }}
-            className="w-full h-full max-w-[480px] block cursor-pointer"
+            className="w-full h-full object-contain max-w-[480px] block cursor-pointer"
           />
 
           {hud.lastOutcome && !hud.lastOutcome.hit && phase === "active" && (

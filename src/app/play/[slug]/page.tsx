@@ -1,3 +1,4 @@
+import { arcadeActivity } from "@/lib/arcadeCatalog";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { AdSlot } from "@/components/ads/AdSlot";
@@ -187,23 +188,7 @@ export default async function PlayPage({ params }: PageProps) {
         updatedAt: new Date(),
       };
     } else if (spec && spec.implemented) {
-      activity = {
-        id: `arc-${spec.id}`,
-        slug: spec.id,
-        title: spec.title,
-        description: spec.objective,
-        category: spec.category,
-        type: "MINI_GAME",
-        thumbnail: spec.thumbnail,
-        difficulty: spec.difficulty,
-        estimatedTime: spec.estimatedTime,
-        points: spec.points,
-        playCount: 0,
-        rating: 4.9,
-        active: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+      activity = arcadeActivity(spec);
     } else {
       notFound();
     }

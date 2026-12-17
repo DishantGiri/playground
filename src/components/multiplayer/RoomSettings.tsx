@@ -27,6 +27,7 @@ const GAME_LIST: MultiplayerGameType[] = [
   "nine-mens-morris",
   "memory-duel",
   "tic-tac-toe",
+  "rps-arena",
   "reaction-duel",
   "number-guess",
 ];
@@ -146,7 +147,7 @@ export function RoomSettings({ room, isHost, onUpdateSettings }: RoomSettingsPro
               </div>
             </div>
 
-            {room.gameType !== "reaction-duel" && (
+            {room.gameType !== "reaction-duel" && room.gameType !== "rps-arena" && (
               <div className="space-y-1.5">
                 <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
                   Turn Timer

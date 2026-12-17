@@ -1,3 +1,4 @@
+import { mergeArcadeCatalog } from "../arcadeCatalog";
 import { prisma } from "@/lib/prisma";
 import { calculateTrendingScore } from "./trending";
 
@@ -12,14 +13,8 @@ export async function pickSurpriseActivity(options: SurpriseOptions = {}) {
   const { userId, category, maxDurationMinutes, excludedSlugs = [] } = options;
 
   // 1. Fetch active activities
-  const whereClause: any = { active: true };
-  if (category) {
-    whereClause.category = category;
-  }
-
-  const activities = await prisma.activity.findMany({
-    where: whereClause,
-  });
+  const activities = mergeArcadeCatalog(await prisma.activity.findMany())
+    .filter(row => !category || row.category === category);
 
   if (!activities || activities.length === 0) {
     return null;

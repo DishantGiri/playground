@@ -44,7 +44,7 @@ export function ActivityCard({
     <Link
       href={targetUrl}
       title={activity.description}
-      aria-label={`${activity.title} — ${activity.rating.toFixed(1)} stars, ${activity.estimatedTime}, +${activity.points} XP`}
+      aria-label={`${activity.title} — ${activity.rating ? activity.rating.toFixed(1) + " stars" : "New"}, ${activity.estimatedTime}, ${activity.points ? "+" + activity.points + " XP" : "Casual"}`}
       onClick={() => {
         sound.playClick();
         onClick?.();
@@ -92,7 +92,7 @@ export function ActivityCard({
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#A1A1AA] min-w-0">
             <span className="inline-flex items-center gap-1 text-white font-mono font-medium">
               <Star className="w-3.5 h-3.5 fill-[#FBBF24] text-[#FBBF24] shrink-0" />
-              {activity.rating.toFixed(1)}
+              {activity.rating ? activity.rating.toFixed(1) : "New"}
             </span>
 
             <span className="inline-flex items-center gap-1 shrink-0">
@@ -101,7 +101,7 @@ export function ActivityCard({
             </span>
 
             <span className="font-mono font-semibold text-[#C1FA38] shrink-0">
-              +{activity.points} XP
+              {activity.points ? "+" + activity.points + " XP" : "Casual"}
             </span>
           </div>
 

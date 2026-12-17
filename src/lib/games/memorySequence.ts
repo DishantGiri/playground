@@ -151,7 +151,7 @@ export function pauseMemorySequence(state: MemorySequenceState): MemorySequenceS
     ...state,
     phase: "paused",
     litPad: null,
-    playbackGeneration: state.playbackGeneration + 1,
+    playbackGeneration: globalPlaybackSeq++,
     feedbackText: "Paused — current pattern will replay on resume.",
   };
 }
@@ -164,7 +164,7 @@ export function resumeMemorySequence(state: MemorySequenceState): MemorySequence
     inputIndex: 0,
     playbackIndex: 0,
     litPad: null,
-    playbackGeneration: state.playbackGeneration + 1,
+    playbackGeneration: globalPlaybackSeq++,
     feedbackText: "Replaying current pattern…",
   };
 }
@@ -194,7 +194,7 @@ export function pressMemoryPad(
           inputIndex: 0,
           playbackIndex: 0,
           litPad: null,
-          playbackGeneration: state.playbackGeneration + 1,
+          playbackGeneration: globalPlaybackSeq++,
           expectedPadOnFail: expected,
           chosenPadOnFail: padId,
           feedbackText: `Expected ${MEMORY_PADS[expected].name} — replaying pattern.`,
@@ -272,7 +272,7 @@ export function pressMemoryPad(
       completedSequences,
       lastScoredRound: roundNum,
       litPad: null,
-      playbackGeneration: state.playbackGeneration + 1,
+      playbackGeneration: globalPlaybackSeq++,
       expectedPadOnFail: null,
       chosenPadOnFail: null,
       rngState: rng.rngState,

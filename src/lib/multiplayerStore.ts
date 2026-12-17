@@ -1,3 +1,4 @@
+import {createRps, advanceRps, chooseRps, type Rps} from "./games/rps";
 // Server-side in-memory store for cross-device multiplayer games
 // Attached to globalThis to persist across hot reloads in Next.js development
 
@@ -17,6 +18,7 @@ export type MultiplayerGameType =
   | "connect-4"
   | "memory-duel"
   | "tic-tac-toe"
+  | "rps-arena"
   | "reaction-duel"
   | "number-guess";
 
@@ -26,6 +28,7 @@ export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "connect-4": "Connect 4 Duel",
   "memory-duel": "Memory Card Duel",
   "tic-tac-toe": "Tic-Tac-Toe Blitz",
+  "rps-arena": "Rock Paper Scissors Arena",
   "reaction-duel": "Reaction Duel",
   "number-guess": "Number Guess Duel",
 };
@@ -36,6 +39,7 @@ export const VALID_GAME_TYPES: MultiplayerGameType[] = [
   "connect-4",
   "memory-duel",
   "tic-tac-toe",
+  "rps-arena",
   "reaction-duel",
   "number-guess",
 ];
@@ -169,6 +173,7 @@ export interface MultiplayerRoom {
   // Game specific state
   numberGuess?: NumberGuessState;
   ticTacToe?: TicTacToeState;
+  rps?: Rps;
   reactionDuel?: ReactionDuelState;
   connectFour?: ConnectFourState;
   memoryDuel?: MemoryDuelState;
@@ -314,11 +319,15 @@ export function notifyRoomSubscribers(
   }
 }
 
+export function roomSeat(code: string, token?: string) {
+  return rooms.get(code)?.players.find(p => p.id === token)?.playerNumber;
+}
+
 export function sanitizeRoomForClient(room: MultiplayerRoom): MultiplayerRoom {
   // Never expose raw future reaction goTimestamp or secret number-guess targetNumber while playing
   const clone: MultiplayerRoom = {
     ...room,
-    players: room.players.map((p) => ({ ...p })),
+    players: room.players.map((p) => ({ ...p, id: "seat-" + p.playerNumber, clientId: undefined })),
     scores: { ...room.scores },
     customOptions: room.customOptions ? { ...room.customOptions } : undefined,
     messages: [...room.messages],
@@ -596,7 +605,7 @@ export function createRoom(
   }
 
   const safeName = hostName.trim().slice(0, 20) || "Player 1";
-  const playerToken = "tok_" + Math.random().toString(36).substring(2, 10);
+  const playerToken = "tok_" + crypto.randomUUID();
   const host: Player = {
     id: playerToken,
     clientId: meta?.clientId,
@@ -813,6 +822,7 @@ export function cancelMatchmaking(roomCode: string, playerToken: string): { succ
 }
 
 export interface JoinRoomOptions {
+  reconnectOnly?: boolean;
   clientId?: string;
   playerToken?: string;
   avatar?: string;
@@ -866,6 +876,8 @@ export function joinRoom(
     };
   }
 
+  if (options?.reconnectOnly) return {success: false, error: "No existing seat."};
+
   // 2. Prevent joining a finished or full room
   if (room.players.length >= room.maxPlayers) {
     return { success: false, error: "This room is full. Try another room." };
@@ -884,7 +896,7 @@ export function joinRoom(
   const assignedNumber: 1 | 2 = !takenNums.has(1) ? 1 : 2;
   const assignedRole: "host" | "guest" = room.players.length === 0 ? "host" : "guest";
 
-  const playerToken = "tok_" + Math.random().toString(36).substring(2, 10);
+  const playerToken = "tok_" + crypto.randomUUID();
   const guest: Player = {
     id: playerToken,
     clientId: options?.clientId,
@@ -903,6 +915,7 @@ export function joinRoom(
   if (!room.lobbyMode) {
     room.status = "playing";
     room.turnStartedAt = Date.now();
+    beginRps(room);
   }
 
   notifyRoomSubscribers(code, "room_update");
@@ -994,6 +1007,7 @@ export function getRoom(
     return { error: "Room not found. Check your code and try again." };
   }
 
+  updateRps(room);
   checkReactionTimer(room);
   checkMemoryDuelTimer(room);
   checkTurnTimer(room);
@@ -1087,11 +1101,40 @@ function checkReactionTimer(room: MultiplayerRoom) {
   }
 }
 
+function beginRps(room: MultiplayerRoom) {
+  if (room.gameType !== "rps-arena") return;
+  room.rps = createRps(Date.now());
+  room.scores = {p1:0,p2:0};
+  updateRps(room,true);
+}
+
+function updateRps(room: MultiplayerRoom, changed=false) {
+  const state=room.rps;
+  if (!state || room.status !== "playing") return;
+  if (!advanceRps(state,Date.now()) && !changed) return;
+  clearRoomTimer(room.code);
+  const [p1,p2]=state.points;
+  room.scores={p1,p2};
+  if (state.phase==="done") {
+    room.status="finished";
+    room.winner=p1===5?1:p2===5?2:"draw";
+    room.winReason=state.idle>=3?"Three rounds without a move.":"First to five wins.";
+    room.turnStartedAt=null;
+  } else {
+    const timer=setTimeout(()=>{
+      if(rooms.get(room.code)===room && room.rps===state) updateRps(room,true);
+    },Math.max(1,state.until-Date.now()));
+    timer.unref?.();
+    activeTimers.set(room.code,timer);
+  }
+  notifyRoomSubscribers(room.code);
+}
+
 function checkTurnTimer(room: MultiplayerRoom) {
   if (room.status !== "playing") return;
   const limitSec = room.customOptions?.timerSeconds || 0;
   if (limitSec <= 0 || !room.turnStartedAt) return;
-  if (room.gameType === "reaction-duel") return;
+  if (room.gameType === "reaction-duel" || room.rps) return;
 
   const elapsed = Date.now() - room.turnStartedAt;
   if (elapsed < limitSec * 1000) return;
@@ -1136,6 +1179,9 @@ export interface RoomActionPayload {
   pos?: number | string;
   from?: number | string;
   to?: number | string;
+  match?: string;
+  round?: number;
+  move?: string;
   clientReactionMs?: number;
 }
 
@@ -1264,6 +1310,7 @@ export function handleRoomAction(
     room.connectFour = undefined;
     room.memoryDuel = undefined;
     room.ticTacToe = undefined;
+    room.rps = undefined;
     room.reactionDuel = undefined;
     room.numberGuess = undefined;
     Object.assign(room, initGameState(room.gameType, room.startingPlayer, nextOptions));
@@ -1285,7 +1332,7 @@ export function handleRoomAction(
     room.players = room.players.filter(
       (p) =>
         p.role === "host" ||
-        (targetId ? p.id !== targetId : p.playerNumber !== targetNum)
+        (targetId ? "seat-" + p.playerNumber !== targetId : p.playerNumber !== targetNum)
     );
     notifyRoomSubscribers(code, "room_update");
     return { success: true, room: sanitizeRoomForClient(room) };
@@ -1293,6 +1340,7 @@ export function handleRoomAction(
 
   // 0F. Host starts the match from lobby
   if (action === "start_game") {
+    if (room.status !== "waiting") return {success:false,error:"Match already started."};
     if (player.role !== "host") {
       return { success: false, error: "Waiting for the host to start the match." };
     }
@@ -1309,6 +1357,7 @@ export function handleRoomAction(
     room.winReason = undefined;
     room.turnStartedAt = Date.now();
     Object.assign(room, initGameState(room.gameType, room.startingPlayer, room.customOptions));
+    beginRps(room);
 
     notifyRoomSubscribers(code, "room_update");
     return { success: true, room: sanitizeRoomForClient(room) };
@@ -1316,6 +1365,8 @@ export function handleRoomAction(
 
   // 0G. Return to lobby after match ends
   if (action === "return_to_lobby") {
+    if (room.rps && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    room.rps = undefined;
     clearRoomTimer(code);
     room.status = "waiting";
     room.lobbyMode = true;
@@ -1361,6 +1412,7 @@ export function handleRoomAction(
 
   // 2. Rematch
   if (action === "rematch") {
+    if (room.gameType === "rps-arena" && room.status !== "finished") return {success:false,error:"Finish this match first."};
     if (room.players.length < 2) {
       return { success: false, error: "Need 2 players in the room to start a rematch." };
     }
@@ -1378,9 +1430,20 @@ export function handleRoomAction(
     const config = room.customOptions;
     const newGame = initGameState(room.gameType, room.startingPlayer, config);
     Object.assign(room, newGame);
+    beginRps(room);
 
     notifyRoomSubscribers(code, "room_update");
     return { success: true, room: sanitizeRoomForClient(room) };
+  }
+
+  if (room.gameType==="rps-arena") {
+    updateRps(room);
+    if(action!=="choose"||room.status!=="playing"||!room.rps||
+        !chooseRps(room.rps,player.playerNumber,payload?.match,payload?.round,payload?.move,Date.now())){
+      return {success:false,error:"This choice is no longer available."};
+    }
+    updateRps(room,true);
+    return {success:true,room:sanitizeRoomForClient(room)};
   }
 
   // Check if turn timer expired before processing gameplay moves
