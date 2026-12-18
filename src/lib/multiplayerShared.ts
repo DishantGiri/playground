@@ -25,7 +25,8 @@ export type MultiplayerGameType =
   | "king-of-the-platform"
   | "last-one-standing"
   | "alien-arena"
-  | "alien-racing";
+  | "alien-racing"
+  | "exact-match";
 
 export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "dots-and-boxes": "Dots & Boxes Duel",
@@ -55,6 +56,7 @@ export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "last-one-standing": "Last One Standing",
   "alien-arena": "Alien Arena",
   "alien-racing": "Alien Racing",
+  "exact-match": "Exact Match 1–5",
 };
 
 export const VALID_GAME_TYPES: MultiplayerGameType[] = [
@@ -85,6 +87,7 @@ export const VALID_GAME_TYPES: MultiplayerGameType[] = [
   "last-one-standing",
   "alien-arena",
   "alien-racing",
+  "exact-match",
 ];
 
 export const MORRIS_ADJACENCY: Record<number, number[]> = {

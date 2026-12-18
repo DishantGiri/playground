@@ -299,6 +299,17 @@ const GAME_META_MAP: Record<
     soloSlug: "alien-racing",
     popularityRank: 27,
   },
+  "exact-match": {
+    shortDescription: "Secretly arrange numbers 1–5 and race to crack exact positions first.",
+    category: "Puzzle",
+    players: 2,
+    playersLabel: "2 Players",
+    badge: "1v1",
+    duration: "2 min",
+    durationMinutes: 2,
+    soloSlug: "exact-match",
+    popularityRank: 28,
+  },
 };
 
 export const MULTIPLAYER_GAMES: MultiplayerGameMeta[] = VALID_GAME_TYPES.map((id, idx) => {

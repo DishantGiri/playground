@@ -184,6 +184,8 @@ export function getActivityIcon(slug: string, className = "w-6 h-6") {
       return <Rocket className={`${className} text-[#A78BFA]`} />;
     case "alien-racing":
       return <Flame className={`${className} text-[#BEF43E]`} />;
+    case "exact-match":
+      return <Binary className={`${className} text-[#BEF43E]`} />;
     default:
       return <ActivityIcon className={`${className} text-violet-500`} />;
   }

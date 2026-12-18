@@ -76,6 +76,7 @@ export const ACTIVITY_IMAGES: Record<string, string> = {
   "last-one-standing": "/images/thumbs/last-one-standing.svg",
   "alien-arena": "/images/thumbs/alien-arena.svg",
   "alien-racing": "/images/thumbs/alien-racing.svg",
+  "exact-match": "/images/thumbs/exact-match.svg",
 };
 
 export function getActivityImage(activity: { slug: string; thumbnail?: string | null }): string {

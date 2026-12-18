@@ -1,5 +1,11 @@
 import {createRps, advanceRps, chooseRps, type Rps} from "./games/rps";
 import {
+  createExactMatchState,
+  handleExactMatchAction,
+  sanitizeExactMatchForViewer,
+  type ExactMatchState,
+} from "./games/exactMatch";
+import {
   ARENA_GAME_TYPES,
   createArenaState,
   handleArenaAction,
@@ -168,6 +174,7 @@ export interface MultiplayerRoom {
   trivia?: Trivia;
   party?: PartyState;
   arena?: ArenaState;
+  exactMatch?: ExactMatchState;
   reactionDuel?: ReactionDuelState;
   connectFour?: ConnectFourState;
   memoryDuel?: MemoryDuelState;
@@ -301,6 +308,9 @@ export function sanitizeRoomForClient(
   if (room.arena) {
     clone.arena = sanitizeArenaForViewer(room.arena, viewerSeat);
   }
+  if (room.exactMatch) {
+    clone.exactMatch = sanitizeExactMatchForViewer(room.exactMatch, viewerSeat);
+  }
 
   return clone;
 }
@@ -404,6 +414,8 @@ function initGameState(
       p1Attempts: 0,
       p2Attempts: 0,
     };
+  } else if (gameType === "exact-match") {
+    state.exactMatch = createExactMatchState(startingPlayer);
   } else if (gameType === "tic-tac-toe") {
     state.ticTacToe = {
       board: Array(9).fill(null),
@@ -1196,7 +1208,7 @@ function checkTurnTimer(room: MultiplayerRoom) {
   if (room.status !== "playing") return;
   const limitSec = room.customOptions?.timerSeconds || 0;
   if (limitSec <= 0 || !room.turnStartedAt) return;
-  if (room.gameType === "reaction-duel" || room.rps || room.trivia || room.party || room.arena) return;
+  if (room.gameType === "reaction-duel" || room.rps || room.trivia || room.party || room.arena || room.exactMatch) return;
 
   const elapsed = Date.now() - room.turnStartedAt;
   if (elapsed < limitSec * 1000) return;
@@ -1409,6 +1421,7 @@ export function handleRoomAction(
     room.trivia = undefined;
     room.party = undefined;
     room.arena = undefined;
+    room.exactMatch = undefined;
     room.rps = undefined;
     room.reactionDuel = undefined;
     room.numberGuess = undefined;
@@ -1464,10 +1477,11 @@ export function handleRoomAction(
 
   // 0G. Return to lobby after match ends
   if (action === "return_to_lobby") {
-    if ((room.trivia||room.party||room.arena||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.party||room.arena||room.exactMatch||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
     room.trivia = undefined;
     room.party = undefined;
     room.arena = undefined;
+    room.exactMatch = undefined;
     room.rps = undefined;
     clearRoomTimer(code);
     room.status = "waiting";
@@ -1514,7 +1528,7 @@ export function handleRoomAction(
 
   // 2. Rematch
   if (action === "rematch") {
-    if ((room.trivia||room.party||room.arena||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.party||room.arena||room.exactMatch||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
     if (room.players.length < 2) {
       return { success: false, error: "Need 2 players in the room to start a rematch." };
     }
@@ -1522,6 +1536,7 @@ export function handleRoomAction(
     room.trivia = undefined;
     room.party = undefined;
     room.arena = undefined;
+    room.exactMatch = undefined;
     room.rps = undefined;
     room.winner = null;
     room.winReason = undefined;
@@ -1584,6 +1599,36 @@ export function handleRoomAction(
     }
     updateRps(room,true);
     return {success:true,room:sanitizeRoomForClient(room)};
+  }
+
+  if (room.gameType === "exact-match" && room.exactMatch) {
+    if (room.status !== "playing") {
+      return { success: false, error: "Match is not active." };
+    }
+    if (action !== "lock_secret" && action !== "submit_guess") {
+      return { success: false, error: "Invalid action for Exact Match." };
+    }
+    const res = handleExactMatchAction(
+      room.exactMatch,
+      player.playerNumber as 1 | 2,
+      action,
+      payload?.code,
+      Date.now()
+    );
+    if (!res.ok) {
+      return { success: false, error: res.error || "Move rejected." };
+    }
+    if (room.exactMatch.phase === "done" && room.exactMatch.winner) {
+      room.status = "finished";
+      room.winner = room.exactMatch.winner;
+      room.winReason = room.exactMatch.notice;
+      room.scores[room.exactMatch.winner === 1 ? "p1" : "p2"] += 1;
+      room.turnStartedAt = null;
+    } else {
+      room.turnStartedAt = Date.now();
+    }
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
 
   // Check if turn timer expired before processing gameplay moves

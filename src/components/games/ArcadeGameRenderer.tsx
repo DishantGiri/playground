@@ -144,6 +144,11 @@ const SoloAlienRacing = dynamic(
   { ssr: false, loading: () => <GameLoadFallback /> }
 );
 
+const ExactMatchGame = dynamic(
+  () => import("@/components/games/ExactMatchGame").then((m) => m.ExactMatchGame),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
 const StackTower = dynamic(
   () => import("@/components/games/StackTower").then((m) => m.StackTower),
   { ssr: false, loading: () => <GameLoadFallback /> }
@@ -329,6 +334,8 @@ export function ArcadeGameRenderer({ slug }: { slug: string }) {
         return <AlienLab key={retryKey} activitySlug={slug} />;
       case "alien-racing":
         return <SoloAlienRacing key={retryKey} activitySlug={slug} />;
+      case "exact-match":
+        return <ExactMatchGame key={retryKey} activitySlug={slug} />;
       default:
         return <ReactionTest key={retryKey} activitySlug={slug} />;
     }

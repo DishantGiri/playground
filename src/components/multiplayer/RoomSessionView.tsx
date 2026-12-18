@@ -3,6 +3,7 @@
 import { OnlineTrivia } from "./OnlineTrivia";
 import { OnlinePartyStage } from "./OnlinePartyStage";
 import { OnlineArenaStage } from "./OnlineArenaStage";
+import { OnlineExactMatch } from "./OnlineExactMatch";
 import { OnlineRps } from "./OnlineRps";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -809,6 +810,7 @@ export function RoomSessionView({
   if(room.trivia)return <OnlineTrivia room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
   if(room.party)return <OnlinePartyStage room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
   if(room.arena)return <OnlineArenaStage room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
+  if(room.exactMatch&&(playerNumber===1||playerNumber===2))return <OnlineExactMatch room={room} seat={playerNumber} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
   if(playerNumber!==1&&playerNumber!==2)return null;
   // LIVE GAMEPLAY VIEW (room.status === "playing" | "finished")
   // =========================================================================

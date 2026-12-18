@@ -967,22 +967,47 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
   },
 ];
 
+export const EXTRA_ARCADE_GAMES: ArcadeGameSpec[] = [
+  {
+    number: 49,
+    id: "exact-match",
+    title: "Exact Match 1–5",
+    objective: "Secretly arrange digits 1–5 and race to crack your rival's exact positions first.",
+    category: "GAME",
+    multiplayerCategory: "Strategy",
+    difficulty: "EASY",
+    estimatedTime: "2 min",
+    durationMinutes: 2,
+    points: 35,
+    thumbnail: "/images/thumbs/exact-match.svg",
+    controls: "Tap slots or Keys 1–5 + Enter",
+    supportedModes: ["solo", "online"],
+    minPlayers: 1,
+    maxPlayers: 2,
+    resultType: "wins",
+    implemented: true,
+    series: "party",
+  },
+];
+
+const ALL_ARCADE_GAMES: ArcadeGameSpec[] = [...ARCADE_48_GAMES, ...EXTRA_ARCADE_GAMES];
+
 export function getArcadeGameSpec(slug: string): ArcadeGameSpec | undefined {
-  return ARCADE_48_GAMES.find((g) => g.id === slug);
+  return ALL_ARCADE_GAMES.find((g) => g.id === slug);
 }
 
 export function getImplementedArcadeGames(): ArcadeGameSpec[] {
-  return ARCADE_48_GAMES.filter((g) => g.implemented);
+  return ALL_ARCADE_GAMES.filter((g) => g.implemented);
 }
 
 export function getImplementedSoloSlugs(): string[] {
-  return ARCADE_48_GAMES.filter((g) => g.implemented && g.supportedModes.includes("solo")).map(
+  return ALL_ARCADE_GAMES.filter((g) => g.implemented && g.supportedModes.includes("solo")).map(
     (g) => g.id
   );
 }
 
 export function getImplementedOnlineGames(): ArcadeGameSpec[] {
-  return ARCADE_48_GAMES.filter((g) => g.implemented && g.supportedModes.includes("online"));
+  return ALL_ARCADE_GAMES.filter((g) => g.implemented && g.supportedModes.includes("online"));
 }
 
 export function isMultiplayerOnlySlug(slug: string): boolean {
