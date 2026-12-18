@@ -10,6 +10,7 @@ import {
 } from "@/lib/games/ufoCatcher";
 import { Console, type Arcade } from "./Console";
 import { box, dot, label, line, sky } from "./draw";
+import { getShadowBlurScale } from "@/lib/performanceMode";
 
 const game: Arcade<UfoCatcherState> = {
   slug: "ufo-catcher",
@@ -63,7 +64,7 @@ const game: Arcade<UfoCatcherState> = {
     for (const item of s.cargo) {
       if (item.kind === "orb") {
         c.shadowColor = "#38bdf8";
-        c.shadowBlur = 12;
+        c.shadowBlur = 12 * getShadowBlurScale();
         dot(c, item.x, item.y, 16, "#38bdf8");
         c.shadowBlur = 0;
         dot(c, item.x - 5, item.y - 5, 5, "#e0f2fe");
@@ -78,7 +79,7 @@ const game: Arcade<UfoCatcherState> = {
 
     // Saucer dome & hull
     c.shadowColor = "#a78bfa";
-    c.shadowBlur = 16;
+    c.shadowBlur = 16 * getShadowBlurScale();
     dot(c, s.ufoX, s.ufoY - 8, 22, "#a78bfa");
     c.shadowBlur = 0;
     box(c, s.ufoX - 40, s.ufoY - 6, 80, 20, "#e2e8f0", 10);

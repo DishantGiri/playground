@@ -10,6 +10,7 @@ import {
 } from "@/lib/games/alienJetpack";
 import { Console, type Arcade } from "./Console";
 import { alien, box, dot, label, sky } from "./draw";
+import { getShadowBlurScale } from "@/lib/performanceMode";
 
 const game: Arcade<AlienJetpackState> = {
   slug: "alien-jetpack",
@@ -32,10 +33,11 @@ const game: Arcade<AlienJetpackState> = {
     box(c, 0, JP_H - 18, JP_W, 18, "#334155");
     box(c, 0, JP_H - 18, JP_W, 3, "#bef43e66");
 
+    const blurScale = getShadowBlurScale();
     for (const cell of s.cells) {
       if (cell.taken) continue;
       c.shadowColor = "#38bdf8";
-      c.shadowBlur = 12;
+      c.shadowBlur = 12 * blurScale;
       box(c, cell.x - 10, cell.y - 12, 20, 24, "#0284c7", 5);
       c.shadowBlur = 0;
       box(c, cell.x - 5, cell.y - 5, 10, 10, "#bef43e", 2);
@@ -49,7 +51,7 @@ const game: Arcade<AlienJetpackState> = {
       } else {
         const height = h.height ?? 80;
         c.shadowColor = "#fb7185";
-        c.shadowBlur = 14;
+        c.shadowBlur = 14 * blurScale;
         box(c, h.x - 4, h.y, 8, height, "#fb7185", 4);
         c.shadowBlur = 0;
         dot(c, h.x, h.y, 7, "#fda4af");
@@ -61,7 +63,7 @@ const game: Arcade<AlienJetpackState> = {
     if (s.thrusting && s.fuel > 0) {
       const flicker = reduced ? 0 : Math.sin(s.distance * 0.45) * 3.5;
       c.shadowColor = "#fb923c";
-      c.shadowBlur = reduced ? 0 : 16;
+      c.shadowBlur = reduced ? 0 : 16 * blurScale;
       dot(c, 92, s.y + 14, 9 + flicker * 0.5, "#fbbf24");
       dot(c, 83 - flicker, s.y + 20, 6, "#fb7185");
       if (!reduced) {

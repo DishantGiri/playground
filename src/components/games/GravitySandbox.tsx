@@ -11,6 +11,7 @@ import {
   type GravityPreset,
 } from "@/lib/games/gravitySandbox";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
+import { getShadowBlurScale } from "@/lib/performanceMode";
 import { sound } from "@/lib/audio";
 
 const ORBIT_COLORS = ["#38BDF8", "#BEF43E", "#A78BFA", "#FB7185", "#FBBF24"];
@@ -49,9 +50,15 @@ export function GravitySandbox({ activitySlug = "gravity-sandbox" }: { activityS
     let raf = 0;
     let prev = performance.now();
     let missionSec = 0;
+    let lastWholeSec = -1;
     let cleared = false;
 
     function tick(now: number) {
+      if (document.hidden) {
+        prev = now;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min(0.03, Math.max(0.001, (now - prev) / 1000));
       prev = now;
 
@@ -61,7 +68,11 @@ export function GravitySandbox({ activitySlug = "gravity-sandbox" }: { activityS
           const satellites = bodiesRef.current.filter((b) => !b.fixed);
           if (satellites.length > 0) {
             missionSec += dt;
-            setOrbitTimer(missionSec);
+            const whole = Math.floor(missionSec);
+            if (whole !== lastWholeSec) {
+              lastWholeSec = whole;
+              setOrbitTimer(whole);
+            }
             if (missionSec >= 20) {
               cleared = true;
               setMissionCleared(true);
@@ -108,8 +119,9 @@ export function GravitySandbox({ activitySlug = "gravity-sandbox" }: { activityS
           for (const pt of b.trail) c.lineTo(pt.x, pt.y);
           c.stroke();
         }
+        const blurScale = getShadowBlurScale();
         c.shadowColor = b.color;
-        c.shadowBlur = b.mass > 100 ? 22 : 10;
+        c.shadowBlur = (b.mass > 100 ? 22 : 10) * blurScale;
         c.fillStyle = b.color;
         c.beginPath();
         c.arc(b.x, b.y, b.radius, 0, Math.PI * 2);

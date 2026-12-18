@@ -1,5 +1,6 @@
 "use client";
 import {useRunPause} from "@/components/game/Session";
+import { getCanvasDprCap, getTargetFps, reportFrameDelta } from "@/lib/performanceMode";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -192,9 +193,9 @@ export function GravitySwitch({ activitySlug = "gravity-switch" }: { activitySlu
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const targetW = TUNNEL_WIDTH * dpr;
-      const targetH = TUNNEL_HEIGHT * dpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, getCanvasDprCap());
+      const targetW = Math.floor(TUNNEL_WIDTH * dpr);
+      const targetH = Math.floor(TUNNEL_HEIGHT * dpr);
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
@@ -318,8 +319,19 @@ export function GravitySwitch({ activitySlug = "gravity-switch" }: { activitySlu
 
     const frame = (now: number) => {
       if (disposed) return;
-      const dt = lastFrameRef.current !== null ? now - lastFrameRef.current : 16;
+      if (document.hidden) {
+        lastFrameRef.current = now;
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      const rawDt = lastFrameRef.current !== null ? now - lastFrameRef.current : 16;
+      if (getTargetFps() <= 30 && rawDt < 28) {
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      const dt = Math.min(50, rawDt);
       lastFrameRef.current = now;
+      reportFrameDelta(rawDt);
 
       const prev = stateRef.current;
       if (prev.phase === "active") {

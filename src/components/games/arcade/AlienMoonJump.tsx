@@ -10,6 +10,7 @@ import {
 } from "@/lib/games/alienMoonJump";
 import { Console, type Arcade } from "./Console";
 import { alien, box, dot, label, sky } from "./draw";
+import { getShadowBlurScale } from "@/lib/performanceMode";
 
 const game: Arcade<AlienMoonJumpState> = {
   slug: "alien-moon-jump",
@@ -41,7 +42,7 @@ const game: Arcade<AlienMoonJumpState> = {
       if (l.crystal && !l.crystalTaken) {
         const pulse = reduced ? 0 : Math.sin(s.time * 6) * 2.5;
         c.shadowColor = "#bef43e";
-        c.shadowBlur = reduced ? 0 : 12;
+        c.shadowBlur = reduced ? 0 : 12 * getShadowBlurScale();
         dot(c, l.x + l.w / 2, l.y - 22 + pulse * 0.7, 8 + pulse * 0.25, "#bef43e");
         c.shadowBlur = 0;
       }

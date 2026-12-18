@@ -1,5 +1,6 @@
 "use client";
 import {useRunPause} from "@/components/game/Session";
+import { getCanvasDprCap, getTargetFps, reportFrameDelta } from "@/lib/performanceMode";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -288,7 +289,7 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
       const canvas = canvasRef.current;
       if (!container || !canvas) return;
       const rect = container.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, getCanvasDprCap());
       const w = Math.max(280, Math.floor(rect.width));
       const h = Math.max(320, Math.floor(rect.height));
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -304,8 +305,19 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
 
     const loop = (now: number) => {
       if (disposed) return;
-      const dt = lastFrameRef.current !== null ? Math.min(50, now - lastFrameRef.current) : 16;
+      if (document.hidden) {
+        lastFrameRef.current = now;
+        rafRef.current = requestAnimationFrame(loop);
+        return;
+      }
+      const rawDt = lastFrameRef.current !== null ? now - lastFrameRef.current : 16;
+      if (getTargetFps() <= 30 && rawDt < 28) {
+        rafRef.current = requestAnimationFrame(loop);
+        return;
+      }
+      const dt = Math.min(50, rawDt);
       lastFrameRef.current = now;
+      reportFrameDelta(rawDt);
 
       if (stateRef.current.phase === "active") {
         stateRef.current = stepStackTower(stateRef.current, dt);
@@ -316,7 +328,7 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
       if (canvas && container) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const dpr = Math.min(window.devicePixelRatio || 1, getCanvasDprCap());
           const cw = canvas.width / dpr;
           const ch = canvas.height / dpr;
           const st = stateRef.current;

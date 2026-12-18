@@ -43,10 +43,16 @@ export function SoloAlienRacing({ activitySlug = "alien-racing" }: { activitySlu
     let prev = performance.now();
     const startMs = prev;
     let submitted = false;
+    let lastHudKey = "";
 
     const canvas = document.getElementById("solo-race-canvas") as HTMLCanvasElement | null;
 
     function tick(now: number) {
+      if (document.hidden) {
+        prev = now;
+        if (!submitted) raf = requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min(0.04, Math.max(0.001, (now - prev) / 1000));
       prev = now;
 
@@ -99,14 +105,20 @@ export function SoloAlienRacing({ activitySlug = "alien-racing" }: { activitySlu
           timeMs: Math.round(elapsed * 1000),
         });
       } else {
-        setHud({
-          lap: me.lap,
-          boost: Math.round(boostFuelRef.current),
-          elapsed,
-          place,
-          finished: false,
-          score: 0,
-        });
+        const qBoost = Math.round(boostFuelRef.current / 5) * 5;
+        const qElapsed = Math.floor(elapsed);
+        const key = `${me.lap}-${qBoost}-${qElapsed}-${place}`;
+        if (key !== lastHudKey) {
+          lastHudKey = key;
+          setHud({
+            lap: me.lap,
+            boost: qBoost,
+            elapsed: qElapsed,
+            place,
+            finished: false,
+            score: 0,
+          });
+        }
       }
 
       if (canvas) {

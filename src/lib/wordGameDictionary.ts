@@ -1,4 +1,5 @@
 import { fisherYatesShuffle } from "./clientGameUtils";
+import { idbGet, idbSet } from "./idbStorage";
 
 export interface CuratedWordEntry {
   word: string;
@@ -209,27 +210,45 @@ const FIVE_LETTER_WORDS_SET = new Set<string>([
 ]);
 
 let fullDictionaryPromise: Promise<void> | null = null;
+const IDB_5LETTER_KEY = "dict.5letter.v1";
 
 /**
  * Lazily expands the 5-letter validation set on the client after open,
- * caching the result in memory without blocking initial render.
+ * reading from IndexedDB first so returning visitors skip parsing the 3MB word list chunk.
  */
 export function warmFullFiveLetterDictionary(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
   if (fullDictionaryPromise) return fullDictionaryPromise;
-  fullDictionaryPromise = import("an-array-of-english-words")
-    .then((mod) => {
+
+  fullDictionaryPromise = (async () => {
+    try {
+      const cached = await idbGet<string[]>(IDB_5LETTER_KEY, 1);
+      if (Array.isArray(cached) && cached.length > 500) {
+        for (let i = 0; i < cached.length; i += 1) {
+          FIVE_LETTER_WORDS_SET.add(cached[i]);
+        }
+        return;
+      }
+
+      const mod = await import("an-array-of-english-words");
       const list = Array.isArray(mod.default) ? mod.default : [];
+      const extracted: string[] = [];
       for (let i = 0; i < list.length; i += 1) {
         const w = list[i];
         if (typeof w === "string" && w.length === 5 && /^[a-zA-Z]{5}$/.test(w)) {
-          FIVE_LETTER_WORDS_SET.add(w.toUpperCase());
+          const upper = w.toUpperCase();
+          FIVE_LETTER_WORDS_SET.add(upper);
+          extracted.push(upper);
         }
       }
-    })
-    .catch(() => {
+      if (extracted.length > 0) {
+        void idbSet(IDB_5LETTER_KEY, extracted, 1);
+      }
+    } catch {
       // Curated dictionary remains valid offline
-    });
+    }
+  })();
+
   return fullDictionaryPromise;
 }
 

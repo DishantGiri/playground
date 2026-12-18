@@ -1,5 +1,6 @@
 "use client";
 import {useRunPause} from "@/components/game/Session";
+import { getCanvasDprCap, getTargetFps, reportFrameDelta } from "@/lib/performanceMode";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -209,10 +210,10 @@ export function BladeToss({ activitySlug = "blade-toss" }: { activitySlug?: stri
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (canvas.width !== LOGICAL_W * dpr || canvas.height !== LOGICAL_H * dpr) {
-        canvas.width = LOGICAL_W * dpr;
-        canvas.height = LOGICAL_H * dpr;
+      const dpr = Math.min(window.devicePixelRatio || 1, getCanvasDprCap());
+      if (canvas.width !== Math.floor(LOGICAL_W * dpr) || canvas.height !== Math.floor(LOGICAL_H * dpr)) {
+        canvas.width = Math.floor(LOGICAL_W * dpr);
+        canvas.height = Math.floor(LOGICAL_H * dpr);
       }
 
       ctx.save();
@@ -334,8 +335,19 @@ export function BladeToss({ activitySlug = "blade-toss" }: { activitySlug?: stri
 
     const frame = (now: number) => {
       if (disposed) return;
-      const dt = lastFrameRef.current !== null ? now - lastFrameRef.current : 16;
+      if (document.hidden) {
+        lastFrameRef.current = now;
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      const rawDt = lastFrameRef.current !== null ? now - lastFrameRef.current : 16;
+      if (getTargetFps() <= 30 && rawDt < 28) {
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      const dt = Math.min(50, rawDt);
       lastFrameRef.current = now;
+      reportFrameDelta(rawDt);
 
       const prev = stateRef.current;
       if (prev.phase === "active") {

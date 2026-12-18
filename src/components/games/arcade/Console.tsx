@@ -8,6 +8,7 @@ import {createRunResultId, submitGameResultOnce} from "@/lib/submitGameResult"
 import {getArcadeGameSpec} from "@/lib/gameRegistry"
 import {type Point,type Run} from "@/lib/games/run"
 import { GamePop, ScorePulse } from "@/components/game/GameMotion"
+import { getCanvasDprCap, reportFrameDelta } from "@/lib/performanceMode"
 import "./console.css"
 
 export interface Arcade<S extends Run>{
@@ -43,7 +44,8 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  setHud({score,status,practice,end,won,best,xp})
  }
  function paint(){
- const scale=Math.min(3,Math.max(1,el.clientWidth*devicePixelRatio/width))
+ const dprCap=getCanvasDprCap()
+ const scale=Math.min(dprCap,Math.max(1,el.clientWidth*Math.min(dprCap,devicePixelRatio||1)/width))
  const w=Math.round(width*scale),h=Math.round(height*scale)
  if(el.width!==w||el.height!==h){el.width=w;el.height=h}
  c.save();c.setTransform(w/width,0,0,h/height,0,0);game.draw(c,s,reduced.matches);c.restore()
@@ -72,7 +74,10 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  mode=next;setPhase(next);report();paint()
  }
  function frame(now:number){
- bank+=Math.min(.125,Math.max(0,(now-previous)/1000));previous=now
+ if(document.hidden){change("paused");return}
+ const rawMs=now-previous
+ reportFrameDelta(rawMs)
+ bank+=Math.min(.125,Math.max(0,rawMs/1000));previous=now
  const before=s.score,info=s.status
  while(bank>=1/120&&!s.end){game.step(s,1/120);bank-=1/120}
  if(s.end){change("over");return}

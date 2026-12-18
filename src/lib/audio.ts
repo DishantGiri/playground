@@ -2,11 +2,66 @@
 
 const MUTE_KEY = "bored_sound_muted";
 const HAPTICS_KEY = "bored_haptics_disabled";
+const SFX_KEY = "bored.sfx.enabled";
+const MUSIC_KEY = "bored.music.enabled";
 
 class SoundFX {
   private volume = 100;
+  private sfxEnabled = true;
+  private musicEnabled = true;
   private outputs = new WeakMap<AudioContext,GainNode>();
   private active = new Set<GainNode>();
+  private activeOscillators = new Set<OscillatorNode>();
+  private lastPlayedAt = new Map<string, number>();
+
+  private canTrigger(tag: string, minGapMs = 34): boolean {
+    if (!this.sfxEnabled || this.muted) return false;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const prev = this.lastPlayedAt.get(tag) ?? 0;
+    if (now - prev < minGapMs) return false;
+    this.lastPlayedAt.set(tag, now);
+    return true;
+  }
+
+  private trackOsc(osc: OscillatorNode): void {
+    this.activeOscillators.add(osc);
+    osc.onended = () => {
+      this.activeOscillators.delete(osc);
+    };
+  }
+
+  public stopAll(): void {
+    for (const osc of this.activeOscillators) {
+      try {
+        osc.stop();
+        osc.disconnect();
+      } catch {}
+    }
+    this.activeOscillators.clear();
+  }
+
+  public isSfxEnabled(): boolean {
+    this.initFromStorage();
+    return this.sfxEnabled;
+  }
+
+  public setSfxEnabled(next: boolean): void {
+    this.initFromStorage();
+    this.sfxEnabled = next;
+    try { localStorage.setItem(SFX_KEY, String(next)); } catch {}
+    if (!next) this.stopAll();
+  }
+
+  public isMusicEnabled(): boolean {
+    this.initFromStorage();
+    return this.musicEnabled;
+  }
+
+  public setMusicEnabled(next: boolean): void {
+    this.initFromStorage();
+    this.musicEnabled = next;
+    try { localStorage.setItem(MUSIC_KEY, String(next)); } catch {}
+  }
 
   public getVolume() { this.initFromStorage();return this.volume; }
   public setVolume(value:number) {
@@ -41,6 +96,8 @@ class SoundFX {
       const saved=Number(localStorage.getItem("bored.volume")??100);
       if(Number.isFinite(saved)&&saved>=0&&saved<=100)this.volume=saved;
       this.muted = localStorage.getItem(MUTE_KEY) === "true";
+      this.sfxEnabled = localStorage.getItem(SFX_KEY) !== "false";
+      this.musicEnabled = localStorage.getItem(MUSIC_KEY) !== "false";
     } catch {
       this.muted = false;
     }
@@ -118,11 +175,12 @@ class SoundFX {
   public playClick() {
     this.initFromStorage();
     this.triggerHaptic(10);
-    if (this.muted) return;
+    if (!this.canTrigger("click", 28)) return;
     try {
       const ctx = this.getContext();
       if (!ctx) return;
       const osc = ctx.createOscillator();
+      this.trackOsc(osc);
       const gain = ctx.createGain();
       const now = ctx.currentTime;
 
@@ -144,11 +202,12 @@ class SoundFX {
   public playFlip() {
     this.initFromStorage();
     this.triggerHaptic(12);
-    if (this.muted) return;
+    if (!this.canTrigger("flip", 36)) return;
     try {
       const ctx = this.getContext();
       if (!ctx) return;
       const osc = ctx.createOscillator();
+      this.trackOsc(osc);
       const gain = ctx.createGain();
       const now = ctx.currentTime;
 
@@ -170,7 +229,7 @@ class SoundFX {
   public playSuccess() {
     this.initFromStorage();
     this.triggerHaptic([18, 25, 22]);
-    if (this.muted) return;
+    if (!this.canTrigger("success", 80)) return;
     try {
       const ctx = this.getContext();
       if (!ctx) return;
@@ -178,6 +237,7 @@ class SoundFX {
 
       [523.25, 659.25, 783.99].forEach((freq, i) => {
         const osc = ctx.createOscillator();
+        this.trackOsc(osc);
         const gain = ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(freq, now + i * 0.08);
@@ -201,7 +261,7 @@ class SoundFX {
   public playWin() {
     this.initFromStorage();
     this.triggerHaptic([25, 40, 30, 40, 45]);
-    if (this.muted) return;
+    if (!this.canTrigger("win", 120)) return;
     try {
       const ctx = this.getContext();
       if (!ctx) return;
@@ -209,6 +269,7 @@ class SoundFX {
 
       [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
         const osc = ctx.createOscillator();
+        this.trackOsc(osc);
         const gain = ctx.createGain();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(freq, now + i * 0.09);
@@ -228,11 +289,12 @@ class SoundFX {
   public playError() {
     this.initFromStorage();
     this.triggerHaptic([30, 20, 20]);
-    if (this.muted) return;
+    if (!this.canTrigger("error", 60)) return;
     try {
       const ctx = this.getContext();
       if (!ctx) return;
       const osc = ctx.createOscillator();
+      this.trackOsc(osc);
       const gain = ctx.createGain();
       const now = ctx.currentTime;
 

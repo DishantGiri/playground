@@ -91,12 +91,30 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
     syncHud();
   }
 
+  const handleLaneHitRef = useRef(handleLaneHit);
+  handleLaneHitRef.current = handleLaneHit;
+
   useEffect(() => {
     if (!started) return;
     let raf = 0;
     let submitted = false;
+    let hiddenSince: number | null = null;
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        hiddenSince = performance.now();
+      } else if (hiddenSince !== null) {
+        startTimeRef.current += performance.now() - hiddenSince;
+        hiddenSince = null;
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     function loop(now: number) {
+      if (document.hidden) {
+        if (!submitted) raf = requestAnimationFrame(loop);
+        return;
+      }
       const elapsed = now - startTimeRef.current;
       const s = stateRef.current;
       const prevMiss = s.misses;
@@ -172,21 +190,25 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
     }
 
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+      return () => {
+        cancelAnimationFrame(raf);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      };
   }, [started, activitySlug, runId]);
 
   useEffect(() => {
+    if (!started) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.repeat || !started) return;
+      if (e.repeat) return;
       const idx = LANE_KEYS.indexOf(e.code);
       if (idx !== -1) {
         e.preventDefault();
-        handleLaneHit(idx as 0 | 1 | 2 | 3);
+        handleLaneHitRef.current(idx as 0 | 1 | 2 | 3);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  }, [started]);
 
   function startTrack() {
     stateRef.current = createRhythmChart(Math.floor(Math.random() * 10000) + 22);

@@ -1,5 +1,6 @@
 "use client";
 import {useRunPause} from "@/components/game/Session";
+import { getCanvasDprCap, getTargetFps, reportFrameDelta } from "@/lib/performanceMode";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -190,13 +191,15 @@ export function TrafficEscape({ activitySlug = "traffic-escape" }: { activitySlu
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, getCanvasDprCap());
+      const targetW = Math.floor(TRAFFIC_ROAD_W * dpr);
+      const targetH = Math.floor(TRAFFIC_ROAD_H * dpr);
       if (
-        canvas.width !== TRAFFIC_ROAD_W * dpr ||
-        canvas.height !== TRAFFIC_ROAD_H * dpr
+        canvas.width !== targetW ||
+        canvas.height !== targetH
       ) {
-        canvas.width = TRAFFIC_ROAD_W * dpr;
-        canvas.height = TRAFFIC_ROAD_H * dpr;
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
 
       ctx.save();
@@ -305,8 +308,19 @@ export function TrafficEscape({ activitySlug = "traffic-escape" }: { activitySlu
 
     const frame = (now: number) => {
       if (disposed) return;
-      const dt = lastFrameRef.current !== null ? now - lastFrameRef.current : 16;
+      if (document.hidden) {
+        lastFrameRef.current = now;
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      const rawDt = lastFrameRef.current !== null ? now - lastFrameRef.current : 16;
+      if (getTargetFps() <= 30 && rawDt < 28) {
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      const dt = Math.min(50, rawDt);
       lastFrameRef.current = now;
+      reportFrameDelta(rawDt);
 
       const prev = stateRef.current;
       if (prev.phase === "active" || prev.phase === "countdown") {

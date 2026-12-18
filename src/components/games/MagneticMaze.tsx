@@ -11,6 +11,7 @@ import {
   type MarbleState,
 } from "@/lib/games/magneticMaze";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
+import { getShadowBlurScale } from "@/lib/performanceMode";
 import { sound } from "@/lib/audio";
 
 export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?: string }) {
@@ -36,14 +37,25 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
 
     let raf = 0;
     let prev = performance.now();
+    let lastWholeSec = -1;
 
     function frame(now: number) {
+      if (document.hidden) {
+        prev = now;
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.min(0.035, Math.max(0.001, (now - prev) / 1000));
       prev = now;
       const m = marbleRef.current;
       const res = stepMagneticMarble(m, lvl, dt);
 
-      setElapsedSec((now - startMsRef.current) / 1000);
+      const elapsed = (now - startMsRef.current) / 1000;
+      const wholeSec = Math.floor(elapsed);
+      if (wholeSec !== lastWholeSec) {
+        lastWholeSec = wholeSec;
+        setElapsedSec(wholeSec);
+      }
 
       if (res === "hazard") {
         sound.playError();
@@ -87,7 +99,7 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
 
       // Goal portal
       c.shadowColor = "#bef43e";
-      c.shadowBlur = 16;
+      c.shadowBlur = 16 * getShadowBlurScale();
       c.fillStyle = "#bef43e44";
       c.beginPath();
       c.arc(lvl.goal.x, lvl.goal.y, lvl.goal.r, 0, Math.PI * 2);

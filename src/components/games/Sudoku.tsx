@@ -50,11 +50,16 @@ import {
   pickHintTarget,
   saveSudokuState,
   type PersistedSudokuState,
+  type GeneratedSudokuPuzzle,
   type SudokuDifficulty,
   type SudokuGrid,
   type SudokuHistorySnapshot,
   type SudokuNotes,
 } from "@/lib/games/sudoku";
+import {
+  generateSudokuInWorker,
+  terminateSudokuWorker,
+} from "@/lib/games/sudokuWorkerClient";
 
 interface Props {
   activitySlug?: string;
@@ -70,8 +75,7 @@ interface StatusBanner {
   text: string;
 }
 
-function buildFreshState(difficulty: SudokuDifficulty): PersistedSudokuState {
-  const puzzle = createSudokuPuzzle(difficulty);
+function puzzleToFreshState(puzzle: GeneratedSudokuPuzzle): PersistedSudokuState {
   const initialCopy = cloneGrid(puzzle.initialGrid);
   const emptyNotes = createEmptyNotes();
   return {
@@ -89,6 +93,10 @@ function buildFreshState(difficulty: SudokuDifficulty): PersistedSudokuState {
     history: [{ grid: cloneGrid(puzzle.initialGrid), notes: cloneNotes(emptyNotes) }],
     historyIndex: 0,
   };
+}
+
+function buildFreshState(difficulty: SudokuDifficulty): PersistedSudokuState {
+  return puzzleToFreshState(createSudokuPuzzle(difficulty));
 }
 
 function bootSudokuSession(): SudokuSessionBoot {
@@ -162,16 +170,31 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
   });
 
   const runIdRef = useRef<string>(createRunResultId(activitySlug));
+  const genSeqRef = useRef<number>(0);
   const cellRefs = useRef<Array<Array<HTMLButtonElement | null>>>(
     Array.from({ length: 9 }, () => Array(9).fill(null))
   );
 
-  // Start a new randomized puzzle via sudoku-gen
+  useEffect(() => {
+    return () => {
+      genSeqRef.current += 1;
+      terminateSudokuWorker();
+    };
+  }, []);
+
+  // Start a new randomized puzzle asynchronously in a Web Worker when supported
   const startNewPuzzle = useCallback(
-    (targetDifficulty: SudokuDifficulty = difficulty) => {
+    async (targetDifficulty: SudokuDifficulty = difficulty) => {
       sound.playClick();
+      const seq = ++genSeqRef.current;
+      setStatusBanner({
+        tone: "neutral",
+        text: `Generating fresh ${targetDifficulty} puzzle...`,
+      });
       try {
-        const fresh = buildFreshState(targetDifficulty);
+        const puzzle = await generateSudokuInWorker(targetDifficulty);
+        if (genSeqRef.current !== seq) return;
+        const fresh = puzzleToFreshState(puzzle);
         runIdRef.current = createRunResultId(activitySlug);
         setDifficulty(fresh.difficulty);
         setInitialGrid(fresh.initialGrid);
@@ -196,6 +219,7 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
         setSelectedCell([0, 0]);
         saveSudokuState(fresh);
       } catch (err) {
+        if (genSeqRef.current !== seq) return;
         clearSudokuState();
         setGenerationError(
           err instanceof Error ? err.message : "Failed to generate a new Sudoku puzzle."
@@ -205,10 +229,10 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
     [activitySlug, difficulty]
   );
 
-  // Persist active progress locally on every state update
+  // Debounce localStorage persistence during active play to avoid heavy sync serialization every second
   useEffect(() => {
     if (generationError || history.length === 0 || historyIndex < 0) return;
-    saveSudokuState({
+    const payload: PersistedSudokuState = {
       version: 1,
       difficulty,
       initialGrid,
@@ -222,7 +246,15 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
       isCompleted,
       history,
       historyIndex,
-    });
+    };
+    if (isPaused || isCompleted) {
+      saveSudokuState(payload);
+      return;
+    }
+    const saveTimer = window.setTimeout(() => {
+      saveSudokuState(payload);
+    }, 800);
+    return () => window.clearTimeout(saveTimer);
   }, [
     currentGrid,
     difficulty,

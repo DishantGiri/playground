@@ -26,6 +26,12 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
 
   const [angle, setAngle] = useState(50);
   const [power, setPower] = useState(66);
+  const angleRef = useRef(angle);
+  const powerRef = useRef(power);
+  useEffect(() => {
+    angleRef.current = angle;
+    powerRef.current = power;
+  }, [angle, power]);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
   const [hud, setHud] = useState({
     shot: 1,
@@ -59,6 +65,11 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
     const t0 = prev;
 
     function tick(now: number) {
+      if (document.hidden) {
+        prev = now;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       const dt = Math.min(0.035, Math.max(0.001, (now - prev) / 1000));
       prev = now;
       const s = stateRef.current;
@@ -104,8 +115,8 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
 
       // Aim trajectory preview when ready
       if (!s.inFlight && !s.done) {
-        const rad = (angle * Math.PI) / 180;
-        const spd = 430 + power * 5.2;
+        const rad = (angleRef.current * Math.PI) / 180;
+        const spd = 430 + powerRef.current * 5.2;
         const vx = Math.cos(rad) * spd;
         const vy = -Math.sin(rad) * spd;
         c.fillStyle = "rgba(190, 244, 62, 0.55)";
@@ -167,7 +178,7 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [angle, power, activitySlug, runId]);
+  }, [activitySlug, runId]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {

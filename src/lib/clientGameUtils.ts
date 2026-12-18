@@ -1,5 +1,8 @@
 "use client";
 
+import { idbGet, idbSet } from "./idbStorage";
+import { getEffectivePerformanceTier, getParticleScale } from "./performanceMode";
+
 /**
  * Unbiased Fisher-Yates shuffle returning a new array.
  */
@@ -45,15 +48,19 @@ type ConfettiOptions = {
  */
 export async function celebrateConfetti(options?: ConfettiOptions): Promise<void> {
   if (typeof window === "undefined" || prefersReducedGameMotion()) return;
+  const tier = getEffectivePerformanceTier();
+  const scale = getParticleScale();
   try {
     const mod = await import("canvas-confetti");
     const confettiFn = mod.default;
     if (typeof confettiFn === "function") {
+      const baseCount = options?.particleCount ?? 65;
       confettiFn({
-        particleCount: 65,
         spread: 60,
         origin: { y: 0.62 },
+        disableForReducedMotion: true,
         ...options,
+        particleCount: Math.max(12, Math.round(baseCount * (tier === "low" ? 0.35 : scale))),
       });
     }
   } catch {
@@ -94,6 +101,11 @@ export async function cachedFetchJson<T>(
           return parsed.value;
         }
       }
+      const idbHit = await idbGet<CacheEntry<T>>(`fetch.${cacheKey}`, 1);
+      if (idbHit && idbHit.expiresAt > now && idbHit.value !== undefined) {
+        MEMORY_FETCH_CACHE.set(cacheKey, idbHit);
+        return idbHit.value;
+      }
     } catch {
       // Ignore storage access or parse errors
     }
@@ -117,6 +129,7 @@ export async function cachedFetchJson<T>(
         } catch {
           // Ignore storage quota errors
         }
+        void idbSet(`fetch.${cacheKey}`, entry, 1);
       }
       return data;
     } catch {

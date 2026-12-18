@@ -1,5 +1,6 @@
 "use client";
 import {useRunPause} from "@/components/game/Session";
+import { getCanvasDprCap, getTargetFps, reportFrameDelta } from "@/lib/performanceMode";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -186,7 +187,7 @@ export function AimTrainer({ activitySlug = "aim-trainer" }: { activitySlug?: st
     const rect = arena.getBoundingClientRect();
     const width = Math.max(280, Math.floor(rect.width));
     const height = Math.max(300, Math.floor(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, getCanvasDprCap());
 
     if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
       canvas.width = Math.floor(width * dpr);
@@ -237,8 +238,12 @@ export function AimTrainer({ activitySlug = "aim-trainer" }: { activitySlug?: st
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, getCanvasDprCap());
       const { width, height } = st.bounds;
+      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
       ctx.save();
       ctx.scale(dpr, dpr);
 
@@ -338,9 +343,23 @@ export function AimTrainer({ activitySlug = "aim-trainer" }: { activitySlug?: st
   useEffect(() => {
     let disposed = false;
 
+    let prevNow = performance.now();
     const frame = () => {
       if (disposed) return;
       const now = performance.now();
+      if (document.hidden) {
+        prevNow = now;
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      const rawDt = now - prevNow;
+      if (getTargetFps() <= 30 && rawDt < 28) {
+        rafRef.current = requestAnimationFrame(frame);
+        return;
+      }
+      prevNow = now;
+      reportFrameDelta(rawDt);
+
       const prev = stateRef.current;
       const next = tickAimTrainer(prev, now);
       stateRef.current = next;

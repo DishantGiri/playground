@@ -10,6 +10,7 @@ import {
 } from "@/lib/games/planetJumper";
 import { Console, type Arcade } from "./Console";
 import { alien, dot, label, sky } from "./draw";
+import { getShadowBlurScale } from "@/lib/performanceMode";
 
 const game: Arcade<PlanetJumperState> = {
   slug: "planet-jumper",
@@ -53,8 +54,9 @@ const game: Arcade<PlanetJumperState> = {
         c.restore();
       }
 
+      const blurScale = getShadowBlurScale();
       c.shadowColor = p.color;
-      c.shadowBlur = 18;
+      c.shadowBlur = 18 * blurScale;
       dot(c, p.x, p.y, p.radius, p.color);
       c.shadowBlur = 0;
       dot(c, p.x - p.radius * 0.3, p.y - p.radius * 0.25, p.radius * 0.22, "#ffffff44");
@@ -64,7 +66,7 @@ const game: Arcade<PlanetJumperState> = {
       if (st.taken) continue;
       const starPulse = reduced ? 7 : 7 + Math.sin(s.time * 7 + st.x * 0.1) * 1.4;
       c.shadowColor = "#fbbf24";
-      c.shadowBlur = reduced ? 0 : 12;
+      c.shadowBlur = reduced ? 0 : 12 * blurScale;
       dot(c, st.x, st.y, starPulse, "#fbbf24");
       c.shadowBlur = 0;
       dot(c, st.x, st.y, 3, "#fffbeb");
