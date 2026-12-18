@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { MapPin, RotateCcw, Trophy } from "lucide-react";
 import { haversineKm, LOCATION_TARGETS, scoreLocationDistance } from "@/lib/games/locationQuiz";
 import { WorldMapSvg } from "@/components/games/WorldMapSvg";
+import { GamePop, ScorePulse, VictoryCallout } from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
 
@@ -65,7 +66,7 @@ export function SoloGuessLocation({ activitySlug = "guess-the-location" }: { act
 
   if (finished) {
     return (
-      <div className="max-w-xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-8 text-center space-y-4">
+      <VictoryCallout className="max-w-xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-8 text-center space-y-4">
         <Trophy className="mx-auto text-lime-300" size={48} />
         <h2 className="text-2xl font-black text-white">Expedition Complete!</h2>
         <p className="text-slate-300">
@@ -74,11 +75,11 @@ export function SoloGuessLocation({ activitySlug = "guess-the-location" }: { act
         </p>
         <button
           onClick={handleRestart}
-          className="inline-flex items-center gap-2 rounded-xl bg-lime-300 text-black font-bold px-6 py-3"
+          className="inline-flex items-center gap-2 rounded-xl bg-lime-300 text-black font-bold px-6 py-3 cursor-pointer"
         >
           <RotateCcw size={18} /> New Expedition
         </button>
-      </div>
+      </VictoryCallout>
     );
   }
 
@@ -88,15 +89,21 @@ export function SoloGuessLocation({ activitySlug = "guess-the-location" }: { act
         <span>
           Location {round + 1} / {deck.length}
         </span>
-        <span className="text-lime-300">Score: {totalScore.toLocaleString()}</span>
+        <span className="text-lime-300">
+          Score: <ScorePulse value={totalScore}>{totalScore.toLocaleString()}</ScorePulse>
+        </span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {current.clues.map((clue, idx) => (
-          <div key={idx} className="rounded-xl bg-black/30 border border-white/10 p-3 text-xs text-slate-200">
+          <GamePop
+            key={`${round}-${idx}`}
+            delay={idx * 0.06}
+            className="rounded-xl bg-black/30 border border-white/10 p-3 text-xs text-slate-200"
+          >
             <strong className="text-lime-300 block mb-0.5">Clue {idx + 1}</strong>
             {clue}
-          </div>
+          </GamePop>
         ))}
       </div>
 
@@ -114,14 +121,14 @@ export function SoloGuessLocation({ activitySlug = "guess-the-location" }: { act
       <div className="flex flex-wrap items-center justify-between gap-3">
         {revealed ? (
           <>
-            <div className="text-sm font-bold text-slate-200">
+            <GamePop className="text-sm font-bold text-slate-200">
               {current.name}, {current.country} ·{" "}
               <span className="text-lime-300">{revealed.km.toLocaleString()} km away</span> (+
               {revealed.pts.toLocaleString()} pts)
-            </div>
+            </GamePop>
             <button
               onClick={handleNext}
-              className="rounded-xl bg-lime-300 text-black font-bold px-5 py-2.5"
+              className="rounded-xl bg-lime-300 text-black font-bold px-5 py-2.5 cursor-pointer transition-transform active:scale-95"
             >
               {round + 1 >= deck.length ? "Finish" : "Next Location"}
             </button>

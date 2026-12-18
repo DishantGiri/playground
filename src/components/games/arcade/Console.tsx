@@ -7,6 +7,7 @@ import {sound} from "@/lib/audio"
 import {createRunResultId, submitGameResultOnce} from "@/lib/submitGameResult"
 import {getArcadeGameSpec} from "@/lib/gameRegistry"
 import {type Point,type Run} from "@/lib/games/run"
+import { GamePop, ScorePulse } from "@/components/game/GameMotion"
 import "./console.css"
 
 export interface Arcade<S extends Run>{
@@ -120,18 +121,20 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  },[game])
  const playing=phase==="playing",paused=phase==="paused",over=phase==="over"
  return <section className="arcade-console" data-game={game.slug} data-phase={phase} style={{maxWidth:"min(1100px, max(290px, calc((var(--play-height) - 162px) * "+game.width/game.height+")))"}}>
- <header><strong>{hud.score} <small>PTS</small></strong><span><Trophy size={15}/> {hud.best}</span>
+ <header><strong><ScorePulse value={hud.score}>{hud.score}</ScorePulse> <small>PTS</small></strong><span><Trophy size={15}/> {hud.best}</span>
  <div>{hud.practice?"Practice":"Solo"}</div>
  <button aria-label={muted?"Unmute sound":"Mute sound"} onClick={()=>sound.toggleMute()}>{muted?<VolumeX/>:<Volume2/>}</button>
  {(playing||paused)&&<button aria-label={paused?"Resume game":"Pause game"} onClick={()=>action.current(paused?"playing":"paused")}>{paused?<Play/>:<Pause/>}</button>}</header>
  <div className="arcade-scene">
  <canvas aria-label={spec.title} ref={canvas} style={{aspectRatio:game.width+"/"+game.height}}/>
- {!playing&&<article>
+ {!playing&&<article key={phase} className="animate-game-pop">
+ <GamePop>
  <h2>{paused?"Paused":over?hud.won?"You won!":hud.score+" points":spec.title}</h2>
  <p>{paused?"Your run is on hold.":over?`${hud.end}${hud.xp>0?` (+${hud.xp} XP)`:""}`:game.guide}</p>
  <div><button onClick={()=>action.current("playing",hud.practice)}>{paused?"Resume":over?"Play Again":"Start"}</button>
  {!paused&&game.practice&&<button onClick={()=>action.current("playing",!hud.practice)}>{hud.practice?"Standard":game.practice}</button>}
  {over&&<Link href="/explore">Back to Games</Link>}</div>
+ </GamePop>
  </article>}
  </div>
  <footer>{playing?hud.status:warning||spec.controls}</footer>

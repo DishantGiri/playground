@@ -4,6 +4,7 @@ import { useState } from "react";
 import confetti from "canvas-confetti";
 import { Sparkles, ArrowRight, Gift, RotateCcw, Brain, Flame, Coffee, Palette } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
+import { GamePop, VictoryCallout } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 import Link from "next/link";
 
@@ -135,7 +136,7 @@ export function PersonalityArchetype({ activitySlug = "personality-archetype" }:
   return (
     <div className="w-full max-w-xl mx-auto space-y-5">
       {!result ? (
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
+        <GamePop key={currentStep} className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
           <div className="flex items-center justify-between text-xs">
             <span className="font-bold text-violet-700 bg-violet-50 px-3 py-1 rounded-full border border-violet-200">
               Question {currentStep + 1} of {QUESTIONS.length}
@@ -157,15 +158,15 @@ export function PersonalityArchetype({ activitySlug = "personality-archetype" }:
               <button
                 key={i}
                 onClick={() => handleSelect(opt.archetype)}
-                className="w-full p-4 rounded-2xl bg-slate-50 hover:bg-violet-50/60 border border-slate-200 hover:border-violet-300 text-left text-sm font-semibold text-slate-800 hover:text-violet-900 transition-all cursor-pointer hover:translate-x-1"
+                className="w-full p-4 rounded-2xl bg-slate-50 hover:bg-violet-50/60 border border-slate-200 hover:border-violet-300 text-left text-sm font-semibold text-slate-800 hover:text-violet-900 transition-all cursor-pointer hover:translate-x-1 active:scale-[0.99]"
               >
                 {opt.text}
               </button>
             ))}
           </div>
-        </div>
+        </GamePop>
       ) : (
-        <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-xl text-center space-y-5 animate-in fade-in zoom-in-95">
+        <VictoryCallout className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-xl text-center space-y-5">
           <div className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center border ${ARCHETYPES[result].color}`}>
             {(() => {
               const IconComp = ARCHETYPES[result].icon;
@@ -219,7 +220,7 @@ export function PersonalityArchetype({ activitySlug = "personality-archetype" }:
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
-        </div>
+        </VictoryCallout>
       )}
 
       <RewardedAdModal

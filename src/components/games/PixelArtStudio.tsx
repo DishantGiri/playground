@@ -2,8 +2,10 @@
 
 import { useState, useRef } from "react";
 import confetti from "canvas-confetti";
-import { Download, RotateCcw, Paintbrush, Eraser, Gift, ArrowRight, Sparkles } from "lucide-react";
+import { Download, RotateCcw, Paintbrush, Eraser, Gift, ArrowRight } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
+import { ScorePulse } from "@/components/game/GameMotion";
+import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
 import Link from "next/link";
 
@@ -26,11 +28,15 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
   const stroke=useRef<number|null>(null);
   const [earnedXp, setEarnedXp] = useState(0);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
+  const [lastPainted, setLastPainted] = useState<number | null>(null);
+  const [clearing, setClearing] = useState(false);
+  const [exportPulse, setExportPulse] = useState(0);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const applyColor = (index: number) => {
     const newColor = tool === "eraser" ? EMPTY_CELL : selectedColor;
+    setLastPainted(index);
     setPixels((prev) => {
       const copy = [...prev];
       copy[index] = newColor;
@@ -45,6 +51,7 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
     const from=stroke.current??index
     const x=from%16,y=Math.floor(from/16),dx=index%16-x,dy=Math.floor(index/16)-y
     const steps=Math.max(1,Math.abs(dx),Math.abs(dy))
+    setLastPainted(index)
     setPixels(previous=>{
       const next=[...previous]
       for(let i=0;i<=steps;i++)next[Math.round(y+dy*i/steps)*16+Math.round(x+dx*i/steps)]=tool==="eraser"?EMPTY_CELL:selectedColor
@@ -55,11 +62,15 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
 
   const clearCanvas = () => {
     sound.playClick();
+    setClearing(true);
+    setLastPainted(null);
     setPixels(Array(GRID_SIZE * GRID_SIZE).fill(EMPTY_CELL));
+    setTimeout(() => setClearing(false), 220);
   };
 
   const exportArtwork = async () => {
     sound.playWin();
+    setExportPulse((p) => p + 1);
     confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
 
     // Render 16x16 onto hidden canvas scaled to 320x320
@@ -83,20 +94,12 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
       }
     }
 
-    try {
-      const res = await fetch("/api/games/result", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          activitySlug,
-          score: 100,
-        }),
-      });
-      const data = await res.json();
-      if (data.pointsEarned) setEarnedXp(data.pointsEarned);
-    } catch (e) {
-      console.error(e);
-    }
+    const res = await submitGameResultOnce({
+      activitySlug,
+      score: 100,
+      resultId: createRunResultId(activitySlug),
+    });
+    if (res?.pointsEarned) setEarnedXp((prev) => prev + res.pointsEarned!);
   };
 
   return (
@@ -146,13 +149,15 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
           </button>
         </div>
 
-        <button
-          onClick={exportArtwork}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-sm cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span>Save PNG (+40 XP)</span>
-        </button>
+        <ScorePulse value={exportPulse}>
+          <button
+            onClick={exportArtwork}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 transition-all shadow-sm cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Save PNG ({earnedXp > 0 ? `+${earnedXp} XP` : "+40 XP"})</span>
+          </button>
+        </ScorePulse>
       </div>
 
       {/* 16-Color Palette */}
@@ -184,7 +189,9 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
         onLostPointerCapture={()=>stroke.current=null}
       >
         <div
-          className="grid gap-[1px] bg-[#2C3344] p-1 rounded-xl shadow-inner border border-white/15"
+          className={`grid gap-[1px] bg-[#2C3344] p-1 rounded-xl shadow-inner border border-white/15 transition-opacity duration-200 ${
+            clearing ? "opacity-50 scale-[0.99]" : "opacity-100 scale-100"
+          }`}
           style={{
             gridTemplateColumns: `repeat(${GRID_SIZE}, minmax(0, 1fr))`,
             width:"100%",aspectRatio:"1",
@@ -194,7 +201,9 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
             <div
               key={i}
               data-pixel={i} role="button" tabIndex={0} aria-label={"Pixel "+(i+1)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();applyColor(i)}}}
-              className="cursor-pointer transition-colors"
+              className={`cursor-pointer transition-all duration-100 ${
+                lastPainted === i ? "scale-110 z-10 rounded-[2px]" : ""
+              }`}
               style={{ backgroundColor: color }}
             />
           ))}

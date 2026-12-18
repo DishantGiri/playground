@@ -50,20 +50,23 @@ const game: Arcade<AlienDodgeState> = {
       }
     }
 
-    // Hazards & Gems
+    // Hazards & Gems with smooth event-driven animations
     for (const h of s.hazards) {
       if (h.kind === "gem") {
+        const pulse = reduced ? 1 : 1 + 0.14 * Math.sin(s.elapsed * 8 + h.x * 0.05);
         c.save();
         c.translate(h.x, h.y);
-        c.rotate(Math.PI / 4);
+        c.rotate(reduced ? Math.PI / 4 : Math.PI / 4 + s.elapsed * 2.2);
+        c.scale(pulse, pulse);
         box(c, -7, -7, 14, 14, "#BEF43E", 3);
         c.restore();
       } else if (h.kind === "shield") {
-        dot(c, h.x, h.y, 11, "#38BDF855");
+        const auraR = reduced ? 10 : 10 + Math.sin(s.elapsed * 6) * 2;
+        dot(c, h.x, h.y, auraR + 2, "#38BDF844");
         c.strokeStyle = "#38BDF8";
         c.lineWidth = 2.5;
         c.beginPath();
-        c.arc(h.x, h.y, 10, 0, Math.PI * 2);
+        c.arc(h.x, h.y, auraR, 0, Math.PI * 2);
         c.stroke();
       } else {
         dot(c, h.x, h.y, h.r, "#475569");
@@ -72,13 +75,20 @@ const game: Arcade<AlienDodgeState> = {
       }
     }
 
+    // Alien Thruster Exhaust Trail
+    if (!reduced && !s.end) {
+      const flameLen = 10 + Math.abs(Math.sin(s.elapsed * 22)) * 8;
+      dot(c, s.px, s.py + 18, 4.5, "#38BDF888");
+      line(c, [s.px, s.py + 15, s.px, s.py + 15 + flameLen], "#BEF43E", 3.5);
+    }
+
     // Alien Player
     if (s.invuln <= 0 || Math.floor(s.elapsed * 14) % 2 === 0) {
       if (s.shield) {
         c.strokeStyle = "#38BDF8";
         c.lineWidth = 2.5;
         c.beginPath();
-        c.arc(s.px, s.py, 26, 0, Math.PI * 2);
+        c.arc(s.px, s.py, reduced ? 26 : 26 + Math.sin(s.elapsed * 7) * 2, 0, Math.PI * 2);
         c.stroke();
       }
       alien(c, s.px, s.py, 0.58);

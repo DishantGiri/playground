@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { MultiplayerRoom } from "@/lib/multiplayerStore";
+import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
+import { TurnBeacon } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 
 interface Props {
   room: MultiplayerRoom;
   playerNumber: 1 | 2;
-  onAction: (action: string, payload?: any) => Promise<void>;
+  onAction: (action: string, payload?: RoomActionPayload) => Promise<void>;
   isSubmitting: boolean;
 }
 
@@ -32,10 +33,11 @@ export function OnlineTicTacToe({ room, playerNumber, onAction, isSubmitting }: 
   return (
     <div className="w-full rounded-2xl bg-[#171B24] border border-[#2A3140] p-4 sm:p-6 flex flex-col items-center gap-4">
       <div className="w-full flex items-center justify-between text-xs text-[#94A3B8]">
-        <span>
+        <span className="inline-flex items-center gap-2">
+          <TurnBeacon active={isMyTurn} colorClass="bg-[#A3E635]" />
           You are <strong className="font-mono text-[#F8FAFC]">{mySymbol}</strong>
         </span>
-        <span>Align 3 in a row</span>
+        <span>{isMyTurn ? "Your turn" : isFinished ? "Match finished" : "Opponent's turn"}</span>
       </div>
 
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3 w-full max-w-[340px] aspect-square">
@@ -52,7 +54,7 @@ export function OnlineTicTacToe({ room, playerNumber, onAction, isSubmitting }: 
               aria-label={`Square ${idx + 1}${cell ? ` (${cell})` : ""}`}
               className={`rounded-2xl flex items-center justify-center font-display text-4xl sm:text-5xl font-bold transition-all aspect-square btn-tactile ${
                 isWinningCell
-                  ? "bg-[#A3E635]/20 text-[#A3E635] border-2 border-[#A3E635]"
+                  ? "bg-[#A3E635]/20 text-[#A3E635] border-2 border-[#A3E635] animate-win-pulse"
                   : cell === "X"
                   ? "bg-[#202632] text-[#818CF8] border border-[#818CF8]/40"
                   : cell === "O"
@@ -62,7 +64,7 @@ export function OnlineTicTacToe({ room, playerNumber, onAction, isSubmitting }: 
                   : "bg-[#10131A] border border-[#2A3140] opacity-70 cursor-default"
               }`}
             >
-              {cell}
+              {cell && <span className="animate-game-pop">{cell}</span>}
             </button>
           );
         })}

@@ -2,12 +2,20 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Award, RotateCcw, ShieldAlert } from "lucide-react";
+import { motion } from "framer-motion";
 import { sound } from "@/lib/audio";
 import {
   BUTTON_ENDINGS,
   BUTTON_STAGES,
   type ButtonEndingId,
 } from "@/lib/games/dontPress";
+import {
+  GamePop,
+  GameShake,
+  ScorePulse,
+  VictoryCallout,
+  useGameReducedMotion,
+} from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 
 export function DontPressButton({
@@ -19,7 +27,9 @@ export function DontPressButton({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [ending, setEnding] = useState<ButtonEndingId | null>(null);
   const [discovered, setDiscovered] = useState<ButtonEndingId[]>([]);
+  const [shakeCount, setShakeCount] = useState(0);
   const [startedAt] = useState(() => Date.now());
+  const reduced = useGameReducedMotion();
   const runStartRef = useRef<number>(startedAt);
   const runIdRef = useRef<string>(createRunResultId(activitySlug));
 
@@ -52,6 +62,7 @@ export function DontPressButton({
     if (ending) return;
     sound.playClick();
     setOffset({ x: 0, y: 0 });
+    if (stageIdx >= 3) setShakeCount((c) => c + 1);
 
     if (stageIdx + 1 >= BUTTON_STAGES.length) {
       const elapsedSec = (Date.now() - runStartRef.current) / 1000;
@@ -63,6 +74,7 @@ export function DontPressButton({
 
   const handleDecoyPress = () => {
     sound.playError();
+    setShakeCount((c) => c + 1);
     triggerEnding("impatient");
   };
 
@@ -92,12 +104,13 @@ export function DontPressButton({
         </span>
         <span className="inline-flex items-center gap-1.5 text-[#BEF43E]">
           <Award className="w-4 h-4" />
-          ENDINGS: {discovered.length}/5
+          ENDINGS:{" "}
+          <ScorePulse value={discovered.length}>{discovered.length}/5</ScorePulse>
         </span>
       </div>
 
       {ending ? (
-        <div className="py-6 space-y-4">
+        <VictoryCallout className="py-6 space-y-4">
           <span className="inline-block rounded-full border border-[#BEF43E]/45 bg-[#BEF43E]/15 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#BEF43E]">
             Ending Unlocked
           </span>
@@ -119,29 +132,29 @@ export function DontPressButton({
             <RotateCcw className="w-4 h-4" />
             <span>Try Another Path</span>
           </button>
-        </div>
+        </VictoryCallout>
       ) : (
-        <div className="space-y-6">
-          <div className="space-y-2">
+        <GameShake shakeKey={shakeCount} className="space-y-6">
+          <GamePop key={stageIdx} className="space-y-2">
             <h2 className="font-display text-xl sm:text-2xl font-black text-white">
               {stage.prompt}
             </h2>
             <p className="text-xs sm:text-sm text-[#94A3B8]">{stage.subtext}</p>
-          </div>
+          </GamePop>
 
           <div className="min-h-[180px] rounded-2xl border border-white/10 bg-[#0A0D17] flex flex-col items-center justify-center gap-4 p-6 overflow-hidden relative">
-            <button
+            <motion.button
               type="button"
               onMouseEnter={handleDodgeHover}
               onClick={handleMainPress}
-              style={{
-                transform: `translate(${offset.x}px, ${offset.y}px)`,
-                transition: "transform 160ms ease-out",
-              }}
-              className="w-40 h-40 rounded-full border-4 border-rose-300/70 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-display text-sm font-black uppercase tracking-wider shadow-[0_12px_0_#881337,0_20px_35px_rgba(225,29,72,0.45)] active:translate-y-1 active:shadow-[0_6px_0_#881337] cursor-pointer px-4"
+              animate={reduced ? { x: 0, y: 0 } : { x: offset.x, y: offset.y }}
+              whileHover={reduced ? undefined : { scale: 1.05 }}
+              whileTap={reduced ? undefined : { scale: 0.92, y: 4 }}
+              transition={{ type: "spring", stiffness: 420, damping: 24 }}
+              className="w-40 h-40 rounded-full border-4 border-rose-300/70 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-display text-sm font-black uppercase tracking-wider shadow-[0_12px_0_#881337,0_20px_35px_rgba(225,29,72,0.45)] cursor-pointer px-4"
             >
               {stage.buttonLabel}
-            </button>
+            </motion.button>
 
             {stage.decoys && (
               <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
@@ -150,7 +163,7 @@ export function DontPressButton({
                     key={d}
                     type="button"
                     onClick={handleDecoyPress}
-                    className="px-3.5 py-2 rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 text-xs font-bold cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl border border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25 transition-transform active:scale-95 text-xs font-bold cursor-pointer"
                   >
                     {d}
                   </button>
@@ -158,7 +171,7 @@ export function DontPressButton({
               </div>
             )}
           </div>
-        </div>
+        </GameShake>
       )}
     </div>
   );

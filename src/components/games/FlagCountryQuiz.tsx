@@ -13,6 +13,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { sound } from "@/lib/audio";
+import {
+  GamePop,
+  GameShake,
+  ScorePulse,
+  VictoryCallout,
+} from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 
 interface Props {
@@ -74,6 +80,7 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
   const [streak, setStreak] = useState(0);
   const [questionNumber, setQuestionNumber] = useState(1);
   const [gameOver, setGameOver] = useState(false);
+  const [wrongShake, setWrongShake] = useState(0);
   const [earnedXp, setEarnedXp] = useState<number | null>(null);
   const submittedRunRef = useRef(false);
 
@@ -166,6 +173,7 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
       setStreak((st) => st + 1);
     } else {
       setStreak(0);
+      setWrongShake((c) => c + 1);
     }
   };
 
@@ -225,9 +233,11 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
         <div className="flex items-center gap-3 text-xs font-bold">
           <div className="text-orange-500 flex items-center gap-1">
             <Flame className="w-3.5 h-3.5" />
-            <span>{streak} Streak</span>
+            <ScorePulse value={streak}>{streak} Streak</ScorePulse>
           </div>
-          <div className="text-foreground">Score: {score}</div>
+          <div className="text-foreground">
+            Score: <ScorePulse value={score}>{score}</ScorePulse>
+          </div>
           <button
             type="button"
             onClick={() => resetGame()}
@@ -241,7 +251,11 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
 
       {/* Main Challenge Card */}
       {!gameOver ? (
-        <div className="w-full bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center gap-6">
+        <GameShake shakeKey={wrongShake} className="w-full">
+          <GamePop
+            key={questionNumber}
+            className="w-full bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center gap-6"
+          >
           <div className="w-full flex items-center justify-between text-xs font-bold text-muted-foreground">
             <span>
               Question {questionNumber} of {TOTAL_QUESTIONS}
@@ -341,9 +355,10 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
               </button>
             </div>
           )}
-        </div>
+          </GamePop>
+        </GameShake>
       ) : (
-        <div className="w-full bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-4 animate-in zoom-in-95">
+        <VictoryCallout className="w-full bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-3xl">
             🏆
           </div>
@@ -364,7 +379,7 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
           >
             Play Again
           </button>
-        </div>
+        </VictoryCallout>
       )}
     </div>
   );

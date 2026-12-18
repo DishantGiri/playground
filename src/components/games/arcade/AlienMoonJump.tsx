@@ -39,14 +39,24 @@ const game: Arcade<AlienMoonJumpState> = {
       box(c, l.x, l.y, l.w, 12, l.vx !== 0 ? "#38bdf8" : "#64748b", 6);
       box(c, l.x + 2, l.y, l.w - 4, 4, "#e2e8f088", 3);
       if (l.crystal && !l.crystalTaken) {
+        const pulse = reduced ? 0 : Math.sin(s.time * 6) * 2.5;
         c.shadowColor = "#bef43e";
-        c.shadowBlur = 12;
-        dot(c, l.x + l.w / 2, l.y - 22, 8, "#bef43e");
+        c.shadowBlur = reduced ? 0 : 12;
+        dot(c, l.x + l.w / 2, l.y - 22 + pulse * 0.7, 8 + pulse * 0.25, "#bef43e");
         c.shadowBlur = 0;
       }
     }
 
-    alien(c, s.x, s.y - 14, 0.5);
+    // Charge ring telegraph around player when holding jump
+    if (s.grounded && s.charge > 0.05) {
+      c.strokeStyle = "#bef43e";
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.arc(s.x, s.y - 12, 24 + s.charge * 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * s.charge);
+      c.stroke();
+    }
+
+    alien(c, s.x, s.y - 14, s.grounded && s.charge > 0.1 ? 0.5 - s.charge * 0.06 : 0.5);
     c.restore();
 
     // Charge bar

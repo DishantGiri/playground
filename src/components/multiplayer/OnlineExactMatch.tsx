@@ -10,6 +10,11 @@ import {
   generateRandomExactCode,
   isValidExactCode,
 } from "@/lib/games/exactMatch";
+import {
+  ScorePulse,
+  TurnBeacon,
+  VictoryCallout,
+} from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 
 interface Props {
@@ -82,8 +87,8 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
         </p>
 
         {done ? (
-          <div className="text-center py-6 px-4 rounded-2xl bg-[radial-gradient(ellipse_at_top,#354325,#151823)] space-y-4">
-            <Trophy className="mx-auto text-lime-300" size={44} />
+          <VictoryCallout className="text-center py-6 px-4 rounded-2xl bg-[radial-gradient(ellipse_at_top,#354325,#151823)] space-y-4">
+            <Trophy className="mx-auto text-lime-300 animate-game-pop" size={44} />
             <h2 className="font-bold text-2xl text-white">
               {s.winner ? `${seatName(s.winner)} wins!` : "Match Finished"}
             </h2>
@@ -110,13 +115,13 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
                   setDraft([]);
                   void onAction("rematch");
                 }}
-                className="rounded-xl bg-lime-300 text-black px-5 h-11 hover:bg-lime-200 disabled:opacity-50"
+                className="rounded-xl bg-lime-300 text-black px-5 h-11 hover:bg-lime-200 disabled:opacity-50 cursor-pointer"
               >
                 Rematch
               </button>
               <button
                 onClick={() => void onAction("return_to_lobby")}
-                className="rounded-xl bg-white/10 text-white px-5 h-11 hover:bg-white/15"
+                className="rounded-xl bg-white/10 text-white px-5 h-11 hover:bg-white/15 cursor-pointer"
               >
                 Lobby
               </button>
@@ -127,7 +132,7 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
                 Explore Games
               </Link>
             </div>
-          </div>
+          </VictoryCallout>
         ) : s.phase === "setup" ? (
           myLocked ? (
             <div className="rounded-2xl bg-black/30 border border-white/10 p-6 text-center space-y-2">
@@ -208,7 +213,8 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
               <span className="font-mono text-slate-400">
                 Your Secret: <strong className="text-lime-300">{s.mySecret?.join(" · ")}</strong>
               </span>
-              <span className={`font-bold uppercase ${isMyTurn ? "text-lime-300" : "text-slate-400"}`}>
+              <span className={`inline-flex items-center gap-1.5 font-bold uppercase ${isMyTurn ? "text-lime-300" : "text-slate-400"}`}>
+                <TurnBeacon active={isMyTurn} colorClass="bg-lime-300" />
                 {isMyTurn ? "Your Turn to Guess!" : `Waiting on ${seatName(s.currentTurn)}...`}
               </span>
             </div>
@@ -222,12 +228,14 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
                     type="button"
                     disabled={!isMyTurn}
                     onClick={() => val && setDraft(draft.filter((_, idx) => idx !== pos))}
-                    className={`h-14 rounded-2xl border-2 flex flex-col items-center justify-center ${
-                      val ? DIGIT_COLORS[val] : "border-dashed border-white/20 bg-black/30 text-slate-500"
+                    className={`h-14 rounded-2xl border-2 flex flex-col items-center justify-center transition-all ${
+                      val ? `${DIGIT_COLORS[val]} animate-game-pop` : "border-dashed border-white/20 bg-black/30 text-slate-500"
                     }`}
                   >
                     <span className="text-[9px] font-mono opacity-70">P{pos + 1}</span>
-                    <span className="text-lg font-black">{val ?? "•"}</span>
+                    <span key={val ?? "empty"} className={val ? "text-lg font-black animate-game-pop" : "text-lg font-black"}>
+                      {val ?? "•"}
+                    </span>
                   </button>
                 );
               })}
@@ -296,10 +304,12 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
                   {[...col.rows].reverse().map((r) => (
                     <div
                       key={r.turn}
-                      className="flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1 text-xs font-mono"
+                      className="flex items-center justify-between rounded-lg bg-white/5 px-2.5 py-1 text-xs font-mono animate-game-pop"
                     >
                       <span className="font-bold text-white">{r.guess.join("  ")}</span>
-                      <span className="text-lime-300 font-black">{r.exactMatches} / 5 exact</span>
+                      <ScorePulse value={r.exactMatches} className="text-lime-300 font-black">
+                        {r.exactMatches} / 5 exact
+                      </ScorePulse>
                     </div>
                   ))}
                 </div>

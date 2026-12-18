@@ -62,13 +62,17 @@ const game: Arcade<PlanetJumperState> = {
 
     for (const st of s.stars) {
       if (st.taken) continue;
+      const starPulse = reduced ? 7 : 7 + Math.sin(s.time * 7 + st.x * 0.1) * 1.4;
       c.shadowColor = "#fbbf24";
-      c.shadowBlur = 12;
-      dot(c, st.x, st.y, 7, "#fbbf24");
+      c.shadowBlur = reduced ? 0 : 12;
+      dot(c, st.x, st.y, starPulse, "#fbbf24");
       c.shadowBlur = 0;
       dot(c, st.x, st.y, 3, "#fffbeb");
     }
 
+    if (!reduced && !s.currentPlanetId) {
+      dot(c, s.playerX, s.playerY, 15, "#bef43e33");
+    }
     alien(c, s.playerX, s.playerY, 0.46);
     c.restore();
 

@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { MultiplayerRoom } from "@/lib/multiplayerStore";
+import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
+import { ScorePulse, TurnBeacon } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 
 interface Props {
   room: MultiplayerRoom;
   playerNumber: 1 | 2;
-  onAction: (action: string, payload?: any) => Promise<void>;
+  onAction: (action: string, payload?: RoomActionPayload) => Promise<void>;
   isSubmitting: boolean;
 }
 
@@ -43,11 +44,12 @@ export function OnlineDotsAndBoxes({ room, playerNumber, onAction, isSubmitting 
   return (
     <div className="w-full rounded-2xl bg-[#171B24] border border-[#2A3140] p-3 sm:p-5 flex flex-col items-center gap-4">
       <div className="w-full flex items-center justify-between text-xs text-[#94A3B8]">
-        <span>
+        <span className="inline-flex items-center gap-2">
+          <TurnBeacon active={isMyTurn} colorClass="bg-[#A3E635]" />
           Grid: <strong className="font-mono text-[#F8FAFC]">{spans}×{spans}</strong>
         </span>
         <span>
-          Open boxes: <strong className="font-mono text-[#A3E635]">{openBoxes}</strong>
+          Open boxes: <ScorePulse value={openBoxes} className="font-mono font-bold text-[#A3E635]">{openBoxes}</ScorePulse>
         </span>
       </div>
 
@@ -64,7 +66,7 @@ export function OnlineDotsAndBoxes({ room, playerNumber, onAction, isSubmitting 
                 return (
                   <div
                     key={`box-${boxKey}`}
-                    className={`absolute rounded-lg flex items-center justify-center font-display font-bold transition-all duration-200 ${
+                    className={`absolute rounded-lg flex items-center justify-center font-display font-bold transition-all duration-200 animate-game-pop ${
                       owner === 1
                         ? "bg-[#818CF8]/22 text-[#818CF8] border border-[#818CF8]/45"
                         : "bg-[#A3E635]/22 text-[#A3E635] border border-[#A3E635]/45"
@@ -111,7 +113,7 @@ export function OnlineDotsAndBoxes({ room, playerNumber, onAction, isSubmitting 
                       className={`w-full rounded-full transition-colors ${
                         isClaimed
                           ? isLast
-                            ? "bg-[#A3E635]"
+                            ? "bg-[#A3E635] animate-game-pop"
                             : "bg-[#818CF8]"
                           : canClick
                           ? "bg-[#2A3140] group-hover:bg-[#A3E635]/70"
@@ -153,7 +155,7 @@ export function OnlineDotsAndBoxes({ room, playerNumber, onAction, isSubmitting 
                       className={`h-full rounded-full transition-colors ${
                         isClaimed
                           ? isLast
-                            ? "bg-[#A3E635]"
+                            ? "bg-[#A3E635] animate-game-pop"
                             : "bg-[#818CF8]"
                           : canClick
                           ? "bg-[#2A3140] group-hover:bg-[#A3E635]/70"

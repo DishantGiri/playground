@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
+import { GamePop, ScorePulse } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 import {
   CURATED_DAD_JOKES,
@@ -475,9 +476,9 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
             )}
             <span>· Seen {seenIds.length}</span>
             {earnedXp > 0 && (
-              <span className="inline-flex items-center gap-1 font-black text-emerald-600 dark:text-emerald-400">
+              <ScorePulse value={earnedXp} className="inline-flex items-center gap-1 font-black text-emerald-600 dark:text-emerald-400">
                 <Sparkles className="w-3 h-3" />+{earnedXp} XP
-              </span>
+              </ScorePulse>
             )}
           </div>
         </div>
@@ -488,7 +489,7 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
         </div>
 
         {/* Joke Setup / One-Liner */}
-        <div className="space-y-3 min-h-[4rem] flex items-center justify-center">
+        <GamePop key={joke.id} className="space-y-3 min-h-[4rem] flex items-center justify-center">
           {isLoadingBatch ? (
             <p className="text-base font-bold text-muted-foreground animate-pulse">
               Loading fresh batch of 10 jokes...
@@ -498,7 +499,7 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
               &ldquo;{joke.setup}&rdquo;
             </h3>
           )}
-        </div>
+        </GamePop>
 
         {/* Punchline Section (when joke has a two-part setup & punchline) */}
         {!isLoadingBatch && showPunchlineControls && !revealed && (

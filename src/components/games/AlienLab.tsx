@@ -8,6 +8,11 @@ import {
   mixIngredients,
   type LabDiscovery,
 } from "@/lib/games/alienLab";
+import {
+  GamePop,
+  GameShake,
+  ScorePulse,
+} from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
 
@@ -17,6 +22,7 @@ export function AlienLab({ activitySlug = "alien-lab" }: { activitySlug?: string
   const [discoveredIds, setDiscoveredIds] = useState<string[]>([]);
   const [latest, setLatest] = useState<LabDiscovery | null>(null);
   const [notice, setNotice] = useState("Pick 2 space ingredients to synthesize new formulas!");
+  const [failShake, setFailShake] = useState(0);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
 
   function pickIngredient(id: string) {
@@ -35,6 +41,7 @@ export function AlienLab({ activitySlug = "alien-lab" }: { activitySlug?: string
     if (!match) {
       sound.playError();
       setLatest(null);
+      setFailShake((c) => c + 1);
       setNotice("No reaction! Try another cosmic pairing.");
       setSlotA(null);
       setSlotB(null);
@@ -77,7 +84,10 @@ export function AlienLab({ activitySlug = "alien-lab" }: { activitySlug?: string
     <div className="max-w-3xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-5">
       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
         <span className="flex items-center gap-1.5 text-lime-300">
-          <FlaskConical size={16} /> Discoveries: {discoveredIds.length} / {LAB_RECIPES.length}
+          <FlaskConical size={16} /> Discoveries:{" "}
+          <ScorePulse value={discoveredIds.length}>
+            {discoveredIds.length} / {LAB_RECIPES.length}
+          </ScorePulse>
         </span>
         <button
           type="button"
@@ -89,47 +99,73 @@ export function AlienLab({ activitySlug = "alien-lab" }: { activitySlug?: string
       </div>
 
       {/* Mixer Chamber */}
-      <div className="rounded-2xl bg-black/35 border border-white/10 p-5 flex flex-col sm:flex-row items-center justify-center gap-4">
-        <button
-          type="button"
-          onClick={() => setSlotA(null)}
-          className="w-36 h-20 rounded-2xl border-2 border-dashed border-white/20 bg-black/30 grid place-items-center text-sm font-bold text-slate-200"
-        >
-          {ingName(slotA) ? `${ingName(slotA)!.symbol} ${ingName(slotA)!.name}` : "Slot A"}
-        </button>
-        <span className="text-xl font-black text-lime-300">+</span>
-        <button
-          type="button"
-          onClick={() => setSlotB(null)}
-          className="w-36 h-20 rounded-2xl border-2 border-dashed border-white/20 bg-black/30 grid place-items-center text-sm font-bold text-slate-200"
-        >
-          {ingName(slotB) ? `${ingName(slotB)!.symbol} ${ingName(slotB)!.name}` : "Slot B"}
-        </button>
-        <button
-          type="button"
-          disabled={!slotA || !slotB}
-          onClick={handleMix}
-          className="rounded-xl bg-lime-300 text-black font-black px-6 py-4 disabled:opacity-40 flex items-center gap-2"
-        >
-          <Sparkles size={18} /> Mix Formula
-        </button>
-      </div>
+      <GameShake shakeKey={failShake}>
+        <div className="rounded-2xl bg-black/35 border border-white/10 p-5 flex flex-col sm:flex-row items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={() => setSlotA(null)}
+            className={`w-36 h-20 rounded-2xl border-2 grid place-items-center text-sm font-bold text-slate-200 transition-all cursor-pointer ${
+              slotA
+                ? "border-lime-300/60 bg-lime-300/10 animate-game-pop"
+                : "border-dashed border-white/20 bg-black/30"
+            }`}
+          >
+            {ingName(slotA) ? (
+              <span key={slotA} className="animate-game-pop">
+                {ingName(slotA)!.symbol} {ingName(slotA)!.name}
+              </span>
+            ) : (
+              "Slot A"
+            )}
+          </button>
+          <span className="text-xl font-black text-lime-300">+</span>
+          <button
+            type="button"
+            onClick={() => setSlotB(null)}
+            className={`w-36 h-20 rounded-2xl border-2 grid place-items-center text-sm font-bold text-slate-200 transition-all cursor-pointer ${
+              slotB
+                ? "border-sky-400/60 bg-sky-400/10 animate-game-pop"
+                : "border-dashed border-white/20 bg-black/30"
+            }`}
+          >
+            {ingName(slotB) ? (
+              <span key={slotB} className="animate-game-pop">
+                {ingName(slotB)!.symbol} {ingName(slotB)!.name}
+              </span>
+            ) : (
+              "Slot B"
+            )}
+          </button>
+          <button
+            type="button"
+            disabled={!slotA || !slotB}
+            onClick={handleMix}
+            className={`rounded-xl bg-lime-300 text-black font-black px-6 py-4 disabled:opacity-40 flex items-center gap-2 transition-transform active:scale-95 cursor-pointer ${
+              slotA && slotB ? "animate-win-pulse" : ""
+            }`}
+          >
+            <Sparkles size={18} /> Mix Formula
+          </button>
+        </div>
+      </GameShake>
 
       <p role="status" className="text-center text-sm font-bold text-lime-300">
         {notice}
       </p>
 
       {latest && (
-        <div
-          style={{ borderColor: latest.color }}
+        <GamePop
+          key={latest.id}
           className="rounded-2xl border bg-black/30 p-4 text-center"
         >
-          <div className="text-xs uppercase font-bold" style={{ color: latest.color }}>
-            {latest.rarity} Creation
+          <div style={{ borderColor: latest.color }} className="rounded-xl border p-3">
+            <div className="text-xs uppercase font-bold" style={{ color: latest.color }}>
+              {latest.rarity} Creation
+            </div>
+            <div className="text-lg font-black text-white">{latest.name}</div>
+            <div className="text-xs text-slate-300 mt-1">{latest.description}</div>
           </div>
-          <div className="text-lg font-black text-white">{latest.name}</div>
-          <div className="text-xs text-slate-300 mt-1">{latest.description}</div>
-        </div>
+        </GamePop>
       )}
 
       {/* Ingredient Tray */}

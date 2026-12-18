@@ -2,13 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { MultiplayerRoom } from "@/lib/multiplayerStore";
+import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
+import { TurnBeacon } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 
 interface Props {
   room: MultiplayerRoom;
   playerNumber: 1 | 2;
-  onAction: (action: string, payload?: any) => Promise<void>;
+  onAction: (action: string, payload?: RoomActionPayload) => Promise<void>;
   isSubmitting: boolean;
 }
 
@@ -38,11 +39,7 @@ export function OnlineConnectFour({ room, playerNumber, onAction, isSubmitting }
     <div className="w-full rounded-2xl bg-[#171B24] border border-[#2A3140] p-3 sm:p-5 flex flex-col items-center gap-4">
       <div className="w-full flex items-center justify-between text-xs">
         <span className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-[#10131A] border border-[#2A3140] text-[#F8FAFC] font-semibold">
-          <span
-            className={`w-2.5 h-2.5 rounded-full ${
-              playerNumber === 1 ? "bg-[#F87171]" : "bg-[#FBBF24]"
-            }`}
-          />
+          <TurnBeacon active={isMyTurn} colorClass={playerNumber === 1 ? "bg-[#F87171]" : "bg-[#FBBF24]"} />
           You play {myColorName}
         </span>
         <span className="text-[#94A3B8]">Connect 4 in a line to win</span>
@@ -101,9 +98,9 @@ export function OnlineConnectFour({ room, playerNumber, onAction, isSubmitting }
                     cellVal === null
                       ? "bg-[#090B10] border border-[#2A3140]"
                       : cellVal === 1
-                      ? "bg-[#F87171] shadow-md"
-                      : "bg-[#FBBF24] shadow-md"
-                  } ${isWinningCell ? "ring-3 ring-[#A3E635] scale-105" : ""} ${
+                      ? "bg-[#F87171] shadow-md animate-disc-drop"
+                      : "bg-[#FBBF24] shadow-md animate-disc-drop"
+                  } ${isWinningCell ? "ring-3 ring-[#A3E635] scale-105 animate-win-pulse" : ""} ${
                     isMyTurn && !isFinished && board[col] === null ? "cursor-pointer" : "cursor-default"
                   }`}
                 >

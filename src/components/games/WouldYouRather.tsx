@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import confetti from "canvas-confetti";
 import {
   ArrowRight,
   RotateCcw,
   Sparkles,
-  Gift,
   Scale,
   Globe,
   Coins,
@@ -21,7 +20,6 @@ import {
   Eye,
   ShieldAlert,
   Sun,
-  Moon,
   Music,
   Compass,
   Flame,
@@ -31,8 +29,8 @@ import {
   Users,
 } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
+import { GamePop } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
-import Link from "next/link";
 
 interface DilemmaOption {
   text: string;
@@ -229,7 +227,7 @@ export function WouldYouRather({ activitySlug = "would-you-rather" }: { activity
       </div>
 
       {/* Two Choice Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <GamePop key={currentIndex} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Option A */}
         <button
           onClick={() => handleVote("A")}
@@ -307,7 +305,7 @@ export function WouldYouRather({ activitySlug = "would-you-rather" }: { activity
             </div>
           )}
         </button>
-      </div>
+      </GamePop>
 
       {/* Action Footer */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">

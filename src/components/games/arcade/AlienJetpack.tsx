@@ -57,12 +57,16 @@ const game: Arcade<AlienJetpackState> = {
       }
     }
 
-    // Thruster flame
+    // Thruster flame with flicker when boosting (suppressed in reduced motion)
     if (s.thrusting && s.fuel > 0) {
+      const flicker = reduced ? 0 : Math.sin(s.distance * 0.45) * 3.5;
       c.shadowColor = "#fb923c";
-      c.shadowBlur = 16;
-      dot(c, 92, s.y + 14, 9, "#fbbf24");
-      dot(c, 84, s.y + 20, 6, "#fb7185");
+      c.shadowBlur = reduced ? 0 : 16;
+      dot(c, 92, s.y + 14, 9 + flicker * 0.5, "#fbbf24");
+      dot(c, 83 - flicker, s.y + 20, 6, "#fb7185");
+      if (!reduced) {
+        dot(c, 74 - flicker * 1.4, s.y + 24, 3.5, "#fde68a");
+      }
       c.shadowBlur = 0;
     }
 

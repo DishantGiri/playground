@@ -4,17 +4,19 @@ import {useGameClock} from "@/components/game/Session";
 import React, { useState, useEffect, useCallback } from "react";
 import confetti from "canvas-confetti";
 import {
-  Trophy,
   RotateCcw,
-  Sparkles,
-  Atom,
   Clock,
   CheckCircle2,
   XCircle,
   ArrowRight,
-  Flame,
 } from "lucide-react";
+import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
+import {
+  GamePop,
+  GameShake,
+  VictoryCallout,
+} from "@/components/game/GameMotion";
 
 interface Props {
   activitySlug?: string;
@@ -112,42 +114,42 @@ const SCIENCE_QUESTIONS: ScienceQuestion[] = [
   },
 ];
 
+function buildScienceSession(subject: string) {
+  let pool = [...SCIENCE_QUESTIONS];
+  if (subject !== "All") {
+    pool = pool.filter((item) => item.subject === subject);
+  }
+  pool.sort(() => Math.random() - 0.5);
+  return pool.map((item) => {
+    const correctText = item.options[item.correctAnswer];
+    const shuffled = [...item.options].sort(() => Math.random() - 0.5);
+    return {
+      q: item,
+      options: shuffled,
+      correctIdx: shuffled.indexOf(correctText),
+    };
+  });
+}
+
 export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
   const clock=useGameClock();
   const [selectedSubject, setSelectedSubject] = useState<string>("All");
   const [session, setSession] = useState<
     { q: ScienceQuestion; options: string[]; correctIdx: number }[]
-  >([]);
+  >(() => buildScienceSession("All"));
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [score, setScore] = useState(0);
   const [timer, setTimer] = useState(20);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [wrongShake, setWrongShake] = useState(0);
   const [subjectBreakdown, setSubjectBreakdown] = useState<Record<string, { total: number; correct: number }>>({});
 
   const startQuiz = useCallback((subject = selectedSubject) => {
     sound.playClick();
     setSelectedSubject(subject);
-
-    let pool = [...SCIENCE_QUESTIONS];
-    if (subject !== "All") {
-      pool = pool.filter((item) => item.subject === subject);
-    }
-
-    pool.sort(() => Math.random() - 0.5);
-
-    const prepared = pool.map((item) => {
-      const correctText = item.options[item.correctAnswer];
-      const shuffled = [...item.options].sort(() => Math.random() - 0.5);
-      return {
-        q: item,
-        options: shuffled,
-        correctIdx: shuffled.indexOf(correctText),
-      };
-    });
-
-    setSession(prepared);
+    setSession(buildScienceSession(subject));
     setCurrentIndex(0);
     setSelectedAnswer(null);
     setIsAnswered(false);
@@ -157,27 +159,9 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
     setSubjectBreakdown({});
   }, [selectedSubject]);
 
-  useEffect(() => {
-    startQuiz();
-  }, [startQuiz]);
-
   const current = session[currentIndex];
 
-  // Timer
-  useEffect(() => {
-    if (isCompleted || isAnswered || !current) return;
-    if (timer <= 0) {
-      handleAnswer(-1);
-      return;
-    }
-
-    const interval = clock.repeat(() => {
-      setTimer((t) => t - 1);
-    }, 1000);
-    return () => clock.cancel(interval);
-  }, [current, isAnswered, isCompleted, timer]);
-
-  const handleAnswer = (idx: number) => {
+  const handleAnswer = useCallback((idx: number) => {
     if (isAnswered || !current) return;
     sound.playClick();
     setSelectedAnswer(idx);
@@ -185,6 +169,7 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
 
     const isCorrect = idx === current.correctIdx;
     if (isCorrect) setScore((s) => s + 1);
+    else setWrongShake((c) => c + 1);
 
     const subj = current.q.subject;
     setSubjectBreakdown((prev) => {
@@ -197,13 +182,33 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
         },
       };
     });
-  };
+  }, [current, isAnswered]);
+
+  // Timer
+  useEffect(() => {
+    if (isCompleted || isAnswered || !current) return;
+    if (timer <= 0) {
+      const timeoutTask = clock.delay(() => handleAnswer(-1), 0);
+      return () => clock.cancel(timeoutTask);
+    }
+
+    const interval = clock.repeat(() => {
+      setTimer((t) => t - 1);
+    }, 1000);
+    return () => clock.cancel(interval);
+  }, [clock, current, handleAnswer, isAnswered, isCompleted, timer]);
 
   const handleNext = () => {
     sound.playClick();
     if (currentIndex + 1 >= session.length) {
       setIsCompleted(true);
       confetti({ particleCount: 75, spread: 60 });
+      void submitGameResultOnce({
+        activitySlug,
+        score: score * 20,
+        accuracy: session.length > 0 ? Math.round((score / session.length) * 100) : 0,
+        resultId: createRunResultId(activitySlug),
+      });
     } else {
       setCurrentIndex((i) => i + 1);
       setSelectedAnswer(null);
@@ -242,16 +247,26 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
 
       {/* Main Card */}
       {!isCompleted && current ? (
-        <div className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col gap-6">
-          <div className="flex items-center justify-between text-xs font-bold text-[#6B7280]">
-            <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
-              {current.q.subject}
-            </span>
-            <div className="flex items-center gap-1 font-mono bg-[#F7F7F5] px-2.5 py-1 rounded-full border border-[#E8E8E5]">
-              <Clock className="w-3.5 h-3.5" />
-              <span>{timer}s</span>
+        <GameShake shakeKey={wrongShake} className="w-full">
+          <GamePop
+            key={current.q.id}
+            className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col gap-6"
+          >
+            <div className="flex items-center justify-between text-xs font-bold text-[#6B7280]">
+              <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
+                {current.q.subject}
+              </span>
+              <div
+                className={`flex items-center gap-1 font-mono px-2.5 py-1 rounded-full border transition-colors ${
+                  timer <= 5
+                    ? "bg-rose-500/15 border-rose-500/35 text-rose-500 animate-pulse"
+                    : "bg-[#F7F7F5] border-[#E8E8E5]"
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>{timer}s</span>
+              </div>
             </div>
-          </div>
 
           <h2 className="text-lg sm:text-xl font-black text-[#202124] tracking-tight">
             {current.q.question}
@@ -311,10 +326,10 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
               </button>
             </div>
           )}
-        </div>
+          </GamePop>
+        </GameShake>
       ) : (
-        /* Results View */
-        <div className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-4 animate-in zoom-in-95">
+        <VictoryCallout className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-3xl">
             🔬
           </div>
@@ -337,11 +352,11 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
 
           <button
             onClick={() => startQuiz()}
-            className="px-6 py-2.5 rounded-xl bg-[#F97316] text-white font-bold text-xs shadow-md"
+            className="px-6 py-2.5 rounded-xl bg-[#F97316] text-white font-bold text-xs shadow-md cursor-pointer"
           >
             Play Again
           </button>
-        </div>
+        </VictoryCallout>
       )}
     </div>
   );

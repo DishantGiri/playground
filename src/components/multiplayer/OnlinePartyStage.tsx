@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Eraser, Eye, MapPin as MapPinIcon, Send, Trophy, Volume2, VolumeX } from "lucide-react";
 import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
 import type { StrokeSegment } from "@/lib/games/partyEngine";
+import { GamePop, ScorePulse, VictoryCallout } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 import { WorldMapSvg, type MapPin } from "@/components/games/WorldMapSvg";
 
@@ -177,8 +178,8 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
 
       <section className="border border-white/10 rounded-3xl overflow-hidden bg-[#151823]">
         {done ? (
-          <div className="text-center py-8 px-4 bg-[radial-gradient(ellipse_at_top,#354325,#151823)]">
-            <Trophy className="mx-auto text-lime-300" size={48} />
+          <VictoryCallout className="text-center py-8 px-4 bg-[radial-gradient(ellipse_at_top,#354325,#151823)]">
+            <Trophy className="mx-auto text-lime-300 animate-game-pop" size={48} />
             <h2 className="font-bold text-2xl my-2 text-white">
               {s.winners.length > 0
                 ? `${s.winners.map(seatName).join(" & ")} ${s.winners.length === 1 ? "wins!" : "tie!"}`
@@ -189,13 +190,13 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
               <button
                 disabled={busy}
                 onClick={() => onAction("rematch")}
-                className="rounded-xl bg-lime-300 text-black px-5 h-11 hover:bg-lime-200 disabled:opacity-50"
+                className="rounded-xl bg-lime-300 text-black px-5 h-11 hover:bg-lime-200 disabled:opacity-50 cursor-pointer"
               >
                 Rematch
               </button>
               <button
                 onClick={() => onAction("return_to_lobby")}
-                className="rounded-xl bg-white/10 text-white px-5 h-11 hover:bg-white/15"
+                className="rounded-xl bg-white/10 text-white px-5 h-11 hover:bg-white/15 cursor-pointer"
               >
                 Lobby
               </button>
@@ -206,20 +207,22 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
                 Explore Games
               </Link>
             </div>
-          </div>
+          </VictoryCallout>
         ) : (
           <>
             <div className="flex items-center justify-between px-4 py-3 text-xs sm:text-sm font-bold border-b border-white/10 bg-black/20">
               <span className="text-slate-300">
                 Round {s.round} / {s.maxRounds}
               </span>
-              <span className="text-lime-300">{s.scores[seat] ?? 0} pts</span>
-              <span className={`font-mono text-base ${left < 5 ? "text-rose-400" : "text-slate-200"}`}>
+              <span className="text-lime-300">
+                <ScorePulse value={s.scores[seat] ?? 0}>{s.scores[seat] ?? 0}</ScorePulse> pts
+              </span>
+              <span className={`font-mono text-base transition-colors ${left < 5 ? "text-rose-400 animate-pulse" : "text-slate-200"}`}>
                 {left.toFixed(1)}s
               </span>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-5">
+            <GamePop key={s.round} className="p-4 sm:p-6 space-y-5">
               <p role="status" className="text-center text-sm sm:text-base font-semibold text-slate-200">
                 {s.notice}
               </p>
@@ -710,7 +713,7 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
                   )}
                 </div>
               )}
-            </div>
+            </GamePop>
           </>
         )}
 
@@ -730,7 +733,9 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
             >
               <span className="text-xs text-slate-400">#{pNum}</span>
               <span className="truncate font-medium text-slate-200">{seatName(pNum)}</span>
-              <strong className="ml-auto text-lime-300">{s.scores[pNum] ?? 0}</strong>
+              <strong className="ml-auto text-lime-300">
+                <ScorePulse value={s.scores[pNum] ?? 0}>{s.scores[pNum] ?? 0}</ScorePulse>
+              </strong>
             </div>
           ))}
         </div>

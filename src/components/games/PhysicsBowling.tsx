@@ -1,12 +1,18 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { RotateCcw, Trophy } from "lucide-react";
 import {
   createBowlingState,
   rollBowlingBall,
   type BowlingState,
 } from "@/lib/games/physicsBowling";
+import {
+  GamePop,
+  ScorePulse,
+  VictoryCallout,
+  useGameReducedMotion,
+} from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
 
@@ -16,28 +22,81 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
   const [spin, setSpin] = useState(0);
   const [power, setPower] = useState(0.85);
   const [lastPath, setLastPath] = useState<Array<{ x: number; y: number }>>([]);
+  const [ballPos, setBallPos] = useState<{ x: number; y: number } | null>(null);
+  const [isRolling, setIsRolling] = useState(false);
+  const [impactFlash, setImpactFlash] = useState(false);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
+  const rafRef = useRef<number | null>(null);
+  const reduced = useGameReducedMotion();
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
 
   function handleRoll() {
-    if (game.done) return;
+    if (game.done || isRolling) return;
     const clone: BowlingState = {
       ...game,
       frames: game.frames.map((f) => ({ rolls: [...f.rolls], scoreAfter: f.scoreAfter })),
       pins: game.pins.map((p) => ({ ...p })),
     };
     const res = rollBowlingBall(clone, aimX, spin, power, 100 + game.currentFrame * 7);
-    if (res.knocked >= 8) sound.playSuccess();
-    else if (res.knocked === 0) sound.playError();
-    else sound.playClick();
 
     setLastPath(res.path);
-    setGame(clone);
-    if (clone.done) {
-      void submitGameResultOnce({ activitySlug, resultId: runId, score: clone.totalScore });
+
+    if (reduced || res.path.length < 2) {
+      if (res.knocked >= 8) sound.playSuccess();
+      else if (res.knocked === 0) sound.playError();
+      else sound.playClick();
+      setGame(clone);
+      if (clone.done) {
+        void submitGameResultOnce({ activitySlug, resultId: runId, score: clone.totalScore });
+      }
+      return;
     }
+
+    setIsRolling(true);
+    sound.playClick();
+    const startTime = performance.now();
+    const duration = 360;
+
+    const animateRoll = (now: number) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const idx = Math.min(res.path.length - 1, Math.floor(t * (res.path.length - 1)));
+      setBallPos(res.path[idx]);
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(animateRoll);
+      } else {
+        rafRef.current = null;
+        setBallPos(null);
+        setIsRolling(false);
+        setGame(clone);
+        if (res.knocked >= 8) {
+          sound.playSuccess();
+          setImpactFlash(true);
+          setTimeout(() => setImpactFlash(false), 360);
+        } else if (res.knocked === 0) {
+          sound.playError();
+        }
+        if (clone.done) {
+          void submitGameResultOnce({ activitySlug, resultId: runId, score: clone.totalScore });
+        }
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(animateRoll);
   }
 
   function restart() {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setIsRolling(false);
+    setBallPos(null);
+    setImpactFlash(false);
     setGame(createBowlingState());
     setLastPath([]);
     setRunId(createRunResultId(activitySlug));
@@ -110,9 +169,16 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
           />
         )}
 
-        {/* 10 Pins */}
+        {/* 10 Pins with scatter transition & impact ring */}
+        {impactFlash && !reduced && (
+          <circle cx="0" cy="70" r="46" fill="none" stroke="#bef43e" strokeWidth="3" opacity="0.65" />
+        )}
         {game.pins.map((p) => (
-          <g key={p.id} transform={`translate(${p.x}, ${p.y})`}>
+          <g
+            key={p.id}
+            transform={`translate(${p.x}, ${p.y})`}
+            style={{ transition: "opacity 220ms ease, transform 220ms ease" }}
+          >
             <circle
               r="7.5"
               fill={p.standing ? "#f8fafc" : "#475569"}
@@ -124,20 +190,27 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
         ))}
 
         {/* Bowler Ball */}
-        <circle cx={aimX} cy="336" r="11" fill="#38bdf8" stroke="#0f172a" strokeWidth="2" />
+        <circle
+          cx={ballPos ? ballPos.x : aimX}
+          cy={ballPos ? ballPos.y : 336}
+          r="11"
+          fill="#38bdf8"
+          stroke="#0f172a"
+          strokeWidth="2"
+        />
       </svg>
 
       {game.done ? (
-        <div className="rounded-2xl bg-black/35 border border-lime-300/30 p-5 text-center space-y-3">
+        <VictoryCallout className="rounded-2xl bg-black/35 border border-lime-300/30 p-5 text-center space-y-3">
           <Trophy className="mx-auto text-lime-300" size={38} />
           <div className="text-xl font-black text-white">Final Score: {game.totalScore}</div>
           <button
             onClick={restart}
-            className="inline-flex items-center gap-2 rounded-xl bg-lime-300 text-black font-bold px-5 py-2.5"
+            className="inline-flex items-center gap-2 rounded-xl bg-lime-300 text-black font-bold px-5 py-2.5 cursor-pointer"
           >
             <RotateCcw size={16} /> Bowl Again
           </button>
-        </div>
+        </VictoryCallout>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-black/25 rounded-2xl p-4 border border-white/10">
           <label className="text-xs font-bold text-slate-300 space-y-1">
@@ -177,17 +250,21 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
           </label>
           <button
             type="button"
+            disabled={isRolling}
             onClick={handleRoll}
-            className="sm:col-span-3 rounded-xl bg-lime-300 text-black font-black py-3 hover:bg-lime-200"
+            className="sm:col-span-3 rounded-xl bg-lime-300 text-black font-black py-3 hover:bg-lime-200 disabled:opacity-60 transition-transform active:scale-[0.99] cursor-pointer"
           >
-            Roll Ball — Frame {game.currentFrame + 1}
+            {isRolling ? "Rolling..." : `Roll Ball — Frame ${game.currentFrame + 1}`}
           </button>
         </div>
       )}
 
-      <p role="status" className="text-center text-sm font-bold text-lime-300">
-        {game.lastCall} · Total: {game.totalScore}
-      </p>
+      <GamePop key={game.lastCall}>
+        <p role="status" className="text-center text-sm font-bold text-lime-300">
+          {game.lastCall} · Total:{" "}
+          <ScorePulse value={game.totalScore}>{game.totalScore}</ScorePulse>
+        </p>
+      </GamePop>
     </div>
   );
 }

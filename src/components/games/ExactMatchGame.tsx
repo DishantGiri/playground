@@ -11,6 +11,12 @@ import {
   pickBotExactGuess,
   type ExactGuessRecord,
 } from "@/lib/games/exactMatch";
+import {
+  GamePop,
+  ScorePulse,
+  TurnBeacon,
+  VictoryCallout,
+} from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { MultiplayerLobby } from "@/components/multiplayer/MultiplayerLobby";
 import { sound } from "@/lib/audio";
@@ -66,14 +72,16 @@ function CodeSlotBuilder({
                 sound.playClick();
                 onChange(slots.filter((_, idx) => idx !== pos));
               }}
-              className={`h-14 sm:h-16 rounded-2xl border-2 flex flex-col items-center justify-center transition ${
+              className={`h-14 sm:h-16 rounded-2xl border-2 flex flex-col items-center justify-center transition-all ${
                 val
-                  ? `${DIGIT_COLORS[val]} cursor-pointer hover:brightness-110`
+                  ? `${DIGIT_COLORS[val]} cursor-pointer hover:brightness-110 animate-game-pop`
                   : "border-dashed border-white/20 bg-black/30 text-slate-500"
               }`}
             >
               <span className="text-[9px] font-mono uppercase opacity-70">Pos {pos + 1}</span>
-              <span className="text-xl font-black">{val ?? "•"}</span>
+              <span key={val ?? "empty"} className={val ? "text-xl font-black animate-game-pop" : "text-xl font-black"}>
+                {val ?? "•"}
+              </span>
             </button>
           );
         })}
@@ -400,11 +408,14 @@ export function ExactMatchGame({ activitySlug = "exact-match" }: { activitySlug?
       )}
 
       {phase === "playing" && (
-        <div className="rounded-2xl bg-black/30 border border-white/10 p-5 space-y-4 text-center">
-          <div className="text-xs font-bold uppercase tracking-widest text-sky-300">
-            {mode === "SOLO"
-              ? "Guess Bot's Secret 1–5 Positions"
-              : `Player ${turn}: Guess Player ${turn === 1 ? 2 : 1}'s Order`}
+        <GamePop className="rounded-2xl bg-black/30 border border-white/10 p-5 space-y-4 text-center">
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-sky-300">
+            <TurnBeacon active colorClass="bg-sky-400" />
+            <span>
+              {mode === "SOLO"
+                ? "Guess Bot's Secret 1–5 Positions"
+                : `Player ${turn}: Guess Player ${turn === 1 ? 2 : 1}'s Order`}
+            </span>
           </div>
           <CodeSlotBuilder
             slots={draft}
@@ -415,12 +426,12 @@ export function ExactMatchGame({ activitySlug = "exact-match" }: { activitySlug?
           <p className="text-[11px] text-slate-400">
             Only exact position matches count (1 number in the right spot = 1 match). Keys 1–5, Backspace & Enter supported.
           </p>
-        </div>
+        </GamePop>
       )}
 
       {phase === "done" && (
-        <div className="rounded-2xl bg-[radial-gradient(ellipse_at_top,#293b1a,#141824)] border border-lime-300/30 p-6 text-center space-y-4">
-          <Trophy className="mx-auto text-lime-300" size={44} />
+        <VictoryCallout className="rounded-2xl bg-[radial-gradient(ellipse_at_top,#293b1a,#141824)] border border-lime-300/30 p-6 text-center space-y-4">
+          <Trophy className="mx-auto text-lime-300 animate-game-pop" size={44} />
           <h3 className="text-2xl font-black text-white">
             {winner === 1
               ? "Player 1 Wins!"
@@ -441,11 +452,11 @@ export function ExactMatchGame({ activitySlug = "exact-match" }: { activitySlug?
           <button
             type="button"
             onClick={() => resetMatch(mode)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#BEF43E] text-[#090B10] font-black px-6 py-3 text-sm"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#BEF43E] text-[#090B10] font-black px-6 py-3 text-sm cursor-pointer"
           >
             <RotateCcw size={16} /> Play Again
           </button>
-        </div>
+        </VictoryCallout>
       )}
 
       {/* Dual Guess Logs */}
@@ -466,14 +477,17 @@ export function ExactMatchGame({ activitySlug = "exact-match" }: { activitySlug?
                   {[...col.rows].reverse().map((rec) => (
                     <div
                       key={rec.turn}
-                      className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-1.5 text-xs font-mono"
+                      className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-1.5 text-xs font-mono animate-game-pop"
                     >
                       <span className="font-bold text-white tracking-wider">
                         {rec.guess.join("  ")}
                       </span>
-                      <span className="px-2 py-0.5 rounded-lg bg-lime-300/15 text-lime-300 font-black">
+                      <ScorePulse
+                        value={rec.exactMatches}
+                        className="px-2 py-0.5 rounded-lg bg-lime-300/15 text-lime-300 font-black"
+                      >
                         {rec.exactMatches} / 5 exact
-                      </span>
+                      </ScorePulse>
                     </div>
                   ))}
                 </div>

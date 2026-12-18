@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react"
 import {Bomb,Check,Trophy,Volume2,VolumeX} from "lucide-react"
 import type {MultiplayerRoom,RoomActionPayload} from "@/lib/multiplayerStore"
+import { GamePop, ScorePulse, VictoryCallout } from "@/components/game/GameMotion"
 import {sound} from "@/lib/audio"
 import Link from "next/link"
 interface Props {
@@ -47,31 +48,31 @@ export function OnlineTrivia({room,seat,offset,busy,onAction,onLeave,error}:Prop
  <button className="rounded-xl bg-white/10 h-11 px-4" onClick={onLeave}>Leave</button>
  </header>
  <section className="mt-2 border border-white/10 rounded-3xl overflow-hidden bg-[#181b26]">
- {done?<div className="text-center py-6 px-3 bg-[radial-gradient(ellipse_at_top,#44432b,#191925)]">
- <Trophy className="mx-auto text-yellow-300" size={48}/>
+ {done?<VictoryCallout className="text-center py-6 px-3 bg-[radial-gradient(ellipse_at_top,#44432b,#191925)]">
+ <Trophy className="mx-auto text-yellow-300 animate-game-pop" size={48}/>
  <h2 className="font-bold text-2xl my-2">{s.winners.map(name).join(" & ")} {s.winners.length===1?"wins!":"tie!"}</h2>
  <div className="flex justify-center gap-3 text-sm font-bold">
- <button disabled={busy} onClick={()=>onAction("rematch")} className="rounded-xl bg-lime-300 text-black px-5 h-12">Rematch</button>
- <button onClick={()=>onAction("return_to_lobby")} className="rounded-xl bg-white/10 px-5 h-12">Lobby</button>
+ <button disabled={busy} onClick={()=>onAction("rematch")} className="rounded-xl bg-lime-300 text-black px-5 h-12 cursor-pointer">Rematch</button>
+ <button onClick={()=>onAction("return_to_lobby")} className="rounded-xl bg-white/10 px-5 h-12 cursor-pointer">Lobby</button>
  <Link href="/explore" className="px-3 grid place-items-center">Back to Games</Link>
- </div></div>:
+ </div></VictoryCallout>:
  <>
  <div className="flex items-center justify-between px-4 py-3 text-sm font-bold">
  <span>{bomb?s.alive.length+" left":"Round "+s.round+" / 10"}</span>
- <span className="text-lime-300">{s.scores[seat]} {bomb?"passes":"pts"}</span>
- <span className={"font-mono text-lg "+(left<4?"text-red-300":"")}>{left.toFixed(1)}s</span>
+ <span className="text-lime-300"><ScorePulse value={s.scores[seat]}>{s.scores[seat]}</ScorePulse> {bomb?"passes":"pts"}</span>
+ <span className={"font-mono text-lg transition-colors "+(left<4?"text-red-300 animate-pulse":"")}>{left.toFixed(1)}s</span>
  </div>
- <div className="bg-black/40 h-1"><div className="h-full bg-amber-400" style={{width:Math.min(100,left/(bomb?28:s.phase==="reveal"?3.6:15)*100)+"%"}}/></div>
- <div className="bg-[radial-gradient(ellipse_at_top,#373461,#141521)] text-center p-4 sm:p-6">
+ <div className="bg-black/40 h-1"><div className="h-full bg-amber-400 transition-[width] duration-100" style={{width:Math.min(100,left/(bomb?28:s.phase==="reveal"?3.6:15)*100)+"%"}}/></div>
+ <GamePop key={s.round} className="bg-[radial-gradient(ellipse_at_top,#373461,#141521)] text-center p-4 sm:p-6">
  {bomb&&<div className="flex items-center justify-center gap-3 font-bold text-amber-300">
- <Bomb size={42} className="fill-[#393245]"/>
+ <Bomb size={42} className={"fill-[#393245] "+(left<6||s.holder===seat?"animate-bomb-pulse":"")}/>
  {s.holder===seat?"Your orb!":name(s.holder)+" has the orb"}</div>}
  <h2 className="mx-auto max-w-xl font-bold text-xl sm:text-3xl my-3">{s.question}</h2>
  <div role="status" className="text-sm min-h-6 text-slate-300">{bomb?(!s.alive.includes(seat)?"Out · Spectating":s.freeze>now?"Locked for one second":s.notice||"Answer correctly to pass clockwise"):s.explanation||(locked?"Answer locked":"Choose an answer · Keys 1–4")}</div>
- </div>
+ </GamePop>
  <div className="grid grid-cols-2 p-3 gap-2 sm:gap-3">{s.options.map((o,i)=>{
  const correct=s.solution===o.id
- return <button disabled={!canPlay} onClick={()=>answer(i)} key={o.id} style={{color:colors[i],backgroundColor:colors[i]+"16",borderColor:correct?"#bafa52":colors[i]+"50"}} className={"min-h-20 border-2 rounded-2xl flex items-center gap-2 p-2 sm:p-4 font-bold text-left text-sm sm:text-lg enabled:hover:brightness-125 enabled:cursor-pointer "+(s.solution&&!correct?"opacity-50":"")}>
+ return <button disabled={!canPlay} onClick={()=>answer(i)} key={o.id} style={{color:colors[i],backgroundColor:colors[i]+"16",borderColor:correct?"#bafa52":colors[i]+"50"}} className={"min-h-20 border-2 rounded-2xl flex items-center gap-2 p-2 sm:p-4 font-bold text-left text-sm sm:text-lg transition-all enabled:hover:brightness-125 enabled:active:scale-[0.98] enabled:cursor-pointer "+(correct?"animate-game-pop ":"")+(s.solution&&!correct?"opacity-50":"")}>
  <span className="grid place-items-center bg-black/30 rounded-lg size-7 shrink-0 text-xs">{correct?<Check size={18}/>:i+1}</span>{o.text}
  </button>
  })}</div>

@@ -1,8 +1,14 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Lightbulb, RotateCcw, Send, Sparkles, Trophy } from "lucide-react";
 import { EMOJI_MOVIE_PUZZLES, matchesMovieGuess } from "@/lib/games/party/banks";
+import {
+  GamePop,
+  GameShake,
+  ScorePulse,
+  VictoryCallout,
+} from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
 
@@ -26,7 +32,15 @@ export function SoloEmojiMovies({ activitySlug = "emoji-movie-challenge" }: { ac
   const [streak, setStreak] = useState(0);
   const [showHint, setShowHint] = useState(false);
   const [feedback, setFeedback] = useState<string>("");
+  const [wrongShake, setWrongShake] = useState(0);
   const [finished, setFinished] = useState(false);
+  const advanceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    };
+  }, []);
 
   const current = deck[round];
 
@@ -56,10 +70,12 @@ export function SoloEmojiMovies({ activitySlug = "emoji-movie-challenge" }: { ac
       setScore(nextScore);
       setStreak((s) => s + 1);
       setFeedback(`Correct! ${current.title} (+${gained})`);
-      setTimeout(() => advance(nextScore), 750);
+      if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = setTimeout(() => advance(nextScore), 750);
     } else {
       sound.playError();
       setStreak(0);
+      setWrongShake((c) => c + 1);
       setFeedback("Not that title — try again or use a hint!");
     }
   }
@@ -68,10 +84,15 @@ export function SoloEmojiMovies({ activitySlug = "emoji-movie-challenge" }: { ac
     if (!current || finished) return;
     setStreak(0);
     setFeedback(`Skipped: ${current.title}`);
-    setTimeout(() => advance(score), 750);
+    if (advanceTimerRef.current) clearTimeout(advanceTimerRef.current);
+    advanceTimerRef.current = setTimeout(() => advance(score), 750);
   }
 
   function restart() {
+    if (advanceTimerRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
     setSeed((s) => s + 1);
     setRunId(createRunResultId(activitySlug));
     setRound(0);
@@ -85,7 +106,7 @@ export function SoloEmojiMovies({ activitySlug = "emoji-movie-challenge" }: { ac
 
   if (finished) {
     return (
-      <div className="max-w-xl mx-auto rounded-3xl border border-white/10 bg-[#151824] p-8 text-center space-y-4">
+      <VictoryCallout className="max-w-xl mx-auto rounded-3xl border border-white/10 bg-[#151824] p-8 text-center space-y-4">
         <Trophy className="mx-auto text-lime-300" size={48} />
         <h2 className="text-2xl font-black text-white">Reel Complete!</h2>
         <p className="text-slate-300">
@@ -93,11 +114,11 @@ export function SoloEmojiMovies({ activitySlug = "emoji-movie-challenge" }: { ac
         </p>
         <button
           onClick={restart}
-          className="inline-flex items-center gap-2 rounded-xl bg-lime-300 text-black font-bold px-6 py-3 hover:bg-lime-200"
+          className="inline-flex items-center gap-2 rounded-xl bg-lime-300 text-black font-bold px-6 py-3 hover:bg-lime-200 cursor-pointer"
         >
           <RotateCcw size={18} /> Play Again
         </button>
-      </div>
+      </VictoryCallout>
     );
   }
 
@@ -108,35 +129,43 @@ export function SoloEmojiMovies({ activitySlug = "emoji-movie-challenge" }: { ac
           Movie {round + 1} / {deck.length}
         </span>
         <span className="flex items-center gap-1 text-amber-300">
-          <Sparkles size={14} /> Streak: {streak}
+          <Sparkles size={14} /> Streak: <ScorePulse value={streak}>{streak}</ScorePulse>
         </span>
-        <span className="text-lime-300">Score: {score}</span>
+        <span className="text-lime-300">
+          Score: <ScorePulse value={score}>{score}</ScorePulse>
+        </span>
       </div>
 
-      <div className="rounded-2xl bg-black/35 border border-white/10 p-6 text-center space-y-2">
-        <div className="text-5xl sm:text-6xl tracking-widest py-2">{current.emojis}</div>
-        <div className="text-xs font-mono tracking-widest text-slate-400">
-          {current.title.replace(/[A-Za-z0-9]/g, "_")} ({current.year})
+      <GamePop key={round}>
+        <div className="rounded-2xl bg-black/35 border border-white/10 p-6 text-center space-y-2">
+          <div className="text-5xl sm:text-6xl tracking-widest py-2">{current.emojis}</div>
+          <div className="text-xs font-mono tracking-widest text-slate-400">
+            {current.title.replace(/[A-Za-z0-9]/g, "_")} ({current.year})
+          </div>
+          {showHint && (
+            <p className="text-sm text-amber-200 pt-1 animate-game-pop">{current.hint}</p>
+          )}
         </div>
-        {showHint && <p className="text-sm text-amber-200 pt-1">{current.hint}</p>}
-      </div>
+      </GamePop>
 
-      <form onSubmit={handleGuess} className="flex gap-2">
-        <input
-          value={guess}
-          onChange={(e) => setGuess(e.target.value)}
-          placeholder="Guess the movie title..."
-          autoFocus
-          className="flex-1 rounded-xl bg-black/40 border border-white/15 px-4 py-3 text-white focus:outline-none focus:border-lime-300"
-        />
-        <button
-          type="submit"
-          disabled={!guess.trim()}
-          className="rounded-xl bg-lime-300 text-black font-bold px-5 flex items-center gap-1.5 disabled:opacity-40"
-        >
-          <Send size={16} /> Guess
-        </button>
-      </form>
+      <GameShake shakeKey={wrongShake}>
+        <form onSubmit={handleGuess} className="flex gap-2">
+          <input
+            value={guess}
+            onChange={(e) => setGuess(e.target.value)}
+            placeholder="Guess the movie title..."
+            autoFocus
+            className="flex-1 rounded-xl bg-black/40 border border-white/15 px-4 py-3 text-white focus:outline-none focus:border-lime-300"
+          />
+          <button
+            type="submit"
+            disabled={!guess.trim()}
+            className="rounded-xl bg-lime-300 text-black font-bold px-5 flex items-center gap-1.5 disabled:opacity-40 cursor-pointer transition-transform active:scale-95"
+          >
+            <Send size={16} /> Guess
+          </button>
+        </form>
+      </GameShake>
 
       <div className="flex items-center justify-between text-xs">
         <button

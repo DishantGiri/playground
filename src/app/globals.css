@@ -152,6 +152,78 @@ select:focus-visible {
   color: #c3c9d8;
 }
 
+.animate-game-pop {
+  animation: game-pop-in 0.24s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.animate-disc-drop {
+  animation: game-disc-drop 0.32s cubic-bezier(0.3, 1.15, 0.4, 1) both;
+}
+
+.animate-game-shake {
+  animation: game-shake-x 0.32s ease-out both;
+}
+
+.animate-win-pulse {
+  animation: game-win-pulse 1.2s ease-in-out infinite;
+}
+
+.animate-bomb-pulse {
+  animation: game-bomb-pulse 0.65s ease-in-out infinite;
+}
+
+@keyframes game-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes game-disc-drop {
+  0% {
+    opacity: 0.45;
+    transform: translateY(-165%) scale(0.92);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(6%) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes game-shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes game-win-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(190, 244, 62, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(190, 244, 62, 0);
+  }
+}
+
+@keyframes game-bomb-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

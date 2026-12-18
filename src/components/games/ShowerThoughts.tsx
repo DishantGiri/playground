@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { Sparkles, ArrowRight, Gift, Share2, Check, Lightbulb, RotateCcw } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
+import { GamePop, ScorePulse } from "@/components/game/GameMotion";
+import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
-import Link from "next/link";
 
 const THOUGHTS_POOL = [
   {
@@ -95,16 +96,13 @@ export function ShowerThoughts({ activitySlug = "shower-thoughts" }: { activityS
 
     setHasVoted((prev) => ({ ...prev, [index]: true }));
 
-    fetch("/api/games/result", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ activitySlug, score: 50 }),
-    })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.pointsEarned) setEarnedXp(d.pointsEarned);
-      })
-      .catch(console.error);
+    void submitGameResultOnce({
+      activitySlug,
+      score: 50,
+      resultId: createRunResultId(`${activitySlug}-${index}`),
+    }).then((d) => {
+      if (d?.pointsEarned) setEarnedXp((prev) => prev + d.pointsEarned!);
+    });
   };
 
   const handleCopy = () => {
@@ -127,7 +125,7 @@ export function ShowerThoughts({ activitySlug = "shower-thoughts" }: { activityS
 
   return (
     <div className="w-full max-w-xl mx-auto space-y-5">
-      <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6 text-center">
+      <GamePop key={index} className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6 text-center">
         
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 flex items-center gap-1.5">
@@ -136,6 +134,7 @@ export function ShowerThoughts({ activitySlug = "shower-thoughts" }: { activityS
           </span>
           <span className="text-slate-500 font-semibold">
             Thought {(index % shuffledThoughts.length) + 1} of {shuffledThoughts.length}
+            {earnedXp > 0 ? ` · +${earnedXp} XP` : ""}
           </span>
         </div>
 
@@ -146,25 +145,31 @@ export function ShowerThoughts({ activitySlug = "shower-thoughts" }: { activityS
         <div className="pt-4 flex items-center justify-center gap-3">
           <button
             onClick={handleVote}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-95 ${
               hasVoted[index]
                 ? "bg-violet-600 text-white shadow-sm"
                 : "bg-violet-50 text-violet-700 hover:bg-violet-100 border border-violet-200"
             }`}
           >
             <Sparkles className="w-4 h-4 text-violet-600" />
-            <span>Mind Blown ({(votes[index] || current.mindBlownCount).toLocaleString()})</span>
+            <span>
+              Mind Blown (
+              <ScorePulse value={votes[index] || current.mindBlownCount}>
+                {(votes[index] || current.mindBlownCount).toLocaleString()}
+              </ScorePulse>
+              )
+            </span>
           </button>
 
           <button
             onClick={handleCopy}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer border border-slate-200"
           >
-            {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4 text-slate-500" />}
+            {copied ? <Check className="w-4 h-4 text-emerald-600 animate-game-pop" /> : <Share2 className="w-4 h-4 text-slate-500" />}
             <span>{copied ? "Copied!" : "Share"}</span>
           </button>
         </div>
-      </div>
+      </GamePop>
 
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
         <button

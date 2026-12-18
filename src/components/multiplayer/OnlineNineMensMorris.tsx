@@ -2,13 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import { MORRIS_ADJACENCY, isPartOfAnyMill } from "@/lib/multiplayerShared";
-import type { MultiplayerRoom } from "@/lib/multiplayerStore";
+import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
+import { TurnBeacon } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 
 interface Props {
   room: MultiplayerRoom;
   playerNumber: 1 | 2;
-  onAction: (action: string, payload?: any) => Promise<void>;
+  onAction: (action: string, payload?: RoomActionPayload) => Promise<void>;
   isSubmitting: boolean;
 }
 
@@ -43,11 +44,15 @@ export function OnlineNineMensMorris({ room, playerNumber, onAction, isSubmittin
   const state = room.nineMensMorris;
   const isMyTurn = room.status === "playing" && state?.currentTurn === playerNumber;
   const isFinished = room.status === "finished";
-  const [selectedNode, setSelectedNode] = useState<number | null>(null);
+  const [selectedForTurn, setSelectedForTurn] = useState<{ turn: number; node: number | null }>({
+    turn: -1,
+    node: null,
+  });
+  const currentTurnVal = state?.currentTurn ?? -1;
+  const selectedNode = selectedForTurn.turn === currentTurnVal ? selectedForTurn.node : null;
 
   useEffect(() => {
     if (isMyTurn) sound.playTurnChime();
-    setSelectedNode(null);
   }, [state?.currentTurn, isMyTurn]);
 
   if (!state) return null;
@@ -103,11 +108,14 @@ export function OnlineNineMensMorris({ room, playerNumber, onAction, isSubmittin
     const piece = state.board[pos];
     if (piece === playerNumber) {
       sound.playClick();
-      setSelectedNode((prev) => (prev === pos ? null : pos));
+      setSelectedForTurn((prev) => ({
+        turn: currentTurnVal,
+        node: prev.turn === currentTurnVal && prev.node === pos ? null : pos,
+      }));
     } else if (selectedNode !== null && legalTargets.has(pos)) {
       sound.playClick();
       await onAction("move_piece", { from: selectedNode, to: pos });
-      setSelectedNode(null);
+      setSelectedForTurn({ turn: currentTurnVal, node: null });
     }
   };
 
@@ -136,10 +144,11 @@ export function OnlineNineMensMorris({ room, playerNumber, onAction, isSubmittin
           </span>
         </div>
         <span
-          className={`font-semibold ${
+          className={`inline-flex items-center gap-2 font-semibold ${
             state.millToClaim && isMyTurn ? "text-[#FBBF24]" : "text-[#94A3B8]"
           }`}
         >
+          <TurnBeacon active={isMyTurn} colorClass={state.millToClaim ? "bg-[#FBBF24]" : "bg-[#A3E635]"} />
           {instruction}
         </span>
       </div>
@@ -181,18 +190,19 @@ export function OnlineNineMensMorris({ room, playerNumber, onAction, isSubmittin
               }`}
             >
               <span
+                key={piece ?? "empty"}
                 className={`rounded-full transition-all flex items-center justify-center font-mono text-[10px] font-bold ${
                   piece === 1
-                    ? "w-7 h-7 sm:w-8 sm:h-8 bg-[#818CF8] text-[#090B10] border-2 border-[#F8FAFC] shadow-md"
+                    ? "w-7 h-7 sm:w-8 sm:h-8 bg-[#818CF8] text-[#090B10] border-2 border-[#F8FAFC] shadow-md animate-game-pop"
                     : piece === 2
-                    ? "w-7 h-7 sm:w-8 sm:h-8 bg-[#A3E635] text-[#090B10] border-2 border-[#F8FAFC] shadow-md"
+                    ? "w-7 h-7 sm:w-8 sm:h-8 bg-[#A3E635] text-[#090B10] border-2 border-[#F8FAFC] shadow-md animate-game-pop"
                     : isLegalTarget
-                    ? "w-5 h-5 bg-[#A3E635]/40 border-2 border-[#A3E635]"
+                    ? "w-5 h-5 bg-[#A3E635]/40 border-2 border-[#A3E635] animate-pulse"
                     : canPlaceHere
                     ? "w-4 h-4 bg-[#2A3140] border-2 border-[#94A3B8] hover:bg-[#A3E635]"
                     : "w-3.5 h-3.5 bg-[#202632] border border-[#3B4459]"
                 } ${isSelected ? "ring-3 ring-[#FBBF24] scale-110" : ""} ${
-                  isRemovable ? "ring-3 ring-[#F87171] scale-110" : ""
+                  isRemovable ? "ring-3 ring-[#F87171] scale-110 animate-bomb-pulse" : ""
                 }`}
               >
                 {piece === 1 ? "1" : piece === 2 ? "2" : ""}

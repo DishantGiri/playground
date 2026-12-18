@@ -2,14 +2,15 @@
 
 import React, { useState, useEffect } from "react";
 import { ArrowUp, ArrowDown, Flame, CheckCircle2, Binary } from "lucide-react";
-import { MultiplayerRoom } from "@/lib/multiplayerStore";
+import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
+import { ScorePulse, TurnBeacon } from "@/components/game/GameMotion";
 import { sound } from "@/lib/audio";
 import { GameButton } from "@/components/ui/GameButton";
 
 interface Props {
   room: MultiplayerRoom;
   playerNumber: 1 | 2;
-  onAction: (action: string, payload?: any) => Promise<void>;
+  onAction: (action: string, payload?: RoomActionPayload) => Promise<void>;
   isSubmitting: boolean;
 }
 
@@ -54,11 +55,15 @@ export function OnlineNumberGuess({ room, playerNumber, onAction, isSubmitting }
     <div className="w-full rounded-2xl bg-[#171B24] border border-[#2A3140] p-4 sm:p-6 space-y-5">
       <div className="flex items-center justify-between text-xs text-[#94A3B8]">
         <span className="inline-flex items-center gap-1.5 text-[#F8FAFC] font-semibold">
+          <TurnBeacon active={isMyTurn} colorClass="bg-[#A3E635]" />
           <Binary className="w-4 h-4 text-[#818CF8]" />
           Secret Number (1–100)
         </span>
         <span className="font-mono">
-          Attempts left: <strong className="text-[#A3E635]">{Math.max(0, maxAttempts - myAttempts)}</strong>
+          Attempts left:{" "}
+          <ScorePulse value={Math.max(0, maxAttempts - myAttempts)} className="font-bold text-[#A3E635]">
+            {Math.max(0, maxAttempts - myAttempts)}
+          </ScorePulse>
         </span>
       </div>
 
@@ -111,7 +116,7 @@ export function OnlineNumberGuess({ room, playerNumber, onAction, isSubmitting }
               return (
                 <div
                   key={index}
-                  className="p-2.5 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between gap-2 text-xs"
+                  className="p-2.5 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between gap-2 text-xs animate-game-pop"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span

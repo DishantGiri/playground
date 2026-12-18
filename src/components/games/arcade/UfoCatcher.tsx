@@ -25,7 +25,7 @@ const game: Arcade<UfoCatcherState> = {
   create: createUfoCatcher,
   step: stepUfoCatcher,
   input: ufoCatcherInput,
-  draw(c, s) {
+  draw(c, s, reduced) {
     sky(c, UFO_W, UFO_H, "#080c17", "#11182c", "#1b1c36");
 
     // Bins on floor corners
@@ -34,7 +34,7 @@ const game: Arcade<UfoCatcherState> = {
     box(c, UFO_W - 128, UFO_H - 72, 118, 64, "#1e3a16", 10);
     label(c, UFO_W - 69, UFO_H - 35, "CRATE BIN", 13, "#bef43e");
 
-    // Tractor beam cone
+    // Tractor beam cone with animated capture scan rings
     if (s.beamOn) {
       c.save();
       c.beginPath();
@@ -47,6 +47,15 @@ const game: Arcade<UfoCatcherState> = {
       c.fill();
       line(c, [s.ufoX - 18, s.ufoY + 12, s.ufoX - 46, UFO_H - 12], "#bef43e66", 2);
       line(c, [s.ufoX + 18, s.ufoY + 12, s.ufoX + 46, UFO_H - 12], "#bef43e66", 2);
+      if (!reduced) {
+        const phase = (s.timeLeft * 3) % 1;
+        for (let r = 0; r < 3; r++) {
+          const frac = (phase + r / 3) % 1;
+          const ry = UFO_H - 18 - frac * (UFO_H - s.ufoY - 36);
+          const halfW = 18 + (1 - frac) * 26;
+          line(c, [s.ufoX - halfW, ry, s.ufoX + halfW, ry], "#bef43e55", 2);
+        }
+      }
       c.restore();
     }
 

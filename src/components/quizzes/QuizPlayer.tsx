@@ -17,6 +17,7 @@ import {
   Shuffle,
 } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
+import { GamePop, ScorePulse, VictoryCallout } from "@/components/game/GameMotion";
 import { getQuizIcon } from "@/lib/icons";
 import { sound } from "@/lib/audio";
 import Link from "next/link";
@@ -273,7 +274,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
 
   if (result) {
     return (
-      <div className="w-full max-w-2xl mx-auto space-y-6">
+      <VictoryCallout className="w-full max-w-2xl mx-auto space-y-6">
         <div className="p-8 sm:p-10 rounded-3xl bg-card border border-border shadow-xl text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/30">
             <Trophy className="w-3.5 h-3.5" />
@@ -299,7 +300,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
 
           <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold text-sm shadow-sm">
             <Sparkles className="w-4 h-4" />
-            <span>+{result.pointsEarned} XP Earned</span>
+            <ScorePulse value={result.pointsEarned}>+{result.pointsEarned} XP Earned</ScorePulse>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
@@ -391,7 +392,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
             )
           }
         />
-      </div>
+      </VictoryCallout>
     );
   }
 
@@ -442,7 +443,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
         />
       </div>
 
-      <div className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-sm space-y-6">
+      <GamePop key={currentQ.id} className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-sm space-y-6">
         {currentQ.flagUrl && (
           <div className="w-40 h-26 mx-auto rounded-xl overflow-hidden border border-border shadow-sm bg-muted/40">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -467,7 +468,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
                 type="button"
                 data-answer=""
                 onClick={() => handleSelectOption(opt.originalIndex)}
-                className={`w-full p-4 rounded-2xl border text-left text-sm font-semibold transition-all flex items-center justify-between cursor-pointer ${
+                className={`w-full p-4 rounded-2xl border text-left text-sm font-semibold transition-all flex items-center justify-between cursor-pointer active:scale-[0.99] ${
                   isSelected
                     ? "bg-violet-600 text-white border-violet-600 shadow-md shadow-violet-500/20 scale-[1.01]"
                     : "bg-muted/40 border-border text-foreground hover:bg-violet-500/10 hover:border-violet-500/40"
@@ -487,7 +488,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
             );
           })}
         </div>
-      </div>
+      </GamePop>
 
       <div className="text-center">
         <button
