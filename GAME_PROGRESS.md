@@ -3,7 +3,7 @@
 Tracking all 48 games in the recommended build order (Stages 1–6).
 Status legend: `[ ]` Pending · `[~]` In Progress · `[x]` Verified Complete · `N/A` Not Applicable
 
-> Note on Prod Build column for Stages 2–6 newly verified entries: `npx next build` compiled all bundles (`✓ Compiled successfully in 12.1s`) and TypeScript (`✓ Finished TypeScript in 21.6s`), but prerendering `/` (`src/app/page.tsx`) exited on Prisma `P2039` (`45028`) pool timeout from the current `.env` MySQL credentials. Per-device Chrome mobile/desktop passes remain `[ ]` where verified only by unit/server-engine tests, ESLint, and TypeScript.
+> Note on verification: `npx next build` passes cleanly across all 23 static routes (including `/`) and dynamic routes after `.env` + `ensureDatabase.ts` fixes (`Active activities in DB: 75`), alongside `npx tsc --noEmit` and `npm test` (111/111 passing). Per-device Chrome mobile/desktop viewport checks remain `[ ]` where verified via unit/server tests only.
 
 ## Stage 1 — Validate Play Screen, Rooms & Mascot Style
 

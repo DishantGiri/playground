@@ -117,6 +117,11 @@ export function ensureDatabaseReady(): Promise<void> {
           console.log(
             `[db-init] Created database "${database}", pushed schema, and seeded initial data.`
           );
+        } else {
+          const { syncImplementedArcadeGamesToDb } = await import(
+            "./syncArcadeCatalog"
+          );
+          await syncImplementedArcadeGamesToDb();
         }
       } catch (err) {
         console.warn(
