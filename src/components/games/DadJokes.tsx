@@ -76,7 +76,7 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [provider, setProvider] = useState<JokeProvider>("curated");
   const [isFallback, setIsFallback] = useState<boolean>(false);
-  const [isLoadingBatch, setIsLoadingBatch] = useState<boolean>(true);
+  const [isLoadingBatch, setIsLoadingBatch] = useState<boolean>(false);
   const [batchCount, setBatchCount] = useState<number>(1);
   const [revealed, setRevealed] = useState<boolean>(false);
   const [seenIds, setSeenIds] = useState<string[]>(() =>
@@ -95,7 +95,12 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
   const prefetchedNextRef = useRef<JokeBatchResponse | null>(null);
   const isFetchingRef = useRef<boolean>(false);
   const activeFeedRef = useRef<JokeFeedSource>("dadjoke");
+  const currentIndexRef = useRef<number>(0);
   const rewardedIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    currentIndexRef.current = currentIndex;
+  }, [currentIndex]);
 
   const filteredCurated =
     curatedCategory === "ALL"
@@ -142,16 +147,20 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
       isFetchingRef.current = false;
       setIsLoadingBatch(false);
       if (data) {
-        setQueue(data.jokes);
-        setCurrentIndex(0);
-        setProvider(data.provider);
-        setIsFallback(data.fallback);
-        setBatchCount(1);
-        setRevealed(false);
-        setActiveReaction(null);
-        setSeenIds((prev) =>
-          data.jokes[0] && !prev.includes(data.jokes[0].id) ? [...prev, data.jokes[0].id] : prev
-        );
+        if (feedSource !== "dadjoke" || currentIndexRef.current === 0) {
+          setQueue(data.jokes);
+          setCurrentIndex(0);
+          setProvider(data.provider);
+          setIsFallback(data.fallback);
+          setBatchCount(1);
+          setRevealed(false);
+          setActiveReaction(null);
+          setSeenIds((prev) =>
+            data.jokes[0] && !prev.includes(data.jokes[0].id) ? [...prev, data.jokes[0].id] : prev
+          );
+        } else {
+          prefetchedNextRef.current = data;
+        }
       }
     });
 

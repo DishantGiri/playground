@@ -104,9 +104,44 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [timeLeft, setTimeLeft] = useState(quiz.timeLimit || 15);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isReloading, setIsReloading] = useState(false);
+  const [isReloading, setIsReloading] = useState(() => quiz.questions.length === 0);
   const [result, setResult] = useState<QuizResultState | null>(null);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
+
+  // When rendered statically with empty questions, fetch the live round directly in the browser
+  useEffect(() => {
+    if (quiz.questions.length > 0) return;
+    let cancelled = false;
+
+    void fetch(`/api/quizzes/questions?slug=${encodeURIComponent(quiz.slug)}&amount=8`, {
+      cache: "no-store",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            questions?: QuizQuestionInput[];
+            roundToken?: string;
+            source?: string;
+          } | null
+        ) => {
+          if (cancelled) return;
+          if (data?.questions && data.questions.length > 0) {
+            setPreparedQuestions(buildPreparedQuestions(data.questions));
+            setRoundToken(data.roundToken);
+            setSourceLabel(data.source);
+          }
+          setIsReloading(false);
+        }
+      )
+      .catch(() => {
+        if (!cancelled) setIsReloading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [quiz.questions.length, quiz.slug]);
 
   const currentQ = preparedQuestions[currentIdx];
 
