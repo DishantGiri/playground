@@ -1,7 +1,7 @@
 import { MultiplayerGameType, VALID_GAME_TYPES, GAME_TITLES } from "@/lib/multiplayerShared";
 import { getActivityImage } from "@/lib/activityImages";
 
-export type MultiplayerCategory = "Strategy" | "Puzzle" | "Speed" | "Memory" | "Party";
+export type MultiplayerCategory = "Strategy" | "Puzzle" | "Speed" | "Memory" | "Party" | "Action";
 
 export interface MultiplayerGameMeta {
   id: MultiplayerGameType;
@@ -189,6 +189,116 @@ const GAME_META_MAP: Record<
     soloSlug: "guess-the-location",
     popularityRank: 17,
   },
+  "snake-battle": {
+    shortDescription: "Slither across a 40×30 neon arena, eat energy pellets, and outlast rivals.",
+    category: "Action",
+    players: 10,
+    playersLabel: "2–10 Players",
+    badge: "Arena",
+    duration: "2 min",
+    durationMinutes: 2,
+    soloSlug: null,
+    popularityRank: 18,
+  },
+  "balloon-battle": {
+    shortDescription: "Pop drifting lime, blue, and gold balloons while avoiding decoy traps.",
+    category: "Speed",
+    players: 4,
+    playersLabel: "2–4 Players",
+    badge: "Frenzy",
+    duration: "1 min",
+    durationMinutes: 1,
+    soloSlug: null,
+    popularityRank: 19,
+  },
+  "archery-duel": {
+    shortDescription: "Read shifting wind vectors and score bullseyes across 5 hidden-shot rounds.",
+    category: "Action",
+    players: 2,
+    playersLabel: "2 Players",
+    badge: "1v1",
+    duration: "3 min",
+    durationMinutes: 3,
+    soloSlug: null,
+    popularityRank: 20,
+  },
+  "air-hockey": {
+    shortDescription: "Defend your goal and smash bank shots past your opponent first to 7 goals.",
+    category: "Action",
+    players: 2,
+    playersLabel: "2 Players",
+    badge: "1v1",
+    duration: "3 min",
+    durationMinutes: 3,
+    soloSlug: null,
+    popularityRank: 21,
+  },
+  "pool-battle": {
+    shortDescription: "Pocket 6 object balls in a crisp billiards match with elastic cue physics.",
+    category: "Strategy",
+    players: 2,
+    playersLabel: "2 Players",
+    badge: "1v1",
+    duration: "4 min",
+    durationMinutes: 4,
+    soloSlug: null,
+    popularityRank: 22,
+  },
+  "territory-wars": {
+    shortDescription: "Capture and reinforce 19 interlocking hex territories to claim majority rule.",
+    category: "Strategy",
+    players: 6,
+    playersLabel: "2–6 Players",
+    badge: "Hex",
+    duration: "5 min",
+    durationMinutes: 5,
+    soloSlug: null,
+    popularityRank: 23,
+  },
+  "king-of-the-platform": {
+    shortDescription: "Dash and knock rivals off a shrinking floating arena to stand victorious.",
+    category: "Action",
+    players: 8,
+    playersLabel: "2–8 Players",
+    badge: "Arena",
+    duration: "2 min",
+    durationMinutes: 2,
+    soloSlug: null,
+    popularityRank: 24,
+  },
+  "last-one-standing": {
+    shortDescription: "Hop across crumbling floor tiles and shove rivals into the abyss below.",
+    category: "Action",
+    players: 10,
+    playersLabel: "2–10 Players",
+    badge: "Survival",
+    duration: "2 min",
+    durationMinutes: 2,
+    soloSlug: null,
+    popularityRank: 25,
+  },
+  "alien-arena": {
+    shortDescription: "Blast rivals with plasma pulses in an asteroid ring first to 10 tags.",
+    category: "Action",
+    players: 8,
+    playersLabel: "2–8 Players",
+    badge: "Arena",
+    duration: "2 min",
+    durationMinutes: 2,
+    soloSlug: null,
+    popularityRank: 26,
+  },
+  "alien-racing": {
+    shortDescription: "Switch lanes onto turbo pads and boost through 3 laps across alien tracks.",
+    category: "Action",
+    players: 6,
+    playersLabel: "2–6 Players",
+    badge: "Race",
+    duration: "3 min",
+    durationMinutes: 3,
+    soloSlug: "alien-racing",
+    popularityRank: 27,
+  },
 };
 
 export const MULTIPLAYER_GAMES: MultiplayerGameMeta[] = VALID_GAME_TYPES.map((id, idx) => {
@@ -230,7 +340,7 @@ export function getDynamicCategories(games: MultiplayerGameMeta[]): { label: str
 
   const ordered: { label: string; value: string }[] = [{ label: "All Games", value: "ALL" }];
   if (has1v1) ordered.push({ label: "1v1 Duels", value: "1V1" });
-  const order: MultiplayerCategory[] = ["Strategy", "Puzzle", "Speed", "Memory", "Party"];
+  const order: MultiplayerCategory[] = ["Strategy", "Action", "Puzzle", "Speed", "Memory", "Party"];
   for (const c of order) {
     if (cats.has(c)) {
       ordered.push({ label: c, value: c });

@@ -164,6 +164,26 @@ export function getActivityIcon(slug: string, className = "w-6 h-6") {
       return <Zap className={`${className} text-[#38BDF8]`} />;
     case "alien-lab":
       return <BrainCircuit className={`${className} text-[#BEF43E]`} />;
+    case "snake-battle":
+      return <Zap className={`${className} text-[#BEF43E]`} />;
+    case "balloon-battle":
+      return <Sparkles className={`${className} text-[#38BDF8]`} />;
+    case "archery-duel":
+      return <Crosshair className={`${className} text-[#FB7185]`} />;
+    case "air-hockey":
+      return <CircleDot className={`${className} text-[#38BDF8]`} />;
+    case "pool-battle":
+      return <CircleDot className={`${className} text-[#BEF43E]`} />;
+    case "territory-wars":
+      return <Compass className={`${className} text-[#A78BFA]`} />;
+    case "king-of-the-platform":
+      return <Swords className={`${className} text-[#BEF43E]`} />;
+    case "last-one-standing":
+      return <Users className={`${className} text-[#FBBF24]`} />;
+    case "alien-arena":
+      return <Rocket className={`${className} text-[#A78BFA]`} />;
+    case "alien-racing":
+      return <Flame className={`${className} text-[#BEF43E]`} />;
     default:
       return <ActivityIcon className={`${className} text-violet-500`} />;
   }

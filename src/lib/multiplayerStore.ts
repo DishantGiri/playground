@@ -1,4 +1,14 @@
 import {createRps, advanceRps, chooseRps, type Rps} from "./games/rps";
+import {
+  ARENA_GAME_TYPES,
+  createArenaState,
+  handleArenaAction,
+  leaveArena,
+  sanitizeArenaForViewer,
+  tickArenaState,
+  type ArenaGameType,
+  type ArenaState,
+} from "./games/arenaEngine";
 // Server-side in-memory store for cross-device multiplayer games
 // Attached to globalThis to persist across hot reloads in Next.js development
 
@@ -157,6 +167,7 @@ export interface MultiplayerRoom {
   rps?: Rps;
   trivia?: Trivia;
   party?: PartyState;
+  arena?: ArenaState;
   reactionDuel?: ReactionDuelState;
   connectFour?: ConnectFourState;
   memoryDuel?: MemoryDuelState;
@@ -286,6 +297,9 @@ export function sanitizeRoomForClient(
 
   if (room.party) {
     clone.party = sanitizePartyForViewer(room.party, viewerSeat);
+  }
+  if (room.arena) {
+    clone.arena = sanitizeArenaForViewer(room.arena, viewerSeat);
   }
 
   return clone;
@@ -903,6 +917,12 @@ export function setPlayerConnection(code: string, playerToken: string, connected
         updateParty(liveRoom,true);
         return;
       }
+      if(liveRoom.arena){
+        liveRoom.players=liveRoom.players.filter(p=>p!==departed);
+        leaveArena(liveRoom.arena,departed.playerNumber,Date.now());
+        updateArena(liveRoom,true);
+        return;
+      }
       if (liveRoom.maxPlayers === 2 && connectedPlayers.length === 1) {
         clearRoomTimer(normalized);
         const survivor = connectedPlayers[0];
@@ -933,6 +953,7 @@ export function getRoom(
   checkMemoryDuelTimer(room);
   updateTrivia(room);
   updateParty(room);
+  updateArena(room);
   checkTurnTimer(room);
 
   let playerNumber: number | undefined;
@@ -1077,6 +1098,45 @@ function updateParty(room: MultiplayerRoom, changed = false) {
   notifyRoomSubscribers(room.code);
 }
 
+const REALTIME_ARENA_GAMES = new Set<string>([
+  "snake-battle",
+  "balloon-battle",
+  "air-hockey",
+  "king-of-the-platform",
+  "alien-arena",
+  "alien-racing",
+]);
+
+function updateArena(room: MultiplayerRoom, changed = false) {
+  const s = room.arena;
+  if (!s || room.status !== "playing") return;
+  if (!tickArenaState(s, Date.now()) && !changed) return;
+  clearRoomTimer(room.code);
+  for (const p of room.players) {
+    if (s.scores[p.playerNumber] !== undefined && p.playerNumber <= 2) {
+      if (p.playerNumber === 1) room.scores.p1 = s.scores[1] ?? room.scores.p1;
+      if (p.playerNumber === 2) room.scores.p2 = s.scores[2] ?? room.scores.p2;
+    }
+  }
+  if (s.phase === "done") {
+    room.status = "finished";
+    room.winner = s.winners.length === 1 ? s.winners[0] : "draw";
+    room.winReason = s.notice || "Match complete!";
+    room.turnStartedAt = null;
+  } else {
+    const isRealtime = REALTIME_ARENA_GAMES.has(s.game) && s.phase === "active";
+    const delay = isRealtime
+      ? Math.min(140, Math.max(40, s.until - Date.now()))
+      : Math.max(40, s.until - Date.now());
+    const timer = setTimeout(() => {
+      if (rooms.get(room.code) === room && room.arena === s) updateArena(room, true);
+    }, delay);
+    timer.unref?.();
+    activeTimers.set(room.code, timer);
+  }
+  notifyRoomSubscribers(room.code);
+}
+
 function beginTimedGame(room: MultiplayerRoom) {
   if(room.gameType==="quiz-battle"||room.gameType==="bomb-pass"){
     room.trivia=createTrivia(room.gameType,room.players.map(p=>p.playerNumber).sort((a,b)=>a-b),Date.now(),crypto.getRandomValues(new Uint32Array(1))[0]);
@@ -1091,6 +1151,17 @@ function beginTimedGame(room: MultiplayerRoom) {
     );
     room.scores = { p1: 0, p2: 0 };
     updateParty(room, true);
+    return;
+  }
+  if (ARENA_GAME_TYPES.has(room.gameType)) {
+    room.arena = createArenaState(
+      room.gameType as ArenaGameType,
+      room.players.map((p) => p.playerNumber).sort((a, b) => a - b),
+      Date.now(),
+      crypto.getRandomValues(new Uint32Array(1))[0]
+    );
+    room.scores = { p1: 0, p2: 0 };
+    updateArena(room, true);
     return;
   }
   if (room.gameType !== "rps-arena") return;
@@ -1125,7 +1196,7 @@ function checkTurnTimer(room: MultiplayerRoom) {
   if (room.status !== "playing") return;
   const limitSec = room.customOptions?.timerSeconds || 0;
   if (limitSec <= 0 || !room.turnStartedAt) return;
-  if (room.gameType === "reaction-duel" || room.rps || room.trivia || room.party) return;
+  if (room.gameType === "reaction-duel" || room.rps || room.trivia || room.party || room.arena) return;
 
   const elapsed = Date.now() - room.turnStartedAt;
   if (elapsed < limitSec * 1000) return;
@@ -1246,6 +1317,14 @@ export function handleRoomAction(
       return {success:true,room:sanitizeRoomForClient(room, playerToken)};
     }
 
+    if(room.status==="playing"&&room.arena){
+      if(player.role==="host")remaining[0].role="host";
+      room.players=remaining;
+      leaveArena(room.arena,player.playerNumber,Date.now());
+      updateArena(room,true);
+      return {success:true,room:sanitizeRoomForClient(room, playerToken)};
+    }
+
     if (room.status === "playing") {
       const remainingPlayer = remaining[0];
       if (player.role === "host") {
@@ -1329,6 +1408,7 @@ export function handleRoomAction(
     room.ticTacToe = undefined;
     room.trivia = undefined;
     room.party = undefined;
+    room.arena = undefined;
     room.rps = undefined;
     room.reactionDuel = undefined;
     room.numberGuess = undefined;
@@ -1384,9 +1464,10 @@ export function handleRoomAction(
 
   // 0G. Return to lobby after match ends
   if (action === "return_to_lobby") {
-    if ((room.trivia||room.party||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.party||room.arena||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
     room.trivia = undefined;
     room.party = undefined;
+    room.arena = undefined;
     room.rps = undefined;
     clearRoomTimer(code);
     room.status = "waiting";
@@ -1433,13 +1514,14 @@ export function handleRoomAction(
 
   // 2. Rematch
   if (action === "rematch") {
-    if ((room.trivia||room.party||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.party||room.arena||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
     if (room.players.length < 2) {
       return { success: false, error: "Need 2 players in the room to start a rematch." };
     }
     clearRoomTimer(code);
     room.trivia = undefined;
     room.party = undefined;
+    room.arena = undefined;
     room.rps = undefined;
     room.winner = null;
     room.winReason = undefined;
@@ -1478,6 +1560,19 @@ export function handleRoomAction(
       return { success: false, error: res.error || "Action unavailable." };
     }
     updateParty(room, true);
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
+  }
+
+  if (room.arena) {
+    updateArena(room);
+    if (room.status !== "playing") {
+      return { success: false, error: "Match is not active." };
+    }
+    const res = handleArenaAction(room.arena, player.playerNumber, action, payload, Date.now());
+    if (!res.ok) {
+      return { success: false, error: res.error || "Action unavailable." };
+    }
+    updateArena(room, true);
     return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
   if(player.playerNumber!==1&&player.playerNumber!==2)return {success:false,error:"Invalid duel seat."};

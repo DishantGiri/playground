@@ -139,6 +139,11 @@ const AlienLab = dynamic(
   { ssr: false, loading: () => <GameLoadFallback /> }
 );
 
+const SoloAlienRacing = dynamic(
+  () => import("@/components/games/SoloAlienRacing").then((m) => m.SoloAlienRacing),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
 const StackTower = dynamic(
   () => import("@/components/games/StackTower").then((m) => m.StackTower),
   { ssr: false, loading: () => <GameLoadFallback /> }
@@ -322,6 +327,8 @@ export function ArcadeGameRenderer({ slug }: { slug: string }) {
         return <AlienMoonJump key={retryKey} />;
       case "alien-lab":
         return <AlienLab key={retryKey} activitySlug={slug} />;
+      case "alien-racing":
+        return <SoloAlienRacing key={retryKey} activitySlug={slug} />;
       default:
         return <ReactionTest key={retryKey} activitySlug={slug} />;
     }

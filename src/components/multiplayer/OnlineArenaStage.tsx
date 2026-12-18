@@ -1,0 +1,718 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Crosshair, Flame, Trophy, Volume2, VolumeX, Zap } from "lucide-react";
+import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
+import { sound } from "@/lib/audio";
+
+interface Props {
+  room: MultiplayerRoom;
+  seat: number;
+  offset: number;
+  busy: boolean;
+  error: string;
+  onAction: (action: string, payload?: RoomActionPayload) => Promise<void>;
+  onLeave: () => void;
+}
+
+const SEAT_COLORS = ["#bef43e", "#38bdf8", "#f472b6", "#fbbf24", "#a78bfa", "#34d399", "#fb7185", "#93c5fd"];
+
+const GAME_LABELS: Record<string, string> = {
+  "snake-battle": "Snake Battle",
+  "balloon-battle": "Balloon Battle",
+  "archery-duel": "Archery Duel",
+  "air-hockey": "Air Hockey",
+  "pool-battle": "Pool Battle",
+  "territory-wars": "Territory Wars",
+  "king-of-the-platform": "King of the Platform",
+  "last-one-standing": "Last One Standing",
+  "alien-arena": "Alien Arena",
+  "alien-racing": "Alien Racing",
+};
+
+export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, error }: Props) {
+  const s = room.arena!;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [muted, setMuted] = useState(() => sound.isMuted());
+  const [aimX, setAimX] = useState(0);
+  const [aimY, setAimY] = useState(0);
+  const [poolAngle, setPoolAngle] = useState(0);
+  const [poolPower, setPoolPower] = useState(72);
+
+  useEffect(() => sound.subscribe(setMuted), []);
+
+  const done = s.phase === "done";
+  useEffect(() => {
+    if (done) return;
+    const id = setInterval(() => setNowMs(Date.now()), 120);
+    return () => clearInterval(id);
+  }, [done]);
+
+  const now = nowMs + offset;
+  const left = Math.max(0, (s.until - now) / 1000);
+  const seatName = (n: number) =>
+    n === seat ? "You" : room.players.find((p) => p.playerNumber === n)?.name || `Seat #${n}`;
+
+  const sortedSeats = [...s.players].sort((a, b) => (s.scores[b] ?? 0) - (s.scores[a] ?? 0));
+
+  // Keyboard shortcuts for arcade & turn-based controls
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (done || (e.target as HTMLElement)?.closest("input,textarea")) return;
+      if (s.game === "snake-battle") {
+        const map: Record<string, "U" | "D" | "L" | "R"> = {
+          ArrowUp: "U", KeyW: "U", ArrowDown: "D", KeyS: "D", ArrowLeft: "L", KeyA: "L", ArrowRight: "R", KeyD: "R",
+        };
+        if (map[e.code]) {
+          e.preventDefault();
+          void onAction("steer", { dir: map[e.code] });
+        }
+      } else if (s.game === "king-of-the-platform" || s.game === "alien-arena") {
+        const vec: Record<string, { dx: number; dy: number }> = {
+          ArrowUp: { dx: 0, dy: -1 }, KeyW: { dx: 0, dy: -1 },
+          ArrowDown: { dx: 0, dy: 1 }, KeyS: { dx: 0, dy: 1 },
+          ArrowLeft: { dx: -1, dy: 0 }, KeyA: { dx: -1, dy: 0 },
+          ArrowRight: { dx: 1, dy: 0 }, KeyD: { dx: 1, dy: 0 },
+        };
+        if (vec[e.code]) {
+          e.preventDefault();
+          void onAction(s.game === "alien-arena" ? "arena_move" : "move_vec", vec[e.code]);
+        } else if (e.code === "Space") {
+          e.preventDefault();
+          if (s.game === "alien-arena") {
+            void onAction("fire_pulse", { angle: (poolAngle * Math.PI) / 180 });
+          } else {
+            void onAction("dash", { dx: 1, dy: 0 });
+          }
+        }
+      } else if (s.game === "last-one-standing") {
+        const stepMap: Record<string, { dx: number; dy: number }> = {
+          ArrowUp: { dx: 0, dy: -1 }, KeyW: { dx: 0, dy: -1 },
+          ArrowDown: { dx: 0, dy: 1 }, KeyS: { dx: 0, dy: 1 },
+          ArrowLeft: { dx: -1, dy: 0 }, KeyA: { dx: -1, dy: 0 },
+          ArrowRight: { dx: 1, dy: 0 }, KeyD: { dx: 1, dy: 0 },
+        };
+        if (stepMap[e.code]) {
+          e.preventDefault();
+          void onAction("step_tile", stepMap[e.code]);
+        }
+      } else if (s.game === "alien-racing") {
+        if (e.code === "ArrowUp" || e.code === "KeyW") {
+          e.preventDefault();
+          void onAction("race_steer", { laneDelta: -1 });
+        } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+          e.preventDefault();
+          void onAction("race_steer", { laneDelta: 1 });
+        } else if (e.code === "Space") {
+          e.preventDefault();
+          void onAction("race_steer", { laneDelta: 0, boost: true });
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [done, s.game, poolAngle, onAction]);
+
+  return (
+    <div className="w-full max-w-4xl mx-auto px-3 py-4">
+      <header className="flex items-center gap-2 text-sm font-bold mb-3">
+        <strong className="mr-auto text-slate-100">
+          {GAME_LABELS[s.game] ?? s.game} · {room.code}
+        </strong>
+        <button
+          className="h-10 w-10 grid place-items-center rounded-xl bg-white/5 hover:bg-white/10"
+          aria-label={muted ? "Unmute" : "Mute"}
+          onClick={() => sound.toggleMute()}
+        >
+          {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+        </button>
+        <button className="rounded-xl bg-white/10 hover:bg-white/15 h-10 px-4" onClick={onLeave}>
+          Leave
+        </button>
+      </header>
+
+      <section className="border border-white/10 rounded-3xl overflow-hidden bg-[#151823]">
+        {done ? (
+          <div className="text-center py-8 px-4 bg-[radial-gradient(ellipse_at_top,#354325,#151823)]">
+            <Trophy className="mx-auto text-lime-300" size={48} />
+            <h2 className="font-bold text-2xl my-2 text-white">
+              {s.winners.length > 0
+                ? `${s.winners.map(seatName).join(" & ")} ${s.winners.length === 1 ? "wins!" : "tie!"}`
+                : "Match Complete"}
+            </h2>
+            <p className="text-sm text-slate-300 mb-5">{s.notice}</p>
+            <div className="flex flex-wrap justify-center gap-3 text-sm font-bold">
+              <button
+                disabled={busy}
+                onClick={() => onAction("rematch")}
+                className="rounded-xl bg-lime-300 text-black px-5 h-11 hover:bg-lime-200 disabled:opacity-50"
+              >
+                Rematch
+              </button>
+              <button
+                onClick={() => onAction("return_to_lobby")}
+                className="rounded-xl bg-white/10 text-white px-5 h-11 hover:bg-white/15"
+              >
+                Lobby
+              </button>
+              <Link
+                href="/explore"
+                className="px-4 h-11 rounded-xl bg-white/5 text-slate-200 grid place-items-center hover:bg-white/10"
+              >
+                Explore Games
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between px-4 py-3 text-xs sm:text-sm font-bold border-b border-white/10 bg-black/20">
+              <span className="text-slate-300">
+                {s.maxRounds > 1 ? `Round ${s.round} / ${s.maxRounds}` : `${s.alive.length} active`}
+              </span>
+              <span className="text-lime-300">{s.scores[seat] ?? 0} pts</span>
+              <span className={`font-mono text-base ${left < 5 ? "text-rose-400" : "text-slate-200"}`}>
+                {left.toFixed(1)}s
+              </span>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4">
+              <p role="status" className="text-center text-sm font-semibold text-slate-200">
+                {s.notice}
+              </p>
+
+              {/* 1. SNAKE BATTLE */}
+              {s.game === "snake-battle" && s.snakes && (
+                <div className="space-y-3">
+                  <svg viewBox="0 0 400 300" className="w-full rounded-2xl border border-white/15 bg-[#090d16]">
+                    {s.foods?.map((f, idx) => (
+                      <circle key={idx} cx={f.x * 10 + 5} cy={f.y * 10 + 5} r="4" fill="#fbbf24" />
+                    ))}
+                    {Object.values(s.snakes).map((sn) =>
+                      sn.alive
+                        ? sn.cells.map((c, ci) => (
+                            <rect
+                              key={`${sn.seat}-${ci}`}
+                              x={c.x * 10 + 1}
+                              y={c.y * 10 + 1}
+                              width="8"
+                              height="8"
+                              rx={ci === 0 ? 3 : 2}
+                              fill={SEAT_COLORS[(sn.seat - 1) % SEAT_COLORS.length]}
+                              opacity={ci === 0 ? 1 : 0.78}
+                            />
+                          ))
+                        : null
+                    )}
+                  </svg>
+                  <div className="flex justify-center gap-2">
+                    {(["L", "U", "D", "R"] as const).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => void onAction("steer", { dir: d })}
+                        className="h-11 w-14 rounded-xl bg-white/10 hover:bg-white/15 grid place-items-center text-white"
+                      >
+                        {d === "L" ? <ArrowLeft size={18} /> : d === "U" ? <ArrowUp size={18} /> : d === "D" ? <ArrowDown size={18} /> : <ArrowRight size={18} />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 2. BALLOON BATTLE */}
+              {s.game === "balloon-battle" && s.balloons && (
+                <svg
+                  viewBox="0 0 600 360"
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width) * 600;
+                    const y = ((e.clientY - rect.top) / rect.height) * 360;
+                    sound.playClick();
+                    void onAction("pop_balloon", { x, y });
+                  }}
+                  className="w-full rounded-2xl border border-white/15 bg-gradient-to-b from-[#0b1736] to-[#1a1840] cursor-crosshair select-none"
+                >
+                  {s.balloons.map((b) => {
+                    const fill =
+                      b.kind === "decoy" ? "#be123c" : b.kind === "gold" ? "#fbbf24" : b.kind === "sky" ? "#38bdf8" : "#bef43e";
+                    return (
+                      <g key={b.id} transform={`translate(${b.x}, ${b.y})`}>
+                        <line x1="0" y1={b.r} x2="0" y2={b.r + 22} stroke="#ffffff55" strokeWidth="1.5" />
+                        <circle r={b.r} fill={fill} />
+                        {b.kind === "decoy" && (
+                          <line x1="-12" y1="-12" x2="12" y2="12" stroke="#09090b" strokeWidth="4" />
+                        )}
+                      </g>
+                    );
+                  })}
+                </svg>
+              )}
+
+              {/* 3. ARCHERY DUEL */}
+              {s.game === "archery-duel" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-center gap-4 text-xs font-mono text-sky-300">
+                    <span>Wind Drift: ({(s.windX ?? 0) > 0 ? `+${s.windX}` : s.windX}, {(s.windY ?? 0) > 0 ? `+${s.windY}` : s.windY})</span>
+                  </div>
+                  <svg
+                    viewBox="-110 -110 220 220"
+                    onClick={(e) => {
+                      if (s.archeryPendingSeats?.includes(seat) || s.phase !== "active") return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const x = Math.round(((e.clientX - rect.left) / rect.width) * 220 - 110);
+                      const y = Math.round(((e.clientY - rect.top) / rect.height) * 220 - 110);
+                      setAimX(x);
+                      setAimY(y);
+                    }}
+                    className="w-full max-w-xs mx-auto rounded-2xl border border-white/15 bg-[#0b1322] cursor-crosshair"
+                  >
+                    {[95, 75, 55, 35, 16].map((r, idx) => (
+                      <circle
+                        key={r}
+                        r={r}
+                        fill={["#f8fafc", "#1e293b", "#38bdf8", "#fb7185", "#fbbf24"][idx]}
+                      />
+                    ))}
+                    <circle cx={aimX} cy={aimY} r="5" fill="none" stroke="#bef43e" strokeWidth="2.5" />
+                    {Object.entries(s.archeryShots ?? {}).map(([seatStr, shot]) => (
+                      <circle
+                        key={seatStr}
+                        cx={shot.impactX}
+                        cy={shot.impactY}
+                        r="6"
+                        fill={SEAT_COLORS[(Number(seatStr) - 1) % SEAT_COLORS.length]}
+                        stroke="#090d16"
+                        strokeWidth="2"
+                      />
+                    ))}
+                  </svg>
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      disabled={busy || s.phase !== "active" || s.archeryPendingSeats?.includes(seat)}
+                      onClick={() => {
+                        sound.playClick();
+                        void onAction("shoot_arrow", { aimX, aimY });
+                      }}
+                      className="rounded-xl bg-lime-300 text-black font-bold px-6 py-2.5 flex items-center gap-2 disabled:opacity-40"
+                    >
+                      <Crosshair size={16} />{" "}
+                      {s.archeryPendingSeats?.includes(seat) ? "Arrow Loosed" : "Loose Arrow"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 4. AIR HOCKEY */}
+              {s.game === "air-hockey" && s.puck && s.paddles && (
+                <svg
+                  viewBox="0 0 600 360"
+                  onPointerMove={(e) => {
+                    if (e.buttons === 0 && e.pointerType === "mouse") return;
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width) * 600;
+                    const y = ((e.clientY - rect.top) / rect.height) * 360;
+                    void onAction("paddle_move", { x, y });
+                  }}
+                  onPointerDown={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const x = ((e.clientX - rect.left) / rect.width) * 600;
+                    const y = ((e.clientY - rect.top) / rect.height) * 360;
+                    void onAction("paddle_move", { x, y });
+                  }}
+                  className="w-full rounded-2xl border border-sky-400/30 bg-[#07111e] cursor-none touch-none"
+                >
+                  <line x1="300" y1="0" x2="300" y2="360" stroke="#1e3a5f" strokeWidth="3" />
+                  <circle cx="300" cy="180" r="46" fill="none" stroke="#1e3a5f" strokeWidth="3" />
+                  <rect x="0" y="115" width="8" height="130" fill="#bef43e" />
+                  <rect x="592" y="115" width="8" height="130" fill="#38bdf8" />
+                  {Object.entries(s.paddles).map(([k, pad]) => (
+                    <circle
+                      key={k}
+                      cx={pad.x}
+                      cy={pad.y}
+                      r="22"
+                      fill={Number(k) === seat ? "#bef43e" : "#38bdf8"}
+                      stroke="#090d16"
+                      strokeWidth="3"
+                    />
+                  ))}
+                  <circle cx={s.puck.x} cy={s.puck.y} r="13" fill="#f8fafc" />
+                </svg>
+              )}
+
+              {/* 5. POOL BATTLE */}
+              {s.game === "pool-battle" && s.poolBalls && (
+                <div className="space-y-3">
+                  <svg viewBox="0 0 600 320" className="w-full rounded-2xl border-8 border-[#451a03] bg-[#064e3b]">
+                    {[
+                      [18, 18], [300, 14], [582, 18],
+                      [18, 302], [300, 306], [582, 302],
+                    ].map(([px, py], i) => (
+                      <circle key={i} cx={px} cy={py} r="15" fill="#020617" />
+                    ))}
+                    {s.poolTurn === seat && (() => {
+                      const cue = s.poolBalls.find((b) => b.id === 0);
+                      if (!cue) return null;
+                      const rad = (poolAngle * Math.PI) / 180;
+                      return (
+                        <line
+                          x1={cue.x}
+                          y1={cue.y}
+                          x2={cue.x + Math.cos(rad) * 110}
+                          y2={cue.y + Math.sin(rad) * 110}
+                          stroke="#bef43e"
+                          strokeDasharray="5 4"
+                          strokeWidth="2.5"
+                        />
+                      );
+                    })()}
+                    {s.poolBalls.map((b) =>
+                      !b.sunk ? (
+                        <circle
+                          key={b.id}
+                          cx={b.x}
+                          cy={b.y}
+                          r="10"
+                          fill={b.color}
+                          stroke="#0f172a"
+                          strokeWidth="1.5"
+                        />
+                      ) : null
+                    )}
+                  </svg>
+                  <div className="flex flex-wrap items-center gap-3 bg-black/25 p-3 rounded-xl border border-white/10">
+                    <label className="text-xs font-bold text-slate-300 flex items-center gap-2">
+                      Angle {poolAngle}°
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        value={poolAngle}
+                        onChange={(e) => setPoolAngle(Number(e.target.value))}
+                        className="accent-lime-300"
+                      />
+                    </label>
+                    <label className="text-xs font-bold text-slate-300 flex items-center gap-2">
+                      Power {poolPower}%
+                      <input
+                        type="range"
+                        min={20}
+                        max={100}
+                        value={poolPower}
+                        onChange={(e) => setPoolPower(Number(e.target.value))}
+                        className="accent-sky-400"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={busy || s.poolTurn !== seat}
+                      onClick={() => {
+                        sound.playClick();
+                        void onAction("cue_shot", { angleDeg: poolAngle, power: poolPower });
+                      }}
+                      className="ml-auto rounded-xl bg-lime-300 text-black font-bold px-5 py-2 disabled:opacity-40"
+                    >
+                      {s.poolTurn === seat ? "Take Shot" : `Seat #${s.poolTurn}'s Turn`}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 6. TERRITORY WARS */}
+              {s.game === "territory-wars" && s.territoryHexes && (
+                <div className="space-y-3">
+                  <svg viewBox="-160 -130 320 260" className="w-full max-w-md mx-auto rounded-2xl border border-white/15 bg-[#090d16]">
+                    {s.territoryHexes.map((h) => {
+                      const cx = 36 * Math.sqrt(3) * (h.q + h.r / 2) * 0.65;
+                      const cy = 36 * 1.5 * h.r * 0.65;
+                      const fill =
+                        h.owner !== null
+                          ? SEAT_COLORS[(h.owner - 1) % SEAT_COLORS.length]
+                          : "#1e293b";
+                      return (
+                        <g
+                          key={h.id}
+                          transform={`translate(${cx}, ${cy})`}
+                          onClick={() => {
+                            if (s.territoryTurn !== seat || busy) return;
+                            sound.playClick();
+                            void onAction("capture_hex", { hexId: h.id });
+                          }}
+                          className={s.territoryTurn === seat ? "cursor-pointer" : "cursor-default"}
+                        >
+                          <circle r="17" fill={fill} stroke="#0f172a" strokeWidth="2.5" />
+                          <text
+                            y="4"
+                            textAnchor="middle"
+                            fontSize="11"
+                            fontWeight="900"
+                            fill={h.owner !== null ? "#090d16" : "#f8fafc"}
+                          >
+                            {h.troops}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                  <div className="text-center text-xs font-bold text-slate-300">
+                    {s.territoryTurn === seat
+                      ? "Your Turn: Click your hex (+2 troops) or an adjacent hex to capture!"
+                      : `Waiting on ${seatName(s.territoryTurn ?? 1)}...`}
+                  </div>
+                </div>
+              )}
+
+              {/* 7. KING OF THE PLATFORM */}
+              {s.game === "king-of-the-platform" && s.fighters && (
+                <div className="space-y-3">
+                  <svg viewBox="0 0 600 400" className="w-full rounded-2xl border border-white/15 bg-[#080d1a]">
+                    <circle
+                      cx="300"
+                      cy="200"
+                      r={s.platformRadius ?? 175}
+                      fill="#1e293b"
+                      stroke="#bef43e66"
+                      strokeWidth="4"
+                    />
+                    {Object.values(s.fighters).map((f) =>
+                      f.alive ? (
+                        <g key={f.seat} transform={`translate(${f.x}, ${f.y})`}>
+                          <circle
+                            r="16"
+                            fill={SEAT_COLORS[(f.seat - 1) % SEAT_COLORS.length]}
+                            stroke={f.seat === seat ? "#fff" : "#090d16"}
+                            strokeWidth="2.5"
+                          />
+                          <text y="4" textAnchor="middle" fontSize="10" fontWeight="900" fill="#090d16">
+                            #{f.seat}
+                          </text>
+                        </g>
+                      ) : null
+                    )}
+                  </svg>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {[
+                      { label: "←", dx: -1, dy: 0 },
+                      { label: "↑", dx: 0, dy: -1 },
+                      { label: "↓", dx: 0, dy: 1 },
+                      { label: "→", dx: 1, dy: 0 },
+                    ].map((b) => (
+                      <button
+                        key={b.label}
+                        type="button"
+                        onClick={() => void onAction("move_vec", { dx: b.dx, dy: b.dy })}
+                        className="h-11 w-14 rounded-xl bg-white/10 font-bold text-white"
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => void onAction("dash", { dx: 1, dy: 0 })}
+                      className="px-4 h-11 rounded-xl bg-lime-300 text-black font-bold flex items-center gap-1"
+                    >
+                      <Zap size={16} /> Dash (Space)
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* 8. LAST ONE STANDING */}
+              {s.game === "last-one-standing" && s.losTiles && s.losPlayers && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-8 gap-1.5 max-w-md mx-auto bg-black/40 p-3 rounded-2xl border border-white/10">
+                    {s.losTiles.map((t) => {
+                      const occ = Object.entries(s.losPlayers!).find(
+                        ([, p]) => p.alive && p.gx === t.gx && p.gy === t.gy
+                      );
+                      return (
+                        <div
+                          key={t.id}
+                          className={`aspect-square rounded-lg grid place-items-center text-xs font-black transition ${
+                            t.hp === 0
+                              ? "bg-transparent border border-dashed border-white/5"
+                              : t.hp === 1
+                                ? "bg-amber-500/35 border border-amber-400/60"
+                                : "bg-slate-700 border border-slate-500/40"
+                          }`}
+                        >
+                          {occ && (
+                            <span
+                              style={{ backgroundColor: SEAT_COLORS[(Number(occ[0]) - 1) % SEAT_COLORS.length] }}
+                              className="size-6 rounded-full text-[#090d16] grid place-items-center"
+                            >
+                              {occ[0]}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex justify-center gap-2">
+                    {[
+                      { label: "←", dx: -1, dy: 0 },
+                      { label: "↑", dx: 0, dy: -1 },
+                      { label: "↓", dx: 0, dy: 1 },
+                      { label: "→", dx: 1, dy: 0 },
+                    ].map((b) => (
+                      <button
+                        key={b.label}
+                        type="button"
+                        onClick={() => void onAction("step_tile", { dx: b.dx, dy: b.dy })}
+                        className="h-11 w-14 rounded-xl bg-lime-300 text-black font-black"
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 9. ALIEN ARENA */}
+              {s.game === "alien-arena" && s.fighters && (
+                <div className="space-y-3">
+                  <svg
+                    viewBox="0 0 600 380"
+                    onClick={(e) => {
+                      const me = s.fighters?.[seat];
+                      if (!me) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const tx = ((e.clientX - rect.left) / rect.width) * 600;
+                      const ty = ((e.clientY - rect.top) / rect.height) * 380;
+                      const ang = Math.atan2(ty - me.y, tx - me.x);
+                      setPoolAngle(Math.round((ang * 180) / Math.PI));
+                      sound.playClick();
+                      void onAction("fire_pulse", { angle: ang });
+                    }}
+                    className="w-full rounded-2xl border border-white/15 bg-[#080b18] cursor-crosshair"
+                  >
+                    {s.bolts?.map((b, idx) => (
+                      <circle
+                        key={idx}
+                        cx={b.x}
+                        cy={b.y}
+                        r="5"
+                        fill={SEAT_COLORS[(b.owner - 1) % SEAT_COLORS.length]}
+                      />
+                    ))}
+                    {Object.values(s.fighters).map((f) => (
+                      <g key={f.seat} transform={`translate(${f.x}, ${f.y})`}>
+                        <circle
+                          r="16"
+                          fill={SEAT_COLORS[(f.seat - 1) % SEAT_COLORS.length]}
+                          stroke="#fff"
+                          strokeWidth={f.seat === seat ? 2.5 : 0}
+                        />
+                        <text y="4" textAnchor="middle" fontSize="10" fontWeight="900" fill="#090d16">
+                          #{f.seat}
+                        </text>
+                      </g>
+                    ))}
+                  </svg>
+                  <div className="flex justify-center gap-2 text-xs text-slate-300">
+                    <span>Move with WASD/Arrows · Click anywhere on arena to fire plasma pulse!</span>
+                  </div>
+                </div>
+              )}
+
+              {/* 10. ALIEN RACING */}
+              {s.game === "alien-racing" && s.karts && (
+                <div className="space-y-3">
+                  <svg viewBox="0 0 600 220" className="w-full rounded-2xl border border-white/15 bg-[#0b101d]">
+                    {[0, 1, 2, 3].map((lane) => (
+                      <rect
+                        key={lane}
+                        x="10"
+                        y={20 + lane * 46}
+                        width="580"
+                        height="40"
+                        rx="6"
+                        fill={lane % 2 === 0 ? "#131b2e" : "#101726"}
+                      />
+                    ))}
+                    {s.boostPads?.map((pad, idx) => (
+                      <rect
+                        key={idx}
+                        x={20 + (pad.pos / 1000) * 550}
+                        y={28 + pad.lane * 46}
+                        width="24"
+                        height="24"
+                        rx="4"
+                        fill="#38bdf8"
+                        opacity="0.7"
+                      />
+                    ))}
+                    {Object.values(s.karts).map((k) => (
+                      <g
+                        key={k.seat}
+                        transform={`translate(${20 + ((k.progress % 1000) / 1000) * 550}, ${40 + k.lane * 46})`}
+                      >
+                        <rect
+                          x="-14"
+                          y="-10"
+                          width="28"
+                          height="20"
+                          rx="6"
+                          fill={SEAT_COLORS[(k.seat - 1) % SEAT_COLORS.length]}
+                        />
+                        <text y="-13" textAnchor="middle" fontSize="9" fontWeight="bold" fill="#fff">
+                          #{k.seat} L{k.lap}/3
+                        </text>
+                      </g>
+                    ))}
+                  </svg>
+                  <div className="flex justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void onAction("race_steer", { laneDelta: -1 })}
+                      className="px-4 py-2.5 rounded-xl bg-white/10 font-bold text-white"
+                    >
+                      Lane ↑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onAction("race_steer", { laneDelta: 1 })}
+                      className="px-4 py-2.5 rounded-xl bg-white/10 font-bold text-white"
+                    >
+                      Lane ↓
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void onAction("race_steer", { laneDelta: 0, boost: true })}
+                      className="px-5 py-2.5 rounded-xl bg-lime-300 text-black font-black flex items-center gap-1.5"
+                    >
+                      <Flame size={16} /> Nitro Boost ({Math.round(s.karts[seat]?.boost ?? 0)}%)
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {error && (
+          <p role="alert" className="text-rose-300 text-sm font-medium px-4 pb-2">
+            {error}
+          </p>
+        )}
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 border-t border-white/10 bg-black/25">
+          {sortedSeats.map((pNum) => (
+            <div
+              key={pNum}
+              className={`rounded-xl flex items-center gap-2 p-2.5 text-sm ${
+                pNum === seat ? "bg-lime-300/15 border border-lime-300/30" : "bg-black/25"
+              }`}
+            >
+              <span className="text-xs text-slate-400">#{pNum}</span>
+              <span className="truncate font-medium text-slate-200">{seatName(pNum)}</span>
+              <strong className="ml-auto text-lime-300">{s.scores[pNum] ?? 0}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

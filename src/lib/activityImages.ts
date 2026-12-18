@@ -66,6 +66,16 @@ export const ACTIVITY_IMAGES: Record<string, string> = {
   "ufo-catcher": "/images/thumbs/ufo-catcher.svg",
   "alien-moon-jump": "/images/thumbs/alien-moon-jump.svg",
   "alien-lab": "/images/thumbs/alien-lab.svg",
+  "snake-battle": "/images/thumbs/snake-battle.svg",
+  "balloon-battle": "/images/thumbs/balloon-battle.svg",
+  "archery-duel": "/images/thumbs/archery-duel.svg",
+  "air-hockey": "/images/thumbs/air-hockey.svg",
+  "pool-battle": "/images/thumbs/pool-battle.svg",
+  "territory-wars": "/images/thumbs/territory-wars.svg",
+  "king-of-the-platform": "/images/thumbs/king-of-the-platform.svg",
+  "last-one-standing": "/images/thumbs/last-one-standing.svg",
+  "alien-arena": "/images/thumbs/alien-arena.svg",
+  "alien-racing": "/images/thumbs/alien-racing.svg",
 };
 
 export function getActivityImage(activity: { slug: string; thumbnail?: string | null }): string {

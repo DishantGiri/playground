@@ -15,7 +15,17 @@ export type MultiplayerGameType =
   | "two-truths-and-a-lie"
   | "emoji-movie-challenge"
   | "draw-and-guess"
-  | "guess-the-location";
+  | "guess-the-location"
+  | "snake-battle"
+  | "balloon-battle"
+  | "archery-duel"
+  | "air-hockey"
+  | "pool-battle"
+  | "territory-wars"
+  | "king-of-the-platform"
+  | "last-one-standing"
+  | "alien-arena"
+  | "alien-racing";
 
 export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "dots-and-boxes": "Dots & Boxes Duel",
@@ -35,6 +45,16 @@ export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "emoji-movie-challenge": "Emoji Movie Challenge",
   "draw-and-guess": "Draw & Guess",
   "guess-the-location": "Guess the Location",
+  "snake-battle": "Snake Battle",
+  "balloon-battle": "Balloon Battle",
+  "archery-duel": "Archery Duel",
+  "air-hockey": "Air Hockey",
+  "pool-battle": "Pool Battle",
+  "territory-wars": "Territory Wars",
+  "king-of-the-platform": "King of the Platform",
+  "last-one-standing": "Last One Standing",
+  "alien-arena": "Alien Arena",
+  "alien-racing": "Alien Racing",
 };
 
 export const VALID_GAME_TYPES: MultiplayerGameType[] = [
@@ -55,6 +75,16 @@ export const VALID_GAME_TYPES: MultiplayerGameType[] = [
   "emoji-movie-challenge",
   "draw-and-guess",
   "guess-the-location",
+  "snake-battle",
+  "balloon-battle",
+  "archery-duel",
+  "air-hockey",
+  "pool-battle",
+  "territory-wars",
+  "king-of-the-platform",
+  "last-one-standing",
+  "alien-arena",
+  "alien-racing",
 ];
 
 export const MORRIS_ADJACENCY: Record<number, number[]> = {
@@ -212,7 +242,22 @@ export function capacity(type: MultiplayerGameType) {
   if (type === "quiz-battle") return 20;
   if (type === "find-the-imposter" || type === "two-truths-and-a-lie" || type === "draw-and-guess")
     return 12;
-  if (type === "bomb-pass" || type === "word-chain" || type === "emoji-movie-challenge") return 10;
-  if (type === "typing-race" || type === "guess-the-location") return 8;
+  if (
+    type === "bomb-pass" ||
+    type === "word-chain" ||
+    type === "emoji-movie-challenge" ||
+    type === "snake-battle" ||
+    type === "last-one-standing"
+  )
+    return 10;
+  if (
+    type === "typing-race" ||
+    type === "guess-the-location" ||
+    type === "king-of-the-platform" ||
+    type === "alien-arena"
+  )
+    return 8;
+  if (type === "territory-wars" || type === "alien-racing") return 6;
+  if (type === "balloon-battle") return 4;
   return 2;
 }
