@@ -3,7 +3,7 @@ import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   HelpCircle,
   RotateCcw,
@@ -197,7 +197,7 @@ export function NumberGuess({ activitySlug = "number-guess" }: { activitySlug?: 
       }
 
       setHistory((prev) => [{ player: currentPlayerNum, guess: num, hint: "Correct!", type: "correct" }, ...prev]);
-      confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
+      void celebrateConfetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
     } else {
       // Evaluate higher or lower
       const isTooLow = num < targetNumber;

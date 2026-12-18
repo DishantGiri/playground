@@ -94,6 +94,16 @@ const QUICK_NAV_ITEMS: QuickNavItem[] = [
   },
 ];
 
+const CATEGORY_LINKS = [
+  { label: "Arcade", href: "/games/arcade" },
+  { label: "Puzzle", href: "/games/puzzle" },
+  { label: "Word", href: "/games/word" },
+  { label: "Quiz", href: "/games/quiz" },
+  { label: "Strategy", href: "/games/strategy" },
+  { label: "Multiplayer", href: "/games/multiplayer" },
+  { label: "Creative", href: "/games/creative" },
+];
+
 /** Four compact technical quick-navigation icons anchored below the controller. */
 export function FooterQuickLinks() {
   return (
@@ -115,6 +125,17 @@ export function FooterQuickLinks() {
         ))}
       </div>
       <div className="mt-3 h-px w-full bg-[#182029]" />
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5">
+        {CATEGORY_LINKS.map((cat) => (
+          <Link
+            key={cat.href}
+            href={cat.href}
+            className="font-mono text-[10px] tracking-[0.08em] uppercase text-[#7D8F9D] hover:text-[#BEF43E] transition-colors"
+          >
+            {cat.label}
+          </Link>
+        ))}
+      </div>
     </nav>
   );
 }

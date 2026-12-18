@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Save, Sparkles } from "lucide-react";
 import { sound } from "@/lib/audio";
 import {
@@ -40,6 +40,12 @@ export function AlienPlanetBuilder({
   const [saveNote, setSaveNote] = useState<string>("");
   const runIdRef = useRef<string>(createRunResultId(activitySlug));
   const bestSubmittedRef = useRef<number>(0);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
 
   const metrics = useMemo(() => evaluatePlanet(grid), [grid]);
 
@@ -67,7 +73,8 @@ export function AlienPlanetBuilder({
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(grid));
       setSaveNote("Planet blueprint saved locally.");
-      setTimeout(() => setSaveNote(""), 2400);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => setSaveNote(""), 2400);
     } catch {}
   };
 

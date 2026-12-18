@@ -2,8 +2,7 @@
 import {useGameClock} from "@/components/game/Session";
 import type {GameTask} from "@/lib/game/clock";
 
-import { useState, useEffect } from "react";
-import confetti from "canvas-confetti";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   MousePointerClick,
   RotateCcw,
@@ -16,6 +15,8 @@ import {
 } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { sound } from "@/lib/audio";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
+import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import Link from "next/link";
 
 export function ClickFrenzy({ activitySlug = "click-frenzy" }: { activitySlug?: string }) {
@@ -26,58 +27,67 @@ export function ClickFrenzy({ activitySlug = "click-frenzy" }: { activitySlug?: 
   const [isFinished, setIsFinished] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
+  const clicksRef = useRef(0);
+  const runIdRef = useRef(createRunResultId(activitySlug));
+  const submittedRef = useRef(false);
+
+  const finishGame = useCallback(async () => {
+    setIsActive(false);
+    setIsFinished(true);
+    sound.playWin();
+    void celebrateConfetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
+
+    if (submittedRef.current) return;
+    submittedRef.current = true;
+    const res = await submitGameResultOnce({
+      activitySlug,
+      resultId: runIdRef.current,
+      score: clicksRef.current,
+    });
+    if (res?.pointsEarned) setEarnedXp(res.pointsEarned);
+  }, [activitySlug]);
 
   useEffect(() => {
-    let timer: GameTask;
-    if (isActive && timeLeft > 0) {
-      timer = clock.delay(() => {
-        setTimeLeft((t) => t - 1);
-      }, 1000);
-    } else if (isActive && timeLeft === 0) {
-      finishGame();
-    }
-    return () => clock.cancel(timer);
-  }, [isActive, timeLeft]);
+    if (!isActive || timeLeft <= 0) return;
+    const timer: GameTask = clock.delay(() => {
+      setTimeLeft((t) => {
+        const next = Math.max(0, t - 1);
+        if (next === 0) {
+          queueMicrotask(() => {
+            void finishGame();
+          });
+        }
+        return next;
+      });
+    }, 1000);
+    return () => {
+      clock.cancel(timer);
+    };
+  }, [clock, finishGame, isActive, timeLeft]);
 
   const handleClick = () => {
     if (isFinished) return;
 
     sound.playClick();
     if (!isActive) {
+      clicksRef.current = 1;
       setIsActive(true);
       setClicks(1);
       setTimeLeft(10);
       return;
     }
 
-    setClicks((c) => c + 1);
-  };
-
-  const finishGame = async () => {
-    setIsActive(false);
-    setIsFinished(true);
-    sound.playWin();
-    confetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
-
-    try {
-      const res = await fetch("/api/games/result", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          activitySlug,
-          score: clicks,
-        }),
-      });
-      const data = await res.json();
-      if (data.pointsEarned) setEarnedXp(data.pointsEarned);
-    } catch (e) {
-      console.error(e);
-    }
+    clicksRef.current += 1;
+    setClicks(clicksRef.current);
   };
 
   const resetGame = () => {
     sound.playClick();
+    clicksRef.current = 0;
+    runIdRef.current = createRunResultId(activitySlug);
+    submittedRef.current = false;
     setClicks(0);
+    setEarnedXp(0);
     setTimeLeft(10);
     setIsActive(false);
     setIsFinished(false);
@@ -112,7 +122,7 @@ export function ClickFrenzy({ activitySlug = "click-frenzy" }: { activitySlug?: 
       {/* Big Click Area */}
       <div
         onClick={handleClick}
-        className={`w-full min-h-[300px] rounded-3xl p-8 flex flex-col items-center justify-center text-center cursor-pointer select-none transition-all duration-150 shadow-sm relative overflow-hidden ${
+        className={`w-full min-h-[240px] sm:min-h-[280px] rounded-3xl p-6 sm:p-8 flex flex-col items-center justify-center text-center cursor-pointer select-none transition-all duration-150 shadow-sm relative overflow-hidden ${
           isActive
             ? "bg-violet-600 text-white scale-[1.01] active:scale-98 shadow-xl shadow-violet-500/20"
             : isFinished

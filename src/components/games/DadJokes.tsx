@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import confetti from "canvas-confetti";
 import {
   ArrowRight,
   Check,
@@ -26,6 +25,7 @@ import {
   type NormalizedJoke,
 } from "@/lib/dadJokes";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
+import { cachedFetchJson, celebrateConfetti } from "@/lib/clientGameUtils";
 
 const INITIAL_DAD_SEED: NormalizedJoke[] = CURATED_DAD_JOKES.filter(
   (j) => j.category === "DAD"
@@ -98,6 +98,13 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
   const activeFeedRef = useRef<JokeFeedSource>("dadjoke");
   const currentIndexRef = useRef<number>(0);
   const rewardedIdsRef = useRef<Set<string>>(new Set());
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     currentIndexRef.current = currentIndex;
@@ -143,7 +150,16 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
     let cancelled = false;
     isFetchingRef.current = true;
 
-    void requestBatch(feedSource).then((data) => {
+    const loader =
+      feedSource === "dadjoke"
+        ? cachedFetchJson<JokeBatchResponse>(
+            "jokes_dadjoke_v1",
+            "/api/jokes?source=dadjoke",
+            10 * 60 * 1000
+          )
+        : requestBatch(feedSource);
+
+    void loader.then((data) => {
       if (cancelled || activeFeedRef.current !== feedSource) return;
       isFetchingRef.current = false;
       setIsLoadingBatch(false);
@@ -217,7 +233,7 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
     if (revealed) return;
     sound.playSuccess();
     setRevealed(true);
-    confetti({ particleCount: 35, spread: 50, origin: { y: 0.7 } });
+    void celebrateConfetti({ particleCount: 35, spread: 50, origin: { y: 0.7 } });
     void awardJokeXp(joke.id, 30);
   }, [awardJokeXp, joke.id, revealed]);
 
@@ -337,7 +353,7 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
       ...prev,
       [type]: prev[type] + 1,
     }));
-    confetti({
+    void celebrateConfetti({
       particleCount: 20,
       spread: 40,
       origin: { y: 0.75 },
@@ -354,7 +370,8 @@ export function DadJokes({ activitySlug = "dad-jokes" }: { activitySlug?: string
       : `"${joke.setup}"\n(via Bored? Arcade)`;
     void navigator.clipboard.writeText(textToCopy);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   // Keyboard shortcuts: Right Arrow = Next Joke, Space = Reveal Punchline

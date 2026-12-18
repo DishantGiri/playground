@@ -134,6 +134,13 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
   const lastFrameRef = useRef<number | null>(null);
   const resultIdRef = useRef<string>(createRunResultId(activitySlug));
   const spaceHeldRef = useRef(false);
+  const perfectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (perfectTimerRef.current) clearTimeout(perfectTimerRef.current);
+    };
+  }, []);
 
   const [phase, setPhase] = useState<StackTowerState["phase"]>("ready");
   const [hud, setHud] = useState({
@@ -207,7 +214,8 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
     } else if (res.perfect) {
       sound.playSuccess();
       setPerfectFlash(true);
-      setTimeout(() => setPerfectFlash(false), 450);
+      if (perfectTimerRef.current) clearTimeout(perfectTimerRef.current);
+      perfectTimerRef.current = setTimeout(() => setPerfectFlash(false), 450);
     } else if (res.placed) {
       sound.playClick();
     }

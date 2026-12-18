@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -221,7 +221,7 @@ export function Soundboard({ activitySlug = "soundboard" }: { activitySlug?: str
         const next = [...prev, soundId];
         if (next.length === 6 && !xpAwardedRef.current) {
           xpAwardedRef.current = true;
-          confetti({ particleCount: 40, spread: 55, origin: { y: 0.7 } });
+          void celebrateConfetti({ particleCount: 40, spread: 55, origin: { y: 0.7 } });
           void submitGameResultOnce({
             activitySlug,
             score: 80,

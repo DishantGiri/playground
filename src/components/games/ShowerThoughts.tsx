@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkles, ArrowRight, Gift, Share2, Check, Lightbulb, RotateCcw } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { GamePop, ScorePulse } from "@/components/game/GameMotion";
+import { fisherYatesShuffle } from "@/lib/clientGameUtils";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import { sound } from "@/lib/audio";
 
@@ -72,8 +73,15 @@ const THOUGHTS_POOL = [
 
 export function ShowerThoughts({ activitySlug = "shower-thoughts" }: { activitySlug?: string }) {
   const [shuffledThoughts, setShuffledThoughts] = useState(() =>
-    [...THOUGHTS_POOL].sort(() => Math.random() - 0.5)
+    fisherYatesShuffle(THOUGHTS_POOL)
   );
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
   const [index, setIndex] = useState(0);
   const [copied, setCopied] = useState(false);
   const [votes, setVotes] = useState<number[]>(() =>
@@ -109,7 +117,8 @@ export function ShowerThoughts({ activitySlug = "shower-thoughts" }: { activityS
     sound.playClick();
     navigator.clipboard.writeText(current.text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   const nextThought = () => {
@@ -119,7 +128,7 @@ export function ShowerThoughts({ activitySlug = "shower-thoughts" }: { activityS
 
   const restartShuffle = () => {
     sound.playClick();
-    setShuffledThoughts([...THOUGHTS_POOL].sort(() => Math.random() - 0.5));
+    setShuffledThoughts(fisherYatesShuffle(THOUGHTS_POOL));
     setIndex(0);
   };
 

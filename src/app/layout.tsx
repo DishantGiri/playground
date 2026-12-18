@@ -4,6 +4,7 @@ import "./globals.css";
 import { Navbar } from "@/components/navbar/Navbar";
 import { Footer } from "@/components/footer/Footer";
 import { Providers } from "@/components/providers/SessionProvider";
+import { SITE_URL, SITE_NAME, DEFAULT_OG_IMAGE, canonicalUrl } from "@/lib/seo";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -23,25 +24,40 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://boardgames.work.gd";
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Bored? | Instant Arcade & Multiplayer Games",
+  title: "Bored? Play Free Online Games with Friends",
   description:
-    "Explore quick mini-games, quizzes, logic puzzles, and 1v1 multiplayer duels with instant room codes.",
+    "Find quick, free browser games on Bored? Play puzzles, quizzes, arcade challenges, and multiplayer games with friends. Pick a game and start playing.",
   alternates: {
-    canonical: "/",
+    canonical: canonicalUrl("/"),
   },
   openGraph: {
     type: "website",
-    url: SITE_URL,
-    siteName: "Bored?",
-    title: "Bored? | Instant Arcade & Multiplayer Games",
+    url: canonicalUrl("/"),
+    siteName: SITE_NAME,
+    title: "Bored? Play Free Online Games with Friends",
     description:
-      "Explore quick mini-games, quizzes, logic puzzles, and 1v1 multiplayer duels with instant room codes.",
-    images: ["/logo.png"],
+      "Find quick, free browser games on Bored? Play puzzles, quizzes, arcade challenges, and multiplayer games with friends. Pick a game and start playing.",
+    images: [
+      {
+        url: DEFAULT_OG_IMAGE,
+        width: 1200,
+        height: 675,
+        alt: "Bored? Free Online Browser Games",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Bored? Play Free Online Games with Friends",
+    description:
+      "Find quick, free browser games on Bored? Play puzzles, quizzes, arcade challenges, and multiplayer games with friends.",
+    images: [DEFAULT_OG_IMAGE],
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
   icons: {
     icon: "/logo.png",

@@ -28,6 +28,7 @@ import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
 import { SettingsDialog } from "@/components/ui/SettingsDialog";
 
 const NAV_ITEMS = [
+  { label: "Experiences", href: "/experiences" },
   { label: "Explore", href: "/explore" },
   { label: "Multiplayer", href: "/multiplayer" },
   { label: "Leaderboard", href: "/leaderboard" },
@@ -160,9 +161,7 @@ export function Navbar() {
 
             <nav className="hidden md:flex items-center gap-1 h-16" aria-label="Main navigation">
               {NAV_ITEMS.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  (item.href === "/explore" && pathname === "/");
+                const isActive = pathname === item.href;
                 return (
                   <Link
                     key={item.href}
@@ -293,9 +292,7 @@ export function Navbar() {
           aria-label="Mobile navigation"
         >
           {NAV_ITEMS.map((item) => {
-            const isActive =
-              pathname === item.href ||
-              (item.href === "/explore" && pathname === "/");
+            const isActive = pathname === item.href;
             return (
               <Link
                 key={item.href}

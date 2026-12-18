@@ -3,7 +3,7 @@ import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   Trophy,
   RotateCcw,
@@ -252,7 +252,7 @@ export function DotsAndBoxes({ activitySlug = "dots-and-boxes" }: Props) {
         setGameOver(true);
         if (nextP1 > nextP2) {
           setWinner(1);
-          confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+          void celebrateConfetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
         } else if (nextP2 > nextP1) {
           setWinner(2);
         } else {

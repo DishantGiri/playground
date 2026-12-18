@@ -15,9 +15,10 @@ interface Props {
     points: number;
   };
   children: React.ReactNode;
+  guide?: React.ReactNode;
 }
 
-export function PlayActivityShell({ activity, children }: Props) {
+export function PlayActivityShell({ activity, children, guide }: Props) {
 
 
   useEffect(() => {
@@ -31,5 +32,15 @@ export function PlayActivityShell({ activity, children }: Props) {
     }
   }, [activity.slug, activity.title]);
 
-  return <GameShell key={activity.slug} slug={activity.slug} title={activity.title} objective={activity.description}>{children}</GameShell>
+  return (
+    <GameShell
+      key={activity.slug}
+      slug={activity.slug}
+      title={activity.title}
+      objective={activity.description}
+      guide={guide}
+    >
+      {children}
+    </GameShell>
+  );
 }

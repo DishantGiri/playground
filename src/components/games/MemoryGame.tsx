@@ -3,7 +3,7 @@ import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti, fisherYatesShuffle } from "@/lib/clientGameUtils";
 import {
   RotateCcw,
   Trophy,
@@ -53,18 +53,14 @@ interface Card {
 }
 
 function buildShuffledDeck(pairs: number): Card[] {
-  const chosen = [...CARD_IMAGE_ITEMS].sort(() => Math.random() - 0.5).slice(0, pairs);
+  const chosen = fisherYatesShuffle(CARD_IMAGE_ITEMS).slice(0, pairs);
   const deck: Card[] = [];
   let idCounter = 1;
   chosen.forEach((c) => {
     deck.push({ id: idCounter++, iconKey: c.key, name: c.name, image: c.image, matched: false });
     deck.push({ id: idCounter++, iconKey: c.key, name: c.name, image: c.image, matched: false });
   });
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
+  return fisherYatesShuffle(deck);
 }
 
 export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: string }) {
@@ -249,7 +245,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
   const handleGameWin = () => {
     setIsGameOver(true);
     sound.playWin();
-    confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
+    void celebrateConfetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
 
     if (mode === "SOLO") {
       fetch("/api/games/result", {

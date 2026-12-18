@@ -2,7 +2,7 @@
 import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useRef, useMemo } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import { Keyboard, RotateCcw, ArrowRight, Gift, Trophy, Zap, RefreshCw, Sparkles } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { sound } from "@/lib/audio";
@@ -144,7 +144,7 @@ export function TypingTest({ activitySlug = "typing-test" }: { activitySlug?: st
 
     sound.playSuccess();
     if (finalAcc >= 85) {
-      confetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
+      void celebrateConfetti({ particleCount: 60, spread: 60, origin: { y: 0.6 } });
     }
 
     try {

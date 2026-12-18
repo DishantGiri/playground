@@ -2,7 +2,7 @@
 
 import React, { useCallback, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   ArrowRight,
   CheckCircle2,
@@ -361,7 +361,7 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
       setBestStreak((b) => Math.max(b, newStreak));
 
       if (!reducedMotion && newStreak % 3 === 0) {
-        confetti({ particleCount: 40, spread: 60, origin: { y: 0.7 } });
+        void celebrateConfetti({ particleCount: 40, spread: 60, origin: { y: 0.7 } });
       }
     } else {
       sound.playError();
@@ -391,7 +391,7 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
     if (nextIdx >= 10 || nextIdx >= deck.length) {
       setIsComplete(true);
       if (!reducedMotion) {
-        confetti({ particleCount: 75, spread: 80, origin: { y: 0.6 } });
+        void celebrateConfetti({ particleCount: 75, spread: 80, origin: { y: 0.6 } });
       }
       void submitGameResultOnce({
         activitySlug,

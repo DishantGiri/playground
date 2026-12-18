@@ -1,13 +1,16 @@
 import { Suspense } from "react";
-import { Metadata } from "next";
+import type { Metadata } from "next";
 import { MultiplayerArena } from "@/components/multiplayer/MultiplayerArena";
 import { MultiplayerSkeleton } from "@/components/multiplayer/MultiplayerGameGrid";
+import { buildPageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Multiplayer Arena | Bored?",
+export const metadata: Metadata = buildPageMetadata({
+  title: "Online Multiplayer Games — Play 2 Player Browser Games | Bored?",
   description:
-    "Challenge a friend or find an opponent across live 1v1 strategy, puzzle, memory, and speed duels.",
-};
+    "Play online multiplayer games and 2-player browser games with friends using 4-digit room codes or quick matchmaking—Connect 4, Dots & Boxes, Nine Men's Morris, Quiz Battle, and more.",
+  path: "/multiplayer",
+  image: "/images/thumbs/connect-4.webp",
+});
 
 export default function MultiplayerPage() {
   return (

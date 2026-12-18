@@ -2,7 +2,7 @@
 import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   Trophy,
   RotateCcw,
@@ -145,7 +145,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
         try {
           localStorage.setItem("bored_whack_highscore", finalScore.toString());
         } catch {}
-        confetti({ particleCount: 80, spread: 70 });
+        void celebrateConfetti({ particleCount: 80, spread: 70 });
       }
       return finalScore;
     });

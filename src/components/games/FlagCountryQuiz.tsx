@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import confetti from "canvas-confetti";
 import {
   RotateCcw,
   Flag,
@@ -20,6 +19,7 @@ import {
   VictoryCallout,
 } from "@/components/game/GameMotion";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
+import { cachedFetchJson, celebrateConfetti, fisherYatesShuffle } from "@/lib/clientGameUtils";
 
 interface Props {
   activitySlug?: string;
@@ -86,37 +86,30 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
 
   const TOTAL_QUESTIONS = 10;
 
-  // Hydrate full live countries bank from REST Countries API
+  // Hydrate live countries bank once and cache in browser memory/sessionStorage
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/countries", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            countries?: Array<{
-              name: string;
-              code: string;
-              capital?: string;
-              region?: string;
-              flagUrl?: string;
-            }>;
-            source?: "restcountries" | "intl";
-          } | null
-        ) => {
-          if (cancelled || !data?.countries || data.countries.length < 8) return;
-          const mapped: CountryData[] = data.countries.map((c) => ({
-            name: c.name,
-            code: c.code,
-            capital: c.capital || "N/A",
-            continent: c.region || "World",
-            flagUrl: c.flagUrl || `https://flagcdn.com/${c.code.toLowerCase()}.svg`,
-          }));
-          setCountriesPool(mapped);
-          setApiSource(data.source ?? "restcountries");
-        }
-      )
-      .catch(() => {});
+    void cachedFetchJson<{
+      countries?: Array<{
+        name: string;
+        code: string;
+        capital?: string;
+        region?: string;
+        flagUrl?: string;
+      }>;
+      source?: "restcountries" | "intl";
+    }>("countries_v1", "/api/countries", 30 * 60 * 1000).then((data) => {
+      if (cancelled || !data?.countries || data.countries.length < 8) return;
+      const mapped: CountryData[] = data.countries.map((c) => ({
+        name: c.name,
+        code: c.code,
+        capital: c.capital || "N/A",
+        continent: c.region || "World",
+        flagUrl: c.flagUrl || `https://flagcdn.com/${c.code.toLowerCase()}.svg`,
+      }));
+      setCountriesPool(mapped);
+      setApiSource(data.source ?? "restcountries");
+    });
     return () => {
       cancelled = true;
     };
@@ -125,11 +118,8 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
   const pickQuestionFromPool = useCallback((pool: CountryData[]) => {
     const source = pool.length >= 4 ? pool : INITIAL_ISO_POOL;
     const target = source[Math.floor(Math.random() * source.length)];
-    const distractors = source
-      .filter((c) => c.code !== target.code)
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 3);
-    const allOptions = [target, ...distractors].sort(() => Math.random() - 0.5);
+    const distractors = fisherYatesShuffle(source.filter((c) => c.code !== target.code)).slice(0, 3);
+    const allOptions = fisherYatesShuffle([target, ...distractors]);
     setCurrentCountry(target);
     setOptions(allOptions);
   }, []);
@@ -180,7 +170,7 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
   const handleContinue = () => {
     if (questionNumber >= TOTAL_QUESTIONS) {
       setGameOver(true);
-      confetti({ particleCount: 70, spread: 60 });
+      void celebrateConfetti({ particleCount: 70, spread: 60 });
       if (!submittedRunRef.current) {
         submittedRunRef.current = true;
         void submitGameResultOnce({

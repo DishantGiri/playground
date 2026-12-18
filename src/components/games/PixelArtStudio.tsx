@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
-import confetti from "canvas-confetti";
+import { useEffect, useState, useRef } from "react";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import { Download, RotateCcw, Paintbrush, Eraser, Gift, ArrowRight } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { ScorePulse } from "@/components/game/GameMotion";
@@ -26,6 +26,12 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
   const [selectedColor, setSelectedColor] = useState<string>("#8B5CF6");
   const [tool, setTool] = useState<"brush" | "eraser">("brush");
   const stroke=useRef<number|null>(null);
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+    };
+  }, []);
   const [earnedXp, setEarnedXp] = useState(0);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
   const [lastPainted, setLastPainted] = useState<number | null>(null);
@@ -65,13 +71,14 @@ export function PixelArtStudio({ activitySlug = "pixel-art" }: { activitySlug?: 
     setClearing(true);
     setLastPainted(null);
     setPixels(Array(GRID_SIZE * GRID_SIZE).fill(EMPTY_CELL));
-    setTimeout(() => setClearing(false), 220);
+    if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+    clearTimerRef.current = setTimeout(() => setClearing(false), 220);
   };
 
   const exportArtwork = async () => {
     sound.playWin();
     setExportPulse((p) => p + 1);
-    confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+    void celebrateConfetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
 
     // Render 16x16 onto hidden canvas scaled to 320x320
     const canvas = canvasRef.current;

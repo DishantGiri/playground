@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Play, RotateCcw, Trash2, Trophy } from "lucide-react";
 import {
   BEAM_COST,
@@ -25,6 +25,13 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
+  const nextLvlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (nextLvlTimerRef.current) clearTimeout(nextLvlTimerRef.current);
+    };
+  }, []);
 
   const level = getBridgeLevel(lvlIdx);
   const spent = beamSpentCost(beams);
@@ -120,7 +127,8 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
         setBeams(evalRes.updatedBeams);
         setTesting(false);
         setStatusMsg(`${level.title} cleared (+${levelPts})! Loading endless span #${lvlIdx + 2}...`);
-        setTimeout(() => {
+        if (nextLvlTimerRef.current) clearTimeout(nextLvlTimerRef.current);
+        nextLvlTimerRef.current = setTimeout(() => {
           setLvlIdx((i) => i + 1);
           setBeams([]);
           setTruckX(60);
@@ -146,6 +154,10 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
   }
 
   function resetAll() {
+    if (nextLvlTimerRef.current) {
+      clearTimeout(nextLvlTimerRef.current);
+      nextLvlTimerRef.current = null;
+    }
     setLvlIdx(0);
     setBeams([]);
     setSelectedNode(null);

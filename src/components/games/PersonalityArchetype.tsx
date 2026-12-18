@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import { Sparkles, ArrowRight, Gift, RotateCcw, Brain, Flame, Coffee, Palette } from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { GamePop, VictoryCallout } from "@/components/game/GameMotion";
@@ -109,7 +109,7 @@ export function PersonalityArchetype({ activitySlug = "personality-archetype" }:
 
       setResult(highestKey);
       sound.playWin();
-      confetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
+      void celebrateConfetti({ particleCount: 70, spread: 60, origin: { y: 0.6 } });
 
       fetch("/api/games/result", {
         method: "POST",

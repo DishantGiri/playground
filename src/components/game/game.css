@@ -3,7 +3,7 @@ body:has(.game-shell){overflow:hidden;padding:0}
  --lime:#bef43e;--game-ink:#090b10;--muted:#b6bbcb;--game-hud:clamp(56px,8dvh,68px);
  --surface:var(--game-panel);--surface-elevated:#202430;--border:var(--game-border);
  --text-primary:#fff;--text-secondary:var(--muted);--accent:var(--lime);--success:#22c55e;--error:#f43f5e;
- --pad:clamp(8px,1.5dvh,18px);--play-height:calc(100dvh - var(--game-hud) - var(--pad)*2 - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+ --pad:clamp(6px,1.1dvh,14px);--play-height:calc(100dvh - var(--game-hud) - var(--pad)*2 - env(safe-area-inset-top) - env(safe-area-inset-bottom));
  position:fixed;inset:0;isolation:isolate;z-index:40;display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh;overflow:hidden;
  background:var(--game-bg);color:white;font-family:var(--font-geist),system-ui,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
@@ -19,12 +19,14 @@ body:has(.game-shell){overflow:hidden;padding:0}
 .game-name,.game-header nav,.menu-title,.volume,.game-status{display:flex;align-items:center;gap:10px}
 .game-name{min-width:0;color:var(--p1);margin-right:auto}
 .game-name svg{flex:none}
-.game-name h1{color:#fff;font:650 clamp(16px,1.45vw,23px)/1.15 var(--game-title),sans-serif;letter-spacing:-.025em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.game-name :is(h1,.game-title-label){color:#fff;font:650 clamp(16px,1.45vw,23px)/1.15 var(--game-title),sans-serif;letter-spacing:-.025em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .game-header nav{gap:3px;flex:none}
 .game-icon{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:13px;color:#c5c9d6;cursor:pointer;transition:background .18s,color .18s}
 .game-header nav .game-icon:last-child,.game-shell .game-primary{background:var(--lime);color:#101509}
 .game-header nav .game-icon:last-child:hover,.game-shell .game-primary:hover{background:#ccff66}
 .game-header nav .game-icon:last-child{margin-left:6px}
+.game-fullscreen-btn{width:auto;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;font-size:12px;font-weight:700}
+.game-paused-pill{padding:4px 10px;border-radius:999px;background:#fbbf2424;border:1px solid #fbbf2466;color:#fde68a;font:700 11px var(--font-geist-mono);letter-spacing:.06em;text-transform:uppercase;flex:none}
 .game-icon:hover{background:#202430;color:white}
 .game-icon svg,.game-menu button svg,.game-intro button svg{width:19px;height:19px;flex:none}
 .game-shell :is(button,a):focus-visible{outline:3px solid var(--lime);outline-offset:2px}
@@ -44,6 +46,8 @@ body:has(.game-shell){overflow:hidden;padding:0}
 .game-shell[data-display=fullscreen] .game-header{background:transparent;border:0}
 .game-shell:is([data-display=theater],[data-display=fullscreen]) .game-content{width:100%;max-width:none;flex:1;min-height:100%;display:flex;flex-direction:column;justify-content:center}
 .game-shell:is([data-display=theater],[data-display=fullscreen]) .game-content>*{width:100%;max-width:none!important;flex:1;min-height:100%}
+.game-play-viewport{flex:0 0 auto;min-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.game-shell[data-display=fullscreen] .game-seo-guide{display:none}
 .game-menu{position:fixed;margin:auto;max-height:90dvh;width:min(94%,420px);border-radius:22px;padding:0;color:white;background:#151923;border:1px solid #ffffff20;box-shadow:0 25px 100px #000a}
 .game-menu::backdrop{background:#03050bba;backdrop-filter:blur(8px)}
 .game-menu>div,.game-intro{display:flex;flex-direction:column;gap:10px;padding:20px}

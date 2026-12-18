@@ -27,11 +27,13 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
   const [impactFlash, setImpactFlash] = useState(false);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
   const rafRef = useRef<number | null>(null);
+  const impactTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reduced = useGameReducedMotion();
 
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (impactTimerRef.current) clearTimeout(impactTimerRef.current);
     };
   }, []);
 
@@ -76,7 +78,8 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
         if (res.knocked >= 8) {
           sound.playSuccess();
           setImpactFlash(true);
-          setTimeout(() => setImpactFlash(false), 360);
+          if (impactTimerRef.current) clearTimeout(impactTimerRef.current);
+          impactTimerRef.current = setTimeout(() => setImpactFlash(false), 360);
         } else if (res.knocked === 0) {
           sound.playError();
         }

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import confetti from "canvas-confetti";
+import { useState, useRef } from "react";
+import { celebrateConfetti, fisherYatesShuffle } from "@/lib/clientGameUtils";
+import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 import {
   ArrowRight,
   RotateCcw,
@@ -164,9 +165,11 @@ export function WouldYouRather({ activitySlug = "would-you-rather" }: { activity
   const [earnedXp, setEarnedXp] = useState(0);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
 
+  const runIdRef = useRef(createRunResultId(activitySlug));
+
   // Non-repeating order
   const [shuffledPool, setShuffledPool] = useState<Dilemma[]>(() =>
-    [...DILEMMAS_POOL].sort(() => Math.random() - 0.5)
+    fisherYatesShuffle(DILEMMAS_POOL)
   );
 
   const dilemma = shuffledPool[currentIndex % shuffledPool.length];
@@ -180,22 +183,14 @@ export function WouldYouRather({ activitySlug = "would-you-rather" }: { activity
 
     if (newCount === 3) {
       sound.playWin();
-      confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
-      try {
-        const res = await fetch("/api/games/result", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            activitySlug,
-            score: 100,
-          }),
-        });
-        const data = await res.json();
-        if (data.pointsEarned) {
-          setEarnedXp(data.pointsEarned);
-        }
-      } catch (err) {
-        console.error(err);
+      void celebrateConfetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+      const data = await submitGameResultOnce({
+        activitySlug,
+        resultId: runIdRef.current,
+        score: 100,
+      });
+      if (data?.pointsEarned) {
+        setEarnedXp(data.pointsEarned);
       }
     }
   };
@@ -208,7 +203,8 @@ export function WouldYouRather({ activitySlug = "would-you-rather" }: { activity
 
   const handleRestart = () => {
     sound.playClick();
-    setShuffledPool([...DILEMMAS_POOL].sort(() => Math.random() - 0.5));
+    runIdRef.current = createRunResultId(activitySlug);
+    setShuffledPool(fisherYatesShuffle(DILEMMAS_POOL));
     setCurrentIndex(0);
     setSelectedOption(null);
     setAnsweredCount(0);

@@ -3,7 +3,6 @@
 import { useGameClock } from "@/components/game/Session";
 import type { GameTask } from "@/lib/game/clock";
 import { useState, useEffect, useCallback } from "react";
-import confetti from "canvas-confetti";
 import {
   Clock,
   CheckCircle2,
@@ -20,6 +19,7 @@ import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { GamePop, ScorePulse, VictoryCallout } from "@/components/game/GameMotion";
 import { getQuizIcon } from "@/lib/icons";
 import { sound } from "@/lib/audio";
+import { cachedFetchJson, celebrateConfetti } from "@/lib/clientGameUtils";
 import Link from "next/link";
 
 interface QuizQuestionInput {
@@ -109,35 +109,28 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
   const [result, setResult] = useState<QuizResultState | null>(null);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
 
-  // When rendered statically with empty questions, fetch the live round directly in the browser
+  // When rendered statically with empty questions, load once and reuse from session cache for 5 min
   useEffect(() => {
     if (quiz.questions.length > 0) return;
     let cancelled = false;
 
-    void fetch(`/api/quizzes/questions?slug=${encodeURIComponent(quiz.slug)}&amount=8`, {
-      cache: "no-store",
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            questions?: QuizQuestionInput[];
-            roundToken?: string;
-            source?: string;
-          } | null
-        ) => {
-          if (cancelled) return;
-          if (data?.questions && data.questions.length > 0) {
-            setPreparedQuestions(buildPreparedQuestions(data.questions));
-            setRoundToken(data.roundToken);
-            setSourceLabel(data.source);
-          }
-          setIsReloading(false);
-        }
-      )
-      .catch(() => {
-        if (!cancelled) setIsReloading(false);
-      });
+    void cachedFetchJson<{
+      questions?: QuizQuestionInput[];
+      roundToken?: string;
+      source?: string;
+    }>(
+      `quiz_round_${quiz.slug}`,
+      `/api/quizzes/questions?slug=${encodeURIComponent(quiz.slug)}&amount=8`,
+      5 * 60 * 1000
+    ).then((data) => {
+      if (cancelled) return;
+      if (data?.questions && data.questions.length > 0) {
+        setPreparedQuestions(buildPreparedQuestions(data.questions));
+        setRoundToken(data.roundToken);
+        setSourceLabel(data.source);
+      }
+      setIsReloading(false);
+    });
 
     return () => {
       cancelled = true;
@@ -169,7 +162,7 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
 
         if (data.accuracy >= 70) {
           sound.playWin();
-          confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+          void celebrateConfetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
         } else {
           sound.playIncorrect();
         }

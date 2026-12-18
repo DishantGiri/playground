@@ -3,7 +3,6 @@ import {useGameClock} from "@/components/game/Session";
 import type {GameTask} from "@/lib/game/clock";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import confetti from "canvas-confetti";
 import {
   Check,
   X,
@@ -21,6 +20,7 @@ import {
   Info,
 } from "lucide-react";
 import { sound } from "@/lib/audio";
+import { celebrateConfetti, fisherYatesShuffle } from "@/lib/clientGameUtils";
 
 interface Props {
   activitySlug?: string;
@@ -203,7 +203,7 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
     if (chosenCat !== "All") {
       pool = pool.filter((q) => q.category === chosenCat);
     }
-    const shuffled = pool.sort(() => Math.random() - 0.5);
+    const shuffled = fisherYatesShuffle(pool);
     setDeck(shuffled);
     setCurrentIndex(0);
     setUserChoice(null);
@@ -271,7 +271,7 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
       setBestStreak((b) => Math.max(b, newStreak));
 
       if (newStreak % 5 === 0) {
-        confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 } });
+        void celebrateConfetti({ particleCount: 50, spread: 70, origin: { y: 0.6 } });
       }
     } else {
       setStreak(0);
@@ -289,14 +289,14 @@ export function TrueOrFalse({ activitySlug = "true-or-false" }: Props) {
     sound.playClick();
     if (mode === "classic" && currentIndex + 1 >= Math.min(15, deck.length)) {
       setIsGameOver(true);
-      confetti({ particleCount: 80, spread: 90, origin: { y: 0.5 } });
+      void celebrateConfetti({ particleCount: 80, spread: 90, origin: { y: 0.5 } });
       return;
     }
 
     if (currentIndex + 1 >= deck.length) {
       // Loop or finish
       if (mode === "blitz") {
-        const reshuffled = [...STATEMENTS_DB].sort(() => Math.random() - 0.5);
+        const reshuffled = fisherYatesShuffle(STATEMENTS_DB);
         setDeck(reshuffled);
         setCurrentIndex(0);
       } else {

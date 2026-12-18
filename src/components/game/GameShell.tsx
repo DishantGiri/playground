@@ -15,7 +15,7 @@ const headingFont=Space_Grotesk({subsets:["latin"],variable:"--game-heading"})
 const digitalFont=Orbitron({subsets:["latin"],variable:"--game-digital"})
 
 type Panel="settings"|"help"|"pause"|null
-type Props={slug:string;title:string;objective?:string;children:ReactNode;onExit?:()=>void;online?:boolean;quiz?:boolean;status?:ReactNode}
+type Props={slug:string;title:string;objective?:string;children:ReactNode;guide?:ReactNode;onExit?:()=>void;online?:boolean;quiz?:boolean;status?:ReactNode}
 const reading=["shower-thoughts","dad-jokes","would-you-rather","pixel-art","personality-archetype"]
 const words=["hangman","daily-word-guess","typing-test"]
 const timed=["science-quiz","general-knowledge-quiz","true-or-false","flag-country-quiz","guess-the-country","sudoku"]
@@ -25,10 +25,10 @@ function load(key:string){
 function save(key:string,value:string){
  try{localStorage.setItem("bored.game."+key,value)}catch{}
 }
-function IconButton({name,onClick,children,active=false}:{name:string;onClick:()=>void;children:ReactNode;active?:boolean}){
- return <button type="button" className="game-icon" data-active={active} aria-label={name} title={name} onClick={onClick}>{children}</button>
+function IconButton({name,onClick,children,active=false,className=""}:{name:string;onClick:()=>void;children:ReactNode;active?:boolean;className?:string}){
+ return <button type="button" className={["game-icon",className].filter(Boolean).join(" ")} data-active={active} aria-label={name} title={name} onClick={onClick}>{children}</button>
 }
-export function GameShell({slug,title,objective,children,onExit,online=false,quiz=false,status}:Props){
+export function GameShell({slug,title,objective,children,guide,onExit,online=false,quiz=false,status}:Props){
  const router=useRouter()
  const shell=useRef<HTMLDivElement>(null)
  const dialog=useRef<HTMLDialogElement>(null)
@@ -69,16 +69,22 @@ export function GameShell({slug,title,objective,children,onExit,online=false,qui
  else {setPanel(null);setFromPause(false)}
  }
  useEffect(()=>{
- setMuted(sound.isMuted());setVolume(sound.getVolume())
- setTheme(load("theme."+slug)||"Original")
- setReduce(load("motion")==="reduce"||matchMedia("(prefers-reduced-motion: reduce)").matches)
- setLarge(load("large")==="yes")
- setTouch(matchMedia("(pointer: coarse)").matches)
- const screen=()=>setFullscreen(!!document.fullscreenElement)
- screen();document.addEventListener("fullscreenchange",screen)
- const unsub=sound.subscribe(setMuted)
- return ()=>{unsub();document.removeEventListener("fullscreenchange",screen)}
+  let cancelled=false
+  queueMicrotask(()=>{
+   if(cancelled)return
+   setMuted(sound.isMuted());setVolume(sound.getVolume())
+   setTheme(load("theme."+slug)||"Original")
+   setReduce(load("motion")==="reduce"||matchMedia("(prefers-reduced-motion: reduce)").matches)
+   setLarge(load("large")==="yes")
+   setTouch(matchMedia("(pointer: coarse)").matches)
+   setFullscreen(!!document.fullscreenElement)
+  })
+  const screen=()=>setFullscreen(!!document.fullscreenElement)
+  document.addEventListener("fullscreenchange",screen)
+  const unsub=sound.subscribe(setMuted)
+  return ()=>{cancelled=true;unsub();document.removeEventListener("fullscreenchange",screen)}
  },[slug])
+ useEffect(()=>()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})},[])
  useEffect(()=>{
  if(!message)return
  const timer=setTimeout(()=>setMessage(""),3600)
@@ -129,7 +135,8 @@ export function GameShell({slug,title,objective,children,onExit,online=false,qui
  return <div ref={shell} className={["game-shell",titleFont.variable,headingFont.variable,digitalFont.variable].join(" ")} data-slug={slug} data-display={display} data-touch={touch} data-theme={theme} data-reduce={reduce} data-large={large} data-online={online} data-quiz={quiz||slug.includes("quiz")||slug==="true-or-false"} style={colors as CSSProperties} onPointerDownCapture={e=>setTouch(e.pointerType==="touch")}>
  <header className="game-header">
  <IconButton name={online?"Leave room":"Exit game"} onClick={exit}><ArrowLeft/></IconButton>
- <div className="game-name">{getActivityIcon(slug,"size-5")}<h1>{title}</h1></div>
+ <div className="game-name">{getActivityIcon(slug,"size-5")}{guide?<span className="game-title-label">{title}</span>:<h1>{title}</h1>}</div>
+ {pause&&<span className="game-paused-pill" role="status">Paused</span>}
  {status&&<div className="game-status">{status}</div>}
  <nav aria-label="Game controls">
  {objective&&<IconButton name="How to play" onClick={()=>setPanel("help")}><CircleHelp/></IconButton>}
@@ -137,9 +144,10 @@ export function GameShell({slug,title,objective,children,onExit,online=false,qui
  {canPause&&<IconButton name="Pause game" onClick={()=>setPanel("pause")}><Pause/></IconButton>}
  <IconButton name="Game settings" onClick={()=>setPanel("settings")}><Settings2/></IconButton>
  {!fullscreen&&<IconButton name={theater?"Standard mode":"Theater mode"} onClick={()=>setTheater(!theater)}>{theater?<Shrink/>:<Expand/>}</IconButton>}
- <IconButton name={fullscreen?"Exit fullscreen":"Fullscreen"} active={fullscreen} onClick={toggleFull}>{fullscreen?<Minimize/>:<Maximize/>}</IconButton>
+ <IconButton name={fullscreen?"Exit fullscreen":"Fullscreen"} active={fullscreen} className="game-fullscreen-btn" onClick={toggleFull}>{fullscreen?<Minimize/>:<Maximize/>}<span className="hidden sm:inline">{fullscreen?"Exit":"Fullscreen"}</span></IconButton>
  </nav></header>
  <div className="game-stage game-arena-surface" inert={!!panel}>
+ <div id="game-top" className={guide?"game-play-viewport":"contents"}>
  {started?<Paused.Provider value={pause}><div className="game-content" key={run}>{children}</div></Paused.Provider>:
  <article className="game-intro">
  <div className="intro-art">{getActivityIcon(slug,"size-24")}</div>
@@ -147,6 +155,8 @@ export function GameShell({slug,title,objective,children,onExit,online=false,qui
  <button className="game-primary" onClick={()=>{sound.playClick();setStarted(true)}}><Play fill="currentColor"/>Start Game</button>
  {help}
  </article>}
+ </div>
+ {guide}
  </div>
  {message&&<div role="status" className="game-toast">{message}</div>}
  <dialog ref={dialog} className="game-menu" aria-labelledby="game-menu-title" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>

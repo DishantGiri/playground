@@ -3,7 +3,7 @@ import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   Trophy,
   RotateCcw,
@@ -388,7 +388,7 @@ export function ConnectFour({ activitySlug = "connect-4" }: Props) {
     const winInfo = checkConnectFourWinner(nextBoard);
     if (winInfo) {
       sound.playWin();
-      confetti({ particleCount: 80, spread: 80, origin: { y: 0.6 } });
+      void celebrateConfetti({ particleCount: 80, spread: 80, origin: { y: 0.6 } });
       setWinner(playerDisc);
       setWinningCells(winInfo.cells);
       setScores((s) => ({

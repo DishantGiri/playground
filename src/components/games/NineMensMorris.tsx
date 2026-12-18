@@ -3,7 +3,7 @@ import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   Trophy,
   RotateCcw,
@@ -296,7 +296,7 @@ export function NineMensMorris({ activitySlug = "nine-mens-morris" }: Props) {
       if (unplacedP2 === 0 && p2Alive < 3) {
         setWinner(1);
         setGameOver(true);
-        confetti({ particleCount: 70, spread: 60 });
+        void celebrateConfetti({ particleCount: 70, spread: 60 });
         setStatusMessage("Player 1 Wins! Player 2 reduced to under 3 pieces.");
         return true;
       }
@@ -309,7 +309,7 @@ export function NineMensMorris({ activitySlug = "nine-mens-morris" }: Props) {
         const winP = nextTurn === 1 ? 2 : 1;
         setWinner(winP);
         setGameOver(true);
-        if (winP === 1) confetti({ particleCount: 70, spread: 60 });
+        if (winP === 1) void celebrateConfetti({ particleCount: 70, spread: 60 });
         setStatusMessage(`Player ${winP} Wins! Opponent has no legal moves.`);
         return true;
       }
@@ -628,7 +628,7 @@ export function NineMensMorris({ activitySlug = "nine-mens-morris" }: Props) {
         // AI has no legal moves -> Player 1 wins
         setWinner(1);
         setGameOver(true);
-        confetti({ particleCount: 70, spread: 60 });
+        void celebrateConfetti({ particleCount: 70, spread: 60 });
         setStatusMessage("Player 1 Wins! Smart Bot has no legal moves.");
         setIsAIThinking(false);
       }

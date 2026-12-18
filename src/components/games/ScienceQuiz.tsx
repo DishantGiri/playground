@@ -2,7 +2,6 @@
 import {useGameClock} from "@/components/game/Session";
 
 import React, { useState, useEffect, useCallback } from "react";
-import confetti from "canvas-confetti";
 import {
   RotateCcw,
   Clock,
@@ -11,6 +10,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
+import { celebrateConfetti, fisherYatesShuffle } from "@/lib/clientGameUtils";
 import { sound } from "@/lib/audio";
 import {
   GamePop,
@@ -119,10 +119,9 @@ function buildScienceSession(subject: string) {
   if (subject !== "All") {
     pool = pool.filter((item) => item.subject === subject);
   }
-  pool.sort(() => Math.random() - 0.5);
-  return pool.map((item) => {
+  return fisherYatesShuffle(pool).map((item) => {
     const correctText = item.options[item.correctAnswer];
-    const shuffled = [...item.options].sort(() => Math.random() - 0.5);
+    const shuffled = fisherYatesShuffle(item.options);
     return {
       q: item,
       options: shuffled,
@@ -202,7 +201,7 @@ export function ScienceQuiz({ activitySlug = "science-quiz" }: Props) {
     sound.playClick();
     if (currentIndex + 1 >= session.length) {
       setIsCompleted(true);
-      confetti({ particleCount: 75, spread: 60 });
+      void celebrateConfetti({ particleCount: 75, spread: 60 });
       void submitGameResultOnce({
         activitySlug,
         score: score * 20,

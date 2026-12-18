@@ -4,7 +4,7 @@ import {useGameClock} from "@/components/game/Session";
 import type {GameTask} from "@/lib/game/clock";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   Zap,
   RotateCcw,
@@ -187,7 +187,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
 
       if (timeTaken <= 240) {
         sound.playWin();
-        confetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
+        void celebrateConfetti({ particleCount: 50, spread: 60, origin: { y: 0.7 } });
       } else {
         sound.playClick();
       }
@@ -267,7 +267,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
       if (nextScores.p1 >= 3 || nextScores.p2 >= 3) {
         setDuelRoundState("MATCH_OVER");
         sound.playWin();
-        confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+        void celebrateConfetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
       } else {
         setDuelRoundState("ROUND_OVER");
       }
@@ -290,7 +290,7 @@ export function ReactionTest({ activitySlug = "reaction-test" }: { activitySlug?
 
       if (nextScores.p1 >= 3 || nextScores.p2 >= 3) {
         setDuelRoundState("MATCH_OVER");
-        confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+        void celebrateConfetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
       } else {
         setDuelRoundState("ROUND_OVER");
       }

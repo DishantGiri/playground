@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import confetti from "canvas-confetti";
+import { celebrateConfetti } from "@/lib/clientGameUtils";
 import {
   AlertTriangle,
   CheckCheck,
@@ -314,7 +314,7 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
         text: `Puzzle solved! Score: ${earnedScore.toLocaleString()} pts.`,
       });
       if (!reducedMotion) {
-        confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+        void celebrateConfetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
       }
       void submitGameResultOnce({
         activitySlug,

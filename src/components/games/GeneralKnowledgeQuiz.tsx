@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
-import confetti from "canvas-confetti";
 import {
   ArrowRight,
   CheckCircle2,
@@ -27,6 +26,7 @@ import {
   type GkQuestionItem,
 } from "@/lib/gkTrivia";
 import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
+import { cachedFetchJson, celebrateConfetti } from "@/lib/clientGameUtils";
 
 interface Props {
   activitySlug?: string;
@@ -177,36 +177,33 @@ export function GeneralKnowledgeQuiz({
     [resetRoundState]
   );
 
-  // Hydrate initial session cleanly with Open Trivia DB questions on mount
+  // Hydrate initial session cleanly with Open Trivia DB questions on mount (cached across tab switches)
   useEffect(() => {
     const seq = ++fetchSeqRef.current;
-    const controller = new AbortController();
+    let cancelled = false;
 
-    fetch("/api/gk/questions?difficulty=medium&category=all&amount=10", {
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            questions?: GkQuestionItem[];
-            source?: "opentdb" | "curated" | "mixed";
-          } | null
-        ) => {
-          if (seq !== fetchSeqRef.current || !data?.questions?.length) return;
-          resetRoundState("classic", data.questions, data.source ?? "opentdb");
-        }
-      )
-      .catch(() => {});
+    void cachedFetchJson<{
+      questions?: GkQuestionItem[];
+      source?: "opentdb" | "curated" | "mixed";
+    }>(
+      "gk_default_v1",
+      "/api/gk/questions?difficulty=medium&category=all&amount=10",
+      10 * 60 * 1000
+    ).then((data) => {
+      if (cancelled || seq !== fetchSeqRef.current || !data?.questions?.length) return;
+      resetRoundState("classic", data.questions, data.source ?? "opentdb");
+    });
 
-    return () => controller.abort();
+    return () => {
+      cancelled = true;
+    };
   }, [resetRoundState]);
 
   const finishQuiz = useCallback(
     (finalScore: number, totalAnswered: number) => {
       setIsQuizCompleted(true);
       sound.playWin();
-      confetti({ particleCount: 70, spread: 60 });
+      void celebrateConfetti({ particleCount: 70, spread: 60 });
 
       if (submittedRef.current) return;
       submittedRef.current = true;
