@@ -95,3 +95,18 @@ test("Alien Escape: BFS tap-to-move finds valid reachable paths and rejects bloc
   const blocked = findShortestPath(state, 0, 0); // wall
   assert.equal(blocked, null);
 });
+
+test("Alien Escape: Endless procedural decks (Deck 09+) are generated with reachable switches and exits", () => {
+  for (const roomIndex of [8, 9, 14, 24]) {
+    let state = createAlienEscapeState(roomIndex, "standard");
+    assert.equal(state.roomIndex, roomIndex);
+    assert.ok(state.switches.length >= 1);
+    const sw = state.switches[0];
+    const pathToSwitch = findShortestPath(state, sw.x, sw.y);
+    assert.ok(pathToSwitch && pathToSwitch.length > 0, `Deck ${roomIndex + 1} switch should be reachable`);
+    for (const dir of pathToSwitch) {
+      state = stepAlienEscape(state, dir).state;
+    }
+    assert.equal(state.activatedSwitches.length, 1);
+  }
+});

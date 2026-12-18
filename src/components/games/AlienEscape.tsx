@@ -28,6 +28,7 @@ import {
   EscapeMode,
   createAlienEscapeState,
   findShortestPath,
+  getAlienRoomDef,
   getTileAt,
   getTotalStars,
   isExitPowered,
@@ -285,7 +286,7 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [applyStep, handleHint, handleResetRoom, handleUndo, showPregame]);
 
-  const roomDef = ALIEN_ESCAPE_ROOMS[gameState.roomIndex];
+  const roomDef = getAlienRoomDef(gameState.roomIndex);
   const exitPowered = isExitPowered(gameState);
   const secondsLeft = Math.ceil(gameState.timeRemainingMs / 1000);
   const totalStarsEarned = getTotalStars(savedStars);
@@ -308,14 +309,14 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
                 Alien Escape
               </h2>
               <p className="text-xs sm:text-sm text-[#B4B6C5]">
-                Guide the lime alien through 8 damaged violet ship decks to the powered escape pod.
+                Guide the lime alien through 8 campaign ship decks and unlimited endless sectors.
               </p>
             </div>
           </div>
 
           <div className="px-3 py-1.5 rounded-xl bg-[#0B0D12] border border-[#2B303B] text-xs font-mono font-bold text-[#FBBF24] inline-flex items-center gap-1.5 self-start sm:self-center">
             <Star className="w-4 h-4 fill-[#FBBF24] text-[#FBBF24]" />
-            <span className="tabular-nums">{totalStarsEarned} / 24 Stars</span>
+            <span className="tabular-nums">{totalStarsEarned} Stars (∞ Endless)</span>
           </div>
         </div>
 
@@ -391,14 +392,23 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
           <p className="text-xs text-[#B4B6C5]">
             Controls: <strong className="text-white">Arrows / WASD</strong>, D-pad, or <strong className="text-white">tap reachable tiles</strong>.
           </p>
-          <button
-            type="button"
-            onClick={() => startRoom(selectedRoomIdx, mode)}
-            className="min-h-[48px] px-6 rounded-xl bg-[#BEF43E] hover:bg-[#CCFF52] text-[#0B0D12] font-display font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            <span>Enter Deck 0{selectedRoomIdx + 1}</span>
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => startRoom(8, mode)}
+              className="min-h-[48px] px-4 rounded-xl bg-[#220B45] border border-[#818CF8]/60 hover:border-[#BEF43E] text-[#BEF43E] font-display font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>∞ Endless (Deck 09+)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => startRoom(selectedRoomIdx, mode)}
+              className="min-h-[48px] px-6 rounded-xl bg-[#BEF43E] hover:bg-[#CCFF52] text-[#0B0D12] font-display font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Play className="w-4 h-4 fill-current" />
+              <span>Enter Deck {String(selectedRoomIdx + 1).padStart(2, "0")}</span>
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -422,7 +432,7 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[11px] font-bold text-[#BEF43E]">
-                0{roomDef.id}/08
+                {roomDef.id <= 8 ? `0${roomDef.id}/08` : `∞ DECK ${roomDef.id}`}
               </span>
               <h2 className="font-display text-xs sm:text-sm font-bold text-white truncate">
                 {roomDef.name}
@@ -674,8 +684,8 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
                   <div className="space-y-1">
                     <h3 className="font-display text-xl font-bold text-white">
                       {gameState.phase === "campaign_complete"
-                        ? "All 8 Decks Escaped!"
-                        : `Deck 0${roomDef.id} Cleared!`}
+                        ? "All 8 Campaign Decks Escaped!"
+                        : `Deck ${String(roomDef.id).padStart(2, "0")} Cleared!`}
                     </h3>
                     <p className="text-xs text-[#B4B6C5]">
                       Cleared in {gameState.steps} steps
@@ -706,23 +716,13 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
                   )}
 
                   <div className="grid grid-cols-2 gap-2">
-                    {gameState.phase === "room_cleared" ? (
-                      <button
-                        type="button"
-                        onClick={() => startRoom(gameState.roomIndex + 1, gameState.mode)}
-                        className="min-h-[44px] rounded-xl bg-[#BEF43E] text-[#0B0D12] font-bold text-xs sm:text-sm cursor-pointer"
-                      >
-                        Next Deck
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => startRoom(0, gameState.mode)}
-                        className="min-h-[44px] rounded-xl bg-[#BEF43E] text-[#0B0D12] font-bold text-xs sm:text-sm cursor-pointer"
-                      >
-                        Play Again
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => startRoom(gameState.roomIndex + 1, gameState.mode)}
+                      className="min-h-[44px] rounded-xl bg-[#BEF43E] text-[#0B0D12] font-bold text-xs sm:text-sm cursor-pointer"
+                    >
+                      {gameState.phase === "campaign_complete" ? "Endless Deck 09 →" : "Next Deck →"}
+                    </button>
 
                     <Link
                       href="/explore"

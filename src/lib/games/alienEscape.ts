@@ -1,3 +1,5 @@
+import { randomStream } from "./run";
+
 export type EscapeDirection = "UP" | "DOWN" | "LEFT" | "RIGHT";
 export type EscapeMode = "standard" | "relaxed";
 export type EscapePhase = "ready" | "active" | "paused" | "room_cleared" | "timeout" | "campaign_complete";
@@ -321,13 +323,78 @@ function keyOf(x: number, y: number): string {
   return `${x},${y}`;
 }
 
+function buildEndlessAlienRoom(roomIndex: number): AlienRoomDef {
+  const rng = randomStream(9001 + roomIndex * 73);
+  const deckNum = roomIndex + 1;
+  const W = 9;
+  const H = 7;
+  // Build outer border walls and interior floor
+  const chars = Array.from({ length: H }, (_, y) =>
+    Array.from({ length: W }, (__, x) =>
+      x === 0 || x === W - 1 || y === 0 || y === H - 1 ? "#" : "."
+    )
+  );
+
+  // Carve deterministic solvable sector pattern per roomIndex
+  const sy = 1 + (roomIndex % 5);
+  const sx = 1;
+  const ey = 1 + ((roomIndex + 3) % 5);
+  const ex = W - 2;
+
+  chars[sy][sx] = "S";
+  chars[ey][ex] = "E";
+
+  // Add interior baffle pillars leaving guaranteed top/bottom bypass lanes (y=1 and y=5 stay clear except goal/door)
+  const wallCol = 3 + (roomIndex % 3);
+  for (let y = 2; y <= 4; y++) {
+    if (!(y === sy && wallCol === sx) && !(y === ey && wallCol === ex)) {
+      chars[y][wallCol] = "#";
+    }
+  }
+  const secondCol = wallCol === 5 ? 3 : wallCol + 2;
+  for (let y = 1; y <= 5; y++) {
+    if (y !== 3 && chars[y][secondCol] === ".") {
+      if (rng() > 0.35) chars[y][secondCol] = "#";
+    }
+  }
+
+  // Place switch or key/door cleanly on guaranteed accessible lane
+  const switchX = wallCol === 3 ? 2 : 3;
+  const switchY = sy === 1 ? 5 : 1;
+  chars[switchY][switchX] = "^";
+
+  if (roomIndex % 2 === 1) {
+    // Cyan keycard on walkable tile + cyan door before exit if free
+    const kx = 2;
+    const ky = sy === 5 ? 2 : 5;
+    if (chars[ky][kx] === ".") chars[ky][kx] = "k";
+    if (chars[ey][ex - 1] === ".") chars[ey][ex - 1] = "D";
+  }
+
+  return {
+    id: deckNum,
+    name: `Sector ${deckNum} Void`,
+    subtitle: "Endless procedural corridor — power the escape pod to advance!",
+    hint: "Sweep the accessible side lane for switches and keycards before heading to E.",
+    grid: chars.map((row) => row.join("")),
+    solution: [],
+  };
+}
+
+export function getAlienRoomDef(roomIndex: number): AlienRoomDef {
+  if (roomIndex >= 0 && roomIndex < ALIEN_ESCAPE_ROOMS.length) {
+    return ALIEN_ESCAPE_ROOMS[roomIndex];
+  }
+  return buildEndlessAlienRoom(Math.max(ALIEN_ESCAPE_ROOMS.length, roomIndex));
+}
+
 export function createAlienEscapeState(
   roomIndex = 0,
   mode: EscapeMode = "standard",
   starsByRoom: Record<number, number> = {}
 ): AlienEscapeState {
-  const safeIdx = Math.max(0, Math.min(ALIEN_ESCAPE_ROOMS.length - 1, roomIndex));
-  const def = ALIEN_ESCAPE_ROOMS[safeIdx];
+  const safeIdx = Math.max(0, roomIndex);
+  const def = getAlienRoomDef(safeIdx);
   const height = def.grid.length;
   const width = def.grid[0].length;
 

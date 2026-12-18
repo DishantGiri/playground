@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createBasketballState, launchBasketball, stepBasketball } from "../src/lib/games/basketballFlick";
 import { advanceRhythm, createRhythmChart, tapRhythmLane } from "../src/lib/games/rhythmTap";
 import { createPlanetJumper, planetJumperInput, stepPlanetJumper } from "../src/lib/games/planetJumper";
-import { BRIDGE_LEVELS, evaluateBridge, type BridgeBeam } from "../src/lib/games/bridgeBuilder";
+import { BRIDGE_LEVELS, evaluateBridge, getBridgeLevel, type BridgeBeam } from "../src/lib/games/bridgeBuilder";
 import { computeBowlingFrames, createBowlingState, rollBowlingBall, type FrameRecord } from "../src/lib/games/physicsBowling";
-import { createMarbleForLevel, MAZE_LEVELS, stepMagneticMarble } from "../src/lib/games/magneticMaze";
+import { createMarbleForLevel, getMazeLevel, MAZE_LEVELS, stepMagneticMarble } from "../src/lib/games/magneticMaze";
 import { createGravityPreset, stepGravityBodies } from "../src/lib/games/gravitySandbox";
 import { alienJetpackInput, createAlienJetpack, stepAlienJetpack } from "../src/lib/games/alienJetpack";
 import { createUfoCatcher, stepUfoCatcher, ufoCatcherInput } from "../src/lib/games/ufoCatcher";
@@ -90,6 +90,12 @@ describe("Batch 3 Solo Physics, Rhythm, Strategy & Alien Arcade", () => {
     const prevX = m.x;
     for (let i = 0; i < 30; i++) stepMagneticMarble(m, lvl, 1 / 60);
     assert.ok(m.x > prevX);
+
+    // Unlimited procedural levels work cleanly beyond handcrafted defaults
+    const endlessBridge = getBridgeLevel(12);
+    assert.ok(endlessBridge.nodes.length >= 6 && endlessBridge.budget > 2000);
+    const endlessMaze = getMazeLevel(15);
+    assert.ok(endlessMaze.walls.length >= 3 && endlessMaze.id === 16);
   });
 
   it("Gravity Sandbox integrates N-body orbits smoothly over time", () => {

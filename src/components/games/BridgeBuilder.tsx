@@ -5,8 +5,8 @@ import { Play, RotateCcw, Trash2, Trophy } from "lucide-react";
 import {
   BEAM_COST,
   beamSpentCost,
-  BRIDGE_LEVELS,
   evaluateBridge,
+  getBridgeLevel,
   type BeamMaterial,
   type BridgeBeam,
 } from "@/lib/games/bridgeBuilder";
@@ -26,7 +26,7 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
   const [done, setDone] = useState(false);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
 
-  const level = BRIDGE_LEVELS[lvlIdx];
+  const level = getBridgeLevel(lvlIdx);
   const spent = beamSpentCost(beams);
   const remaining = level.budget - spent;
 
@@ -90,9 +90,10 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
     let x = 60;
     let drop = 0;
     let raf = 0;
-    let prev = performance.now();
+    let prev = 0;
 
     function step(now: number) {
+      if (!prev) prev = now;
       const dt = Math.min(0.04, (now - prev) / 1000);
       prev = now;
 
@@ -118,20 +119,14 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
         setScore(nextScore);
         setBeams(evalRes.updatedBeams);
         setTesting(false);
-        if (lvlIdx + 1 >= BRIDGE_LEVELS.length) {
-          setDone(true);
-          setStatusMsg(`All 3 bridges crossed! Total score: ${nextScore}`);
-          void submitGameResultOnce({ activitySlug, resultId: runId, score: nextScore });
-        } else {
-          setStatusMsg(`${level.title} cleared (+${levelPts})! Loading next span...`);
-          setTimeout(() => {
-            setLvlIdx((i) => i + 1);
-            setBeams([]);
-            setTruckX(60);
-            setTruckDropY(0);
-            setSelectedNode(null);
-          }, 900);
-        }
+        setStatusMsg(`${level.title} cleared (+${levelPts})! Loading endless span #${lvlIdx + 2}...`);
+        setTimeout(() => {
+          setLvlIdx((i) => i + 1);
+          setBeams([]);
+          setTruckX(60);
+          setTruckDropY(0);
+          setSelectedNode(null);
+        }, 900);
         return;
       }
 
@@ -167,7 +162,7 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
     <div className="max-w-3xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
         <span>
-          Span {lvlIdx + 1}/{BRIDGE_LEVELS.length}: {level.title}
+          Span {lvlIdx + 1} (∞ Endless): {level.title}
         </span>
         <span className={remaining < 300 ? "text-amber-300" : "text-sky-300"}>
           Budget Left: ${remaining} / ${level.budget}
@@ -285,6 +280,17 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
             className="px-3 py-2 rounded-xl text-xs font-bold bg-white/5 text-slate-300 hover:bg-white/10 inline-flex items-center gap-1"
           >
             <Trash2 size={14} /> Clear
+          </button>
+          <button
+            type="button"
+            disabled={testing || score === 0}
+            onClick={() => {
+              setDone(true);
+              void submitGameResultOnce({ activitySlug, resultId: runId, score });
+            }}
+            className="px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 text-lime-300 hover:bg-white/15 disabled:opacity-40"
+          >
+            Finish & Save
           </button>
           <button
             type="button"

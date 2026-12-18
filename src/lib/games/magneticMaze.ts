@@ -1,4 +1,4 @@
-import { clamp } from "./run";
+import { clamp, randomStream } from "./run";
 
 export const MAZE_W = 540;
 export const MAZE_H = 360;
@@ -86,6 +86,42 @@ export const MAZE_LEVELS: MazeLevel[] = [
     ],
   },
 ];
+
+export function getMazeLevel(index: number): MazeLevel {
+  if (index >= 0 && index < MAZE_LEVELS.length) {
+    return MAZE_LEVELS[index];
+  }
+  const rng = randomStream(404 + index * 97);
+  const wallCount = Math.min(6, 3 + Math.floor((index - MAZE_LEVELS.length) / 2));
+  const walls: MazeWall[] = [];
+  const hazards: MazeHazard[] = [];
+
+  for (let i = 0; i < wallCount; i++) {
+    const wx = Math.round(115 + ((MAZE_W - 210) * i) / Math.max(1, wallCount - 1));
+    const fromTop = i % 2 === 0;
+    const gapH = Math.max(76, 118 - index * 3);
+    walls.push({
+      x: wx,
+      y: fromTop ? 0 : gapH,
+      w: 18,
+      h: fromTop ? MAZE_H - gapH : MAZE_H - gapH,
+    });
+    hazards.push({
+      x: clamp(wx + (fromTop ? 44 : -42), 95, MAZE_W - 95),
+      y: 65 + Math.round(rng() * (MAZE_H - 130)),
+      r: 15,
+    });
+  }
+
+  return {
+    id: index + 1,
+    title: `Flux Chamber #${index + 1}`,
+    start: { x: 56, y: index % 2 === 0 ? 74 : 286 },
+    goal: { x: MAZE_W - 56, y: index % 2 === 0 ? 286 : 74, r: 20 },
+    walls,
+    hazards,
+  };
+}
 
 export interface MarbleState {
   x: number;

@@ -4,8 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Magnet, RotateCcw, Trophy } from "lucide-react";
 import {
   createMarbleForLevel,
+  getMazeLevel,
   MAZE_H,
-  MAZE_LEVELS,
   MAZE_W,
   stepMagneticMarble,
   type MarbleState,
@@ -16,20 +16,23 @@ import { sound } from "@/lib/audio";
 export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [lvlIdx, setLvlIdx] = useState(0);
+  const [score, setScore] = useState(0);
   const [polarity, setPolarity] = useState<"attract" | "repel">("attract");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [falls, setFalls] = useState(0);
   const [done, setDone] = useState(false);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
 
-  const marbleRef = useRef<MarbleState>(createMarbleForLevel(MAZE_LEVELS[0]));
+  const marbleRef = useRef<MarbleState>(createMarbleForLevel(getMazeLevel(0)));
   const startMsRef = useRef<number>(0);
+  const polarityRef = useRef<"attract" | "repel">(polarity);
+  polarityRef.current = polarity;
 
   useEffect(() => {
     if (done) return;
-    const lvl = MAZE_LEVELS[lvlIdx];
+    const lvl = getMazeLevel(lvlIdx);
     marbleRef.current = createMarbleForLevel(lvl);
-    marbleRef.current.polarity = polarity;
+    marbleRef.current.polarity = polarityRef.current;
     if (lvlIdx === 0) startMsRef.current = performance.now();
 
     let raf = 0;
@@ -48,18 +51,7 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
         setFalls((f) => f + 1);
       } else if (res === "goal") {
         sound.playSuccess();
-        if (lvlIdx + 1 >= MAZE_LEVELS.length) {
-          const totalSec = (now - startMsRef.current) / 1000;
-          const score = Math.max(100, Math.round(1200 - totalSec * 12 - m.falls * 40));
-          setDone(true);
-          void submitGameResultOnce({
-            activitySlug,
-            resultId: runId,
-            score,
-            timeMs: Math.round(totalSec * 1000),
-          });
-          return;
-        }
+        setScore((prevScore) => prevScore + 250);
         setLvlIdx((i) => i + 1);
         return;
       }
@@ -179,6 +171,7 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
 
   function restart() {
     setLvlIdx(0);
+    setScore(0);
     setFalls(0);
     setElapsedSec(0);
     setDone(false);
@@ -186,12 +179,24 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
     startMsRef.current = performance.now();
   }
 
+  function finishAndSave() {
+    const finalScore = Math.max(score, lvlIdx * 250);
+    setDone(true);
+    void submitGameResultOnce({
+      activitySlug,
+      resultId: runId,
+      score: finalScore,
+      timeMs: Math.round(elapsedSec * 1000),
+    });
+  }
+
   return (
     <div className="max-w-2xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
         <span>
-          Maze {lvlIdx + 1}/{MAZE_LEVELS.length}: {MAZE_LEVELS[lvlIdx].title}
+          Maze {lvlIdx + 1} (∞ Endless): {getMazeLevel(lvlIdx).title}
         </span>
+        <span className="text-lime-300">Score: {score}</span>
         <span>Time: {elapsedSec.toFixed(1)}s</span>
         <span className="text-rose-300">Falls: {falls}</span>
       </div>
@@ -210,7 +215,9 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
       {done ? (
         <div className="rounded-2xl bg-black/35 border border-lime-300/30 p-5 text-center space-y-3">
           <Trophy className="mx-auto text-lime-300" size={38} />
-          <div className="text-xl font-black text-white">All 4 Mazes Cleared in {elapsedSec.toFixed(1)}s!</div>
+          <div className="text-xl font-black text-white">
+            Cleared {lvlIdx} Mazes ({score} pts) in {elapsedSec.toFixed(1)}s!
+          </div>
           <button
             onClick={restart}
             className="inline-flex items-center gap-2 rounded-xl bg-lime-300 text-black font-bold px-5 py-2.5"
@@ -221,17 +228,27 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="text-xs text-slate-400">Hold & drag magnet near the steel marble to pull or push it!</span>
-          <button
-            type="button"
-            onClick={() => setPolarity((p) => (p === "attract" ? "repel" : "attract"))}
-            className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border ${
-              polarity === "attract"
-                ? "border-sky-400 bg-sky-500/20 text-sky-200"
-                : "border-rose-400 bg-rose-500/20 text-rose-200"
-            }`}
-          >
-            <Magnet size={15} /> Polarity: {polarity === "attract" ? "ATTRACT (+)" : "REPEL (-)"} (Space)
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={score === 0}
+              onClick={finishAndSave}
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-white/10 text-lime-300 hover:bg-white/15 disabled:opacity-40"
+            >
+              Finish & Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setPolarity((p) => (p === "attract" ? "repel" : "attract"))}
+              className={`px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border ${
+                polarity === "attract"
+                  ? "border-sky-400 bg-sky-500/20 text-sky-200"
+                  : "border-rose-400 bg-rose-500/20 text-rose-200"
+              }`}
+            >
+              <Magnet size={15} /> Polarity: {polarity === "attract" ? "ATTRACT (+)" : "REPEL (-)"} (Space)
+            </button>
+          </div>
         </div>
       )}
     </div>

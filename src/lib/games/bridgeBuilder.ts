@@ -98,6 +98,45 @@ export const BRIDGE_LEVELS: BridgeLevel[] = [
   },
 ];
 
+export function getBridgeLevel(index: number): BridgeLevel {
+  if (index >= 0 && index < BRIDGE_LEVELS.length) {
+    return BRIDGE_LEVELS[index];
+  }
+  const tier = index - BRIDGE_LEVELS.length + 1;
+  const spanWidth = Math.min(410, 340 + tier * 10);
+  const gapStartX = Math.round((600 - spanWidth) / 2);
+  const gapEndX = gapStartX + spanWidth;
+  const deckY = 230;
+  const segments = Math.min(5, 4 + Math.floor(tier / 3));
+  const nodes: BridgeNode[] = [
+    { id: "L0", x: gapStartX, y: deckY, anchor: true },
+    { id: "L1", x: gapStartX, y: 138, anchor: true },
+  ];
+  for (let i = 1; i < segments; i++) {
+    const x = Math.round(gapStartX + (spanWidth * i) / segments);
+    nodes.push({ id: `M${i}`, x, y: deckY });
+    nodes.push({ id: `T${i}`, x, y: 132 - (i % 2) * 14 });
+  }
+  if (tier % 2 === 1) {
+    nodes.push({ id: "P0", x: 300, y: 312, anchor: true });
+  }
+  nodes.push(
+    { id: "R0", x: gapEndX, y: deckY, anchor: true },
+    { id: "R1", x: gapEndX, y: 138, anchor: true }
+  );
+
+  return {
+    id: `endless-${index + 1}`,
+    title: `Sector Span #${index + 1}`,
+    budget: 2400 + segments * 320,
+    gapStartX,
+    gapEndX,
+    deckY,
+    nodes,
+    fixedDeckPairs: [],
+  };
+}
+
 export function beamSpentCost(beams: BridgeBeam[]): number {
   return beams.reduce((acc, b) => acc + BEAM_COST[b.material], 0);
 }
