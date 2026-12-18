@@ -38,7 +38,7 @@ test("Connect Four rejects full column drops and detects diagonal wins cleanly",
   // P1(col3)->2, P2(col4)->1, P1(col4)->2, P2(col5)->0, P1(col4)->3 => diagonal [36, 30, 24, 18]
   const moves: Array<[string, number]> = [
     [h, 1], [g, 2], [h, 2], [g, 3], [h, 3], [g, 4],
-    [h, 3], [g, 4], [h, 4], [g, 5], [h, 4],
+    [h, 3], [g, 4], [h, 4], [g, 6], [h, 4],
   ];
   let lastRes;
   for (const [tok, col] of moves) {
