@@ -420,7 +420,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "solo",
   },
   {
@@ -458,7 +458,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "solo",
   },
   {
@@ -553,7 +553,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "solo",
   },
   {
@@ -572,7 +572,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "solo",
   },
   {
@@ -591,7 +591,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "solo",
   },
   {
@@ -610,7 +610,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "time",
-    implemented: false,
+    implemented: true,
     series: "solo",
   },
 
@@ -729,7 +729,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "sandbox",
-    implemented: false,
+    implemented: true,
     series: "party",
   },
   {
@@ -808,7 +808,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "alien",
   },
   {
@@ -827,7 +827,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "alien",
   },
   {
@@ -846,7 +846,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "alien",
   },
   {
@@ -904,7 +904,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 1,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "alien",
   },
   {

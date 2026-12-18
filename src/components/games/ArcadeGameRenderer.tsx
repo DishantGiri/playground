@@ -84,6 +84,61 @@ const SoloGuessLocation = dynamic(
   { ssr: false, loading: () => <GameLoadFallback /> }
 );
 
+const BasketballFlick = dynamic(
+  () => import("@/components/games/BasketballFlick").then((m) => m.BasketballFlick),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const RhythmTap = dynamic(
+  () => import("@/components/games/RhythmTap").then((m) => m.RhythmTap),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const PlanetJumper = dynamic(
+  () => import("@/components/games/arcade/PlanetJumper").then((m) => m.PlanetJumper),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const BridgeBuilder = dynamic(
+  () => import("@/components/games/BridgeBuilder").then((m) => m.BridgeBuilder),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const PhysicsBowling = dynamic(
+  () => import("@/components/games/PhysicsBowling").then((m) => m.PhysicsBowling),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const MagneticMaze = dynamic(
+  () => import("@/components/games/MagneticMaze").then((m) => m.MagneticMaze),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const GravitySandbox = dynamic(
+  () => import("@/components/games/GravitySandbox").then((m) => m.GravitySandbox),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const AlienJetpack = dynamic(
+  () => import("@/components/games/arcade/AlienJetpack").then((m) => m.AlienJetpack),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const UfoCatcher = dynamic(
+  () => import("@/components/games/arcade/UfoCatcher").then((m) => m.UfoCatcher),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const AlienMoonJump = dynamic(
+  () => import("@/components/games/arcade/AlienMoonJump").then((m) => m.AlienMoonJump),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const AlienLab = dynamic(
+  () => import("@/components/games/AlienLab").then((m) => m.AlienLab),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
 const StackTower = dynamic(
   () => import("@/components/games/StackTower").then((m) => m.StackTower),
   { ssr: false, loading: () => <GameLoadFallback /> }
@@ -245,6 +300,28 @@ export function ArcadeGameRenderer({ slug }: { slug: string }) {
         return <SoloEmojiMovies key={retryKey} activitySlug={slug} />;
       case "guess-the-location":
         return <SoloGuessLocation key={retryKey} activitySlug={slug} />;
+      case "basketball-flick":
+        return <BasketballFlick key={retryKey} activitySlug={slug} />;
+      case "rhythm-tap":
+        return <RhythmTap key={retryKey} activitySlug={slug} />;
+      case "planet-jumper":
+        return <PlanetJumper key={retryKey} />;
+      case "bridge-builder":
+        return <BridgeBuilder key={retryKey} activitySlug={slug} />;
+      case "physics-bowling":
+        return <PhysicsBowling key={retryKey} activitySlug={slug} />;
+      case "magnetic-maze":
+        return <MagneticMaze key={retryKey} activitySlug={slug} />;
+      case "gravity-sandbox":
+        return <GravitySandbox key={retryKey} activitySlug={slug} />;
+      case "alien-jetpack":
+        return <AlienJetpack key={retryKey} />;
+      case "ufo-catcher":
+        return <UfoCatcher key={retryKey} />;
+      case "alien-moon-jump":
+        return <AlienMoonJump key={retryKey} />;
+      case "alien-lab":
+        return <AlienLab key={retryKey} activitySlug={slug} />;
       default:
         return <ReactionTest key={retryKey} activitySlug={slug} />;
     }

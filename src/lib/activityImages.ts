@@ -55,6 +55,17 @@ export const ACTIVITY_IMAGES: Record<string, string> = {
   "guess-the-location": "/images/thumbs/guess-the-location.svg",
   "two-truths-and-a-lie": "/images/thumbs/two-truths-and-a-lie.svg",
   "emoji-movie-challenge": "/images/thumbs/emoji-movie-challenge.svg",
+  "basketball-flick": "/images/thumbs/basketball-flick.svg",
+  "rhythm-tap": "/images/thumbs/rhythm-tap.svg",
+  "planet-jumper": "/images/thumbs/planet-jumper.svg",
+  "bridge-builder": "/images/thumbs/bridge-builder.svg",
+  "physics-bowling": "/images/thumbs/physics-bowling.svg",
+  "magnetic-maze": "/images/thumbs/magnetic-maze.svg",
+  "gravity-sandbox": "/images/thumbs/gravity-sandbox.svg",
+  "alien-jetpack": "/images/thumbs/alien-jetpack.svg",
+  "ufo-catcher": "/images/thumbs/ufo-catcher.svg",
+  "alien-moon-jump": "/images/thumbs/alien-moon-jump.svg",
+  "alien-lab": "/images/thumbs/alien-lab.svg",
 };
 
 export function getActivityImage(activity: { slug: string; thumbnail?: string | null }): string {

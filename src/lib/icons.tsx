@@ -142,6 +142,28 @@ export function getActivityIcon(slug: string, className = "w-6 h-6") {
       return <Scale className={`${className} text-[#4ADE80]`} />;
     case "emoji-movie-challenge":
       return <Smile className={`${className} text-[#FBBF24]`} />;
+    case "basketball-flick":
+      return <CircleDot className={`${className} text-[#F97316]`} />;
+    case "rhythm-tap":
+      return <Music className={`${className} text-[#BEF43E]`} />;
+    case "planet-jumper":
+      return <Globe className={`${className} text-[#38BDF8]`} />;
+    case "bridge-builder":
+      return <Layers className={`${className} text-[#38BDF8]`} />;
+    case "physics-bowling":
+      return <CircleDot className={`${className} text-[#38BDF8]`} />;
+    case "magnetic-maze":
+      return <Compass className={`${className} text-[#BEF43E]`} />;
+    case "gravity-sandbox":
+      return <Sparkles className={`${className} text-[#FBBF24]`} />;
+    case "alien-jetpack":
+      return <Rocket className={`${className} text-[#BEF43E]`} />;
+    case "ufo-catcher":
+      return <Rocket className={`${className} text-[#A78BFA]`} />;
+    case "alien-moon-jump":
+      return <Zap className={`${className} text-[#38BDF8]`} />;
+    case "alien-lab":
+      return <BrainCircuit className={`${className} text-[#BEF43E]`} />;
     default:
       return <ActivityIcon className={`${className} text-violet-500`} />;
   }
