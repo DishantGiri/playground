@@ -4,9 +4,13 @@ const MUTE_KEY = "bored_sound_muted";
 const HAPTICS_KEY = "bored_haptics_disabled";
 const SFX_KEY = "bored.sfx.enabled";
 const MUSIC_KEY = "bored.music.enabled";
+const SFX_VOL_KEY = "bored.sfx.volume";
+const CHAT_VOL_KEY = "bored.chat.volume";
 
 class SoundFX {
   private volume = 100;
+  private sfxVolume = 100;
+  private chatVolume = 85;
   private sfxEnabled = true;
   private musicEnabled = true;
   private outputs = new WeakMap<AudioContext,GainNode>();
@@ -63,6 +67,28 @@ class SoundFX {
     try { localStorage.setItem(MUSIC_KEY, String(next)); } catch {}
   }
 
+  public getSfxVolume(): number {
+    this.initFromStorage();
+    return this.sfxVolume;
+  }
+
+  public setSfxVolume(val: number): void {
+    this.initFromStorage();
+    this.sfxVolume = Math.max(0, Math.min(100, val));
+    try { localStorage.setItem(SFX_VOL_KEY, String(this.sfxVolume)); } catch {}
+  }
+
+  public getChatVolume(): number {
+    this.initFromStorage();
+    return this.chatVolume;
+  }
+
+  public setChatVolume(val: number): void {
+    this.initFromStorage();
+    this.chatVolume = Math.max(0, Math.min(100, val));
+    try { localStorage.setItem(CHAT_VOL_KEY, String(this.chatVolume)); } catch {}
+  }
+
   public getVolume() { this.initFromStorage();return this.volume; }
   public setVolume(value:number) {
     this.volume = Math.max(0,Math.min(100,value));
@@ -98,6 +124,10 @@ class SoundFX {
       this.muted = localStorage.getItem(MUTE_KEY) === "true";
       this.sfxEnabled = localStorage.getItem(SFX_KEY) !== "false";
       this.musicEnabled = localStorage.getItem(MUSIC_KEY) !== "false";
+      const sfxVol = Number(localStorage.getItem(SFX_VOL_KEY) ?? 100);
+      if (Number.isFinite(sfxVol) && sfxVol >= 0 && sfxVol <= 100) this.sfxVolume = sfxVol;
+      const chatVol = Number(localStorage.getItem(CHAT_VOL_KEY) ?? 85);
+      if (Number.isFinite(chatVol) && chatVol >= 0 && chatVol <= 100) this.chatVolume = chatVol;
     } catch {
       this.muted = false;
     }
@@ -361,6 +391,74 @@ class SoundFX {
       osc.start(now);
       osc.stop(now + 0.12);
     } catch {}
+  }
+
+  private playTone(
+    tag: string,
+    freqs: number[],
+    stepSec: number,
+    durSec: number,
+    type: OscillatorType,
+    peakGain: number,
+    minGapMs = 90
+  ) {
+    this.initFromStorage();
+    if (!this.canTrigger(tag, minGapMs)) return;
+    const volScale = this.sfxVolume / 100;
+    if (volScale <= 0) return;
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      freqs.forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        this.trackOsc(osc);
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f, now + i * stepSec);
+        gain.gain.setValueAtTime(Math.max(0.01, peakGain * volScale), now + i * stepSec);
+        gain.gain.exponentialRampToValueAtTime(0.005, now + i * stepSec + durSec);
+        osc.connect(gain);
+        gain.connect(this.output(ctx));
+        osc.start(now + i * stepSec);
+        osc.stop(now + i * stepSec + durSec);
+      });
+    } catch {}
+  }
+
+  public playJoin() {
+    this.playTone("join", [440, 587.33], 0.06, 0.14, "sine", 0.14, 180);
+  }
+
+  public playLeave() {
+    this.playTone("leave", [440, 329.63], 0.06, 0.14, "sine", 0.12, 180);
+  }
+
+  public playMessage() {
+    if (this.chatVolume <= 0) return;
+    const scale = this.chatVolume / 100;
+    this.playTone("chat", [660], 0, 0.07, "sine", 0.09 * scale, 160);
+  }
+
+  public playNearGuess() {
+    this.triggerHaptic(12);
+    this.playTone("near", [523.25, 587.33], 0.06, 0.12, "triangle", 0.15, 140);
+  }
+
+  public playTick(urgent = false) {
+    this.playTone(
+      urgent ? "tick-urgent" : "tick",
+      [urgent ? 920 : 620],
+      0,
+      urgent ? 0.09 : 0.045,
+      urgent ? "triangle" : "sine",
+      urgent ? 0.14 : 0.06,
+      750
+    );
+  }
+
+  public playReaction() {
+    this.playTone("reaction", [698.46, 880], 0.04, 0.09, "sine", 0.1, 220);
   }
 }
 

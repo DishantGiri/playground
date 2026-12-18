@@ -243,7 +243,8 @@ export function checkConnectFourWinner(board: (1 | 2 | null)[]): { winner: 1 | 2
 
 export function capacity(type: MultiplayerGameType) {
   if (type === "quiz-battle") return 20;
-  if (type === "find-the-imposter" || type === "two-truths-and-a-lie" || type === "draw-and-guess")
+  if (type === "draw-and-guess") return 16;
+  if (type === "find-the-imposter" || type === "two-truths-and-a-lie")
     return 12;
   if (
     type === "bomb-pass" ||

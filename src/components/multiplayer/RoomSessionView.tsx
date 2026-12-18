@@ -5,6 +5,8 @@ import { OnlinePartyStage } from "./OnlinePartyStage";
 import { OnlineArenaStage } from "./OnlineArenaStage";
 import { OnlineExactMatch } from "./OnlineExactMatch";
 import { OnlineRps } from "./OnlineRps";
+import { DrawGuessGame } from "./draw-guess/DrawGuessGame";
+import type { DrawWireDelta } from "@/lib/games/drawGuessEngine";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -101,12 +103,26 @@ export function RoomSessionView({
   // Invite pre-join form state
   const [joinName, setJoinName] = useState("");
   const [joinAvatar, setJoinAvatar] = useState("bolt");
+  const [joinSpectator, setJoinSpectator] = useState(false);
   const [joinError, setJoinError] = useState("");
   const [isJoining, setIsJoining] = useState(false);
 
   const eventSourceRef = useRef<EventSource | null>(null);
   const fallbackPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const joinInFlightRef = useRef(false);
+  const drawDeltaListenersRef = useRef<Set<(deltas: DrawWireDelta[]) => void>>(new Set());
+  const prevWaitingPlayersRef = useRef<number>(initialRoom?.players.length ?? 0);
+  const playerNumberRef = useRef<number>(playerNumber);
+  useEffect(() => {
+    playerNumberRef.current = playerNumber;
+  }, [playerNumber]);
+
+  const subscribeDrawDeltas = useCallback((cb: (deltas: DrawWireDelta[]) => void) => {
+    drawDeltaListenersRef.current.add(cb);
+    return () => {
+      drawDeltaListenersRef.current.delete(cb);
+    };
+  }, []);
 
   const updateClockOffset = useCallback((serverTime?: number) => {
     if (typeof serverTime === "number") {
@@ -222,13 +238,14 @@ export function RoomSessionView({
             }
       }
 
-      if (data.playerCount >= data.maxPlayers) {
+      const isDrawGuessRoom = data.gameType === "draw-and-guess";
+      if (data.playerCount >= data.maxPlayers && !isDrawGuessRoom) {
         setBootError("This room is full. Try another room.");
         setBootState("error");
         return;
       }
 
-      if (data.status === "playing") {
+      if (data.status === "playing" && !isDrawGuessRoom) {
         setBootError("This match has already started.");
         setBootState("error");
         return;
@@ -291,6 +308,12 @@ export function RoomSessionView({
         try {
           const payload = JSON.parse(evt.data);
           updateClockOffset(payload.serverTime);
+          if (payload.type === "draw_event" && Array.isArray(payload.drawDeltas)) {
+            if (payload.excludeSeat !== playerNumberRef.current) {
+              drawDeltaListenersRef.current.forEach((cb) => cb(payload.drawDeltas));
+            }
+            return;
+          }
           if (payload.type === "room_closed") {
             clearRoomSession(code);
             setBootError("This room was closed.");
@@ -399,6 +422,7 @@ export function RoomSessionView({
           playerName: finalName,
           avatar: joinAvatar,
           clientId: getClientId(),
+          spectator: joinSpectator,
         }),
       });
       const data = await res.json();
@@ -428,8 +452,8 @@ export function RoomSessionView({
     }
   };
 
-  // Authoritative Action Dispatch
-  const handleAction = useCallback(
+  // Authoritative Action Dispatch (returns privateFeedback when available)
+  const handleDrawAction = useCallback(
     async (action: string, payload?: RoomActionPayload) => {
       if (!room?.code || !playerToken) return;
       setIsSubmitting(true);
@@ -448,7 +472,11 @@ export function RoomSessionView({
         if (data.success) {
           updateClockOffset(data.serverTime);
           if (data.room) setRoom(data.room);
+          return { privateFeedback: data.privateFeedback };
         } else if (data.error) {
+          if (data.privateFeedback) {
+            return { privateFeedback: data.privateFeedback };
+          }
           setActionError(data.error);
           setTimeout(() => setActionError(""), 3500);
         }
@@ -461,6 +489,42 @@ export function RoomSessionView({
     },
     [room, playerToken, updateClockOffset]
   );
+
+  const handleAction = useCallback(
+    async (action: string, payload?: RoomActionPayload) => {
+      await handleDrawAction(action, payload);
+    },
+    [handleDrawAction]
+  );
+
+  // Non-blocking high-frequency stroke emitter (zero React state toggles)
+  const handleSilentDrawCommands = useCallback(
+    async (turnId: number, commands: DrawWireDelta[]) => {
+      const code = room?.code;
+      if (!code || !playerToken || commands.length === 0) return;
+      try {
+        await fetch(`/api/multiplayer/room/${code}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            playerToken,
+            action: "draw_commands",
+            payload: { turnId, commands },
+          }),
+        });
+      } catch {}
+    },
+    [room, playerToken]
+  );
+
+  // Play join notification sound in waiting lobby when new players enter
+  useEffect(() => {
+    if (!room || room.status !== "waiting") return;
+    if (room.players.length > prevWaitingPlayersRef.current) {
+      sound.playJoin();
+    }
+    prevWaitingPlayersRef.current = room.players.length;
+  }, [room]);
 
   // Clean Leave Room
   const handleLeave = async () => {
@@ -599,6 +663,18 @@ export function RoomSessionView({
                 />
               </div>
 
+              {roomSummary.gameType === "draw-and-guess" && (
+                <label className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-[#2B303B] text-xs font-semibold text-[#A1A1AA] cursor-pointer">
+                  <span>Join as Spectator (watch &amp; chat)</span>
+                  <input
+                    type="checkbox"
+                    checked={joinSpectator}
+                    onChange={(e) => setJoinSpectator(e.target.checked)}
+                    className="w-4 h-4 accent-[#BEF43E]"
+                  />
+                </label>
+              )}
+
               {joinError && (
                 <p className="text-xs text-[#F87171] font-medium text-center" role="alert">
                   {joinError}
@@ -708,13 +784,17 @@ export function RoomSessionView({
               </div>
             )}
 
-            {/* 1v1 Visual Versus Player Matchup */}
+            {/* Player Versus / Lobby Roster */}
             <PlayerVersus
               players={room.players}
               maxPlayers={room.maxPlayers}
               myToken={"seat-" + playerNumber}
               isHost={isHost}
-              onKick={(playerId) => handleAction("kick_player", { playerId })}
+              onKick={(playerId) => void handleAction("kick_player", { playerId })}
+              onMute={(num) => void handleAction("mute_player", { playerNumber: num })}
+              onTransferHost={(num) =>
+                void handleAction("transfer_host", { playerNumber: num })
+              }
             />
 
             {/* Room Code & Invite Card */}
@@ -766,7 +846,7 @@ export function RoomSessionView({
                 </GameButton>
               )}
 
-              <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
@@ -774,6 +854,16 @@ export function RoomSessionView({
                 >
                   Change Avatar / Nickname
                 </button>
+
+                {room.gameType === "draw-and-guess" && !isHost && (
+                  <button
+                    type="button"
+                    onClick={() => void handleAction("toggle_spectator")}
+                    className="min-h-[44px] px-3 rounded-xl text-xs font-semibold bg-[#1D212B] border border-[#2B303B] text-[#818CF8] hover:text-white transition-colors cursor-pointer"
+                  >
+                    {me?.spectator ? "Switch to Player" : "Spectate Instead"}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -808,6 +898,21 @@ export function RoomSessionView({
   }
 
   // =========================================================================
+  if (room.drawGuess) {
+    return (
+      <DrawGuessGame
+        room={room}
+        seat={playerNumber}
+        offset={serverClockOffsetMs}
+        busy={isSubmitting}
+        connectionState={connectionState}
+        subscribeDrawDeltas={subscribeDrawDeltas}
+        onAction={handleDrawAction}
+        onSilentCommands={handleSilentDrawCommands}
+        onLeave={handleLeave}
+      />
+    );
+  }
   if(room.trivia)return <OnlineTrivia room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
   if(room.party)return <OnlinePartyStage room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
   if(room.arena)return <OnlineArenaStage room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;

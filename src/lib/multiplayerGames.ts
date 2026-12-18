@@ -168,10 +168,10 @@ const GAME_META_MAP: Record<
     popularityRank: 15,
   },
   "draw-and-guess": {
-    shortDescription: "Sketch the secret word live on canvas while friends race to guess it.",
+    shortDescription: "Sketch the secret word live on canvas while up to 16 friends race to guess it.",
     category: "Party",
-    players: 12,
-    playersLabel: "3–12 Players",
+    players: 16,
+    playersLabel: "2–16 Players",
     badge: "Party",
     duration: "4 min",
     durationMinutes: 4,

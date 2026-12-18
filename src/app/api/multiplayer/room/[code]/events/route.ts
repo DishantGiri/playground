@@ -53,8 +53,12 @@ export async function GET(req: Request, { params }: RouteParams) {
 
   const stream = new ReadableStream({
     start(controller) {
-      const sendEvent = (data: object) => {
+      const sendEvent = (data: Record<string, unknown>) => {
         try {
+          if (data.type === "draw_event") {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
+            return;
+          }
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ ...data, playerNumber: roomSeat(normalizedCode, playerToken) })}\n\n`));
         } catch {
           cleanup();

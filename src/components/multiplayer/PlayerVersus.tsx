@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Crown, Check, Clock, UserX, Loader2, WifiOff } from "lucide-react";
+import { Crown, Check, Clock, UserX, Loader2, WifiOff, VolumeX, Eye, ArrowUpRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Player } from "@/lib/multiplayerStore";
 import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
@@ -12,6 +12,8 @@ interface PlayerVersusProps {
   myToken: string;
   isHost: boolean;
   onKick?: (playerId: string) => void;
+  onMute?: (playerNumber: number) => void;
+  onTransferHost?: (playerNumber: number) => void;
 }
 
 export function PlayerVersus({
@@ -20,31 +22,41 @@ export function PlayerVersus({
   myToken,
   isHost,
   onKick,
+  onMute,
+  onTransferHost,
 }: PlayerVersusProps) {
   const me = players.find((p) => p.id === myToken) || players[0];
   const others = players.filter((p) => p.id !== me?.id);
   const opponent = others[0];
 
-  // For >2 player modes, render responsive player grid
+  // For >2 player modes, render responsive compact player grid
   if (maxPlayers > 2) {
+    const emptySlots = Math.min(4, Math.max(0, maxPlayers - players.filter((p) => !p.spectator).length));
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 max-h-[260px] overflow-y-auto pr-1">
         {players.map((p) => (
           <PlayerSlotCard
             key={p.id}
             player={p}
+            compact
             isYou={p.id === myToken}
             canKick={isHost && p.role !== "host"}
             onKick={onKick ? () => onKick(p.id) : undefined}
+            onMute={onMute && isHost && p.role !== "host" ? () => onMute(p.playerNumber) : undefined}
+            onTransferHost={
+              onTransferHost && isHost && p.role !== "host"
+                ? () => onTransferHost(p.playerNumber)
+                : undefined
+            }
           />
         ))}
-        {Array.from({ length: Math.max(0, maxPlayers - players.length) }).map((_, i) => (
+        {Array.from({ length: emptySlots }).map((_, i) => (
           <div
             key={`empty-${i}`}
-            className="p-4 rounded-2xl border border-dashed border-[#2B303B] bg-[#0B0D12]/60 flex items-center justify-center gap-2 text-xs text-[#A1A1AA]"
+            className="p-3 rounded-2xl border border-dashed border-[#2B303B] bg-[#0B0D12]/60 flex items-center justify-center gap-2 text-[11px] text-[#A1A1AA] min-h-[100px]"
           >
-            <Loader2 className="w-4 h-4 animate-spin text-[#BEF43E]" />
-            <span>Waiting for player…</span>
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#BEF43E]" />
+            <span>Open seat</span>
           </div>
         ))}
       </div>
@@ -119,47 +131,86 @@ export function PlayerVersus({
 function PlayerSlotCard({
   player,
   isYou,
+  compact = false,
   canKick,
   onKick,
+  onMute,
+  onTransferHost,
 }: {
   player: Player;
   isYou: boolean;
+  compact?: boolean;
   canKick: boolean;
   onKick?: () => void;
+  onMute?: () => void;
+  onTransferHost?: () => void;
 }) {
   const disconnected = player.connected === false;
 
   return (
     <div
-      className={`relative rounded-2xl p-4 border flex flex-col items-center text-center gap-2.5 min-h-[146px] justify-center transition-colors ${
+      className={`relative rounded-2xl ${compact ? "p-2.5 min-h-[100px] gap-1.5" : "p-4 min-h-[146px] gap-2.5"} border flex flex-col items-center text-center justify-center transition-colors ${
         isYou
           ? "bg-[#1D212B] border-[#BEF43E]/40"
           : "bg-[#0B0D12]/80 border-[#2B303B]"
       }`}
     >
       {/* Top status badges */}
-      <div className="w-full flex items-center justify-between gap-2">
+      <div className="w-full flex items-center justify-between gap-1">
         <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${
             player.role === "host"
               ? "bg-[#FBBF24]/15 text-[#FBBF24] border border-[#FBBF24]/30"
-              : "bg-[#171A22] text-[#A1A1AA] border border-[#2B303B]"
+              : player.spectator
+                ? "bg-[#818CF8]/15 text-[#818CF8] border border-[#818CF8]/30"
+                : "bg-[#171A22] text-[#A1A1AA] border border-[#2B303B]"
           }`}
         >
           {player.role === "host" && <Crown className="w-3 h-3" />}
-          <span>{player.role === "host" ? "Host" : "Challenger"}</span>
+          {player.spectator && <Eye className="w-3 h-3" />}
+          <span>{player.role === "host" ? "Host" : player.spectator ? "Spectator" : "Player"}</span>
         </span>
 
-        {canKick && onKick ? (
-          <button
-            type="button"
-            onClick={onKick}
-            title={`Remove ${player.name}`}
-            aria-label={`Remove ${player.name}`}
-            className="w-7 h-7 rounded-lg bg-[#171A22] hover:bg-[#F87171]/20 border border-[#2B303B] text-[#A1A1AA] hover:text-[#F87171] flex items-center justify-center transition-colors cursor-pointer"
-          >
-            <UserX className="w-3.5 h-3.5" />
-          </button>
+        {canKick ? (
+          <div className="flex items-center gap-1">
+            {onTransferHost && (
+              <button
+                type="button"
+                onClick={onTransferHost}
+                title={`Make ${player.name} host`}
+                aria-label={`Make ${player.name} host`}
+                className="w-6 h-6 rounded-md bg-[#171A22] hover:bg-[#FBBF24]/20 border border-[#2B303B] text-[#A1A1AA] hover:text-[#FBBF24] flex items-center justify-center cursor-pointer"
+              >
+                <ArrowUpRight className="w-3 h-3" />
+              </button>
+            )}
+            {onMute && (
+              <button
+                type="button"
+                onClick={onMute}
+                title={player.muted ? `Unmute ${player.name}` : `Mute ${player.name}`}
+                aria-label={player.muted ? `Unmute ${player.name}` : `Mute ${player.name}`}
+                className={`w-6 h-6 rounded-md border flex items-center justify-center cursor-pointer ${
+                  player.muted
+                    ? "bg-[#F87171]/20 border-[#F87171]/40 text-[#F87171]"
+                    : "bg-[#171A22] border-[#2B303B] text-[#A1A1AA] hover:text-white"
+                }`}
+              >
+                <VolumeX className="w-3 h-3" />
+              </button>
+            )}
+            {onKick && (
+              <button
+                type="button"
+                onClick={onKick}
+                title={`Remove ${player.name}`}
+                aria-label={`Remove ${player.name}`}
+                className="w-6 h-6 rounded-md bg-[#171A22] hover:bg-[#F87171]/20 border border-[#2B303B] text-[#A1A1AA] hover:text-[#F87171] flex items-center justify-center cursor-pointer"
+              >
+                <UserX className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         ) : (
           <span
             className={`w-2 h-2 rounded-full ${
@@ -170,19 +221,19 @@ function PlayerSlotCard({
         )}
       </div>
 
-      {/* Large Avatar */}
+      {/* Avatar */}
       <PlayerAvatar
         avatarId={player.avatar || "fox"}
-        size="lg"
+        size={compact ? "sm" : "lg"}
         isHost={player.role === "host"}
         connected={!disconnected}
       />
 
       {/* Name & Ready Indicator */}
-      <div className="space-y-1 min-w-0 w-full">
-        <div className="font-display text-sm sm:text-base font-bold text-white truncate px-2">
+      <div className="space-y-0.5 min-w-0 w-full">
+        <div className={`font-display ${compact ? "text-xs" : "text-sm sm:text-base"} font-bold text-white truncate px-1`}>
           {player.name}
-          {isYou && <span className="text-[#BEF43E] font-medium text-xs ml-1.5">(You)</span>}
+          {isYou && <span className="text-[#BEF43E] font-medium text-[10px] ml-1">(You)</span>}
         </div>
 
         <div className="flex items-center justify-center gap-1.5">

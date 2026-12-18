@@ -60,6 +60,7 @@ export async function POST(req: Request, { params }: RouteParams) {
     return NextResponse.json({
       success: true,
       room: result.room || null,
+      privateFeedback: result.privateFeedback || null,
       serverTime: Date.now(),
     });
   } catch (error) {

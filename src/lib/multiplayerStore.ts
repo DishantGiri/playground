@@ -32,6 +32,19 @@ export * from "./multiplayerShared";
 import {capacity,VALID_GAME_TYPES,type MultiplayerGameType,MORRIS_ADJACENCY,checkMorrisMillFormed,isPartOfAnyMill,CARD_IMAGE_ITEMS,RICH_MEMORY_ITEMS,checkConnectFourWinner} from "./multiplayerShared";
 import {createTrivia,tickTrivia,answerTrivia,leaveTrivia,type Trivia} from "./games/trivia";
 import {
+  createDrawGuessState,
+  getNextDrawGuessWakeup,
+  handleDrawGuessAction,
+  joinDrawGuessMidGame,
+  leaveDrawGuessPlayer,
+  normalizeDrawGuessConfig,
+  sanitizeDrawGuessForViewer,
+  tickDrawGuessState,
+  type DrawGuessConfig,
+  type DrawGuessState,
+  type DrawWireDelta,
+} from "./games/drawGuessEngine";
+import {
   createPartyState,
   handlePartyAction,
   leaveParty,
@@ -50,6 +63,8 @@ export interface Player {
   playerNumber: number;
   ready?: boolean;
   connected?: boolean;
+  muted?: boolean;
+  spectator?: boolean;
   lastSeen: number;
 }
 
@@ -132,12 +147,14 @@ export interface CustomRoomOptions {
   isPublic?: boolean;
   lobbyMode?: boolean;
   roomName?: string;
+  maxPlayers?: number;
   timerSeconds?: number;
   dotsGridSize?: number;
   memoryGridSize?: string;
   morrisFlyAllowed?: boolean;
   reactionTargetScore?: number;
   numberGuessMaxAttempts?: number;
+  drawGuessConfig?: Partial<DrawGuessConfig>;
 }
 
 export interface QuickMessage {
@@ -173,6 +190,7 @@ export interface MultiplayerRoom {
   rps?: Rps;
   trivia?: Trivia;
   party?: PartyState;
+  drawGuess?: DrawGuessState;
   arena?: ArenaState;
   exactMatch?: ExactMatchState;
   reactionDuel?: ReactionDuelState;
@@ -185,8 +203,10 @@ export interface MultiplayerRoom {
 }
 
 type RoomEventPayload = {
-  type: "room_update" | "room_closed";
+  type: "room_update" | "room_closed" | "draw_event";
   room?: MultiplayerRoom;
+  drawDeltas?: DrawWireDelta[];
+  excludeSeat?: number;
   serverTime: number;
 };
 
@@ -269,6 +289,32 @@ export function notifyRoomSubscribers(
   }
 }
 
+export function emitRoomDrawEvents(
+  code: string,
+  drawDeltas: DrawWireDelta[],
+  excludeToken?: string,
+  excludeSeat?: number
+) {
+  if (drawDeltas.length === 0) return;
+  const normalized = extractRoomCode(code);
+  const set = subscribers.get(normalized);
+  if (!set || set.size === 0) return;
+  const now = Date.now();
+  for (const entry of set) {
+    if (excludeToken && entry.viewerToken === excludeToken) continue;
+    try {
+      entry.listener({
+        type: "draw_event",
+        drawDeltas,
+        excludeSeat,
+        serverTime: now,
+      });
+    } catch {
+      // ignore broken stream listeners
+    }
+  }
+}
+
 export function roomSeat(code: string, token?: string) {
   return rooms.get(code)?.players.find(p => p.id === token)?.playerNumber;
 }
@@ -304,6 +350,9 @@ export function sanitizeRoomForClient(
 
   if (room.party) {
     clone.party = sanitizePartyForViewer(room.party, viewerSeat);
+  }
+  if (room.drawGuess) {
+    clone.drawGuess = sanitizeDrawGuessForViewer(room.drawGuess, viewerSeat);
   }
   if (room.arena) {
     clone.arena = sanitizeArenaForViewer(room.arena, viewerSeat);
@@ -554,23 +603,37 @@ export function createRoom(
   const initialGameData = initGameState(gameType, 1, customOptions);
   const lobbyMode = customOptions?.lobbyMode ?? false;
 
+  const defaultCap = capacity(gameType);
+  const maxPlayers =
+    gameType === "draw-and-guess"
+      ? Math.max(2, Math.min(16, Math.round(Number(customOptions?.maxPlayers) || 12)))
+      : defaultCap;
+  const normalizedOptions =
+    gameType === "draw-and-guess"
+      ? {
+          ...customOptions,
+          maxPlayers,
+          drawGuessConfig: normalizeDrawGuessConfig(customOptions?.drawGuessConfig),
+        }
+      : customOptions;
+
   const room: MultiplayerRoom = {
     code,
-    name: customOptions?.roomName?.trim() || `${safeName}'s Room`,
+    name: normalizedOptions?.roomName?.trim() || `${safeName}'s Room`,
     gameType,
     createdAt: Date.now(),
     lastActivity: Date.now(),
     status: "waiting",
     lobbyMode,
-    maxPlayers: capacity(gameType),
+    maxPlayers,
     round: 1,
     turnStartedAt: null,
     players: [host],
     scores: { p1: 0, p2: 0 },
     winner: null,
     startingPlayer: 1,
-    isPublic: customOptions?.isPublic ?? true,
-    customOptions,
+    isPublic: normalizedOptions?.isPublic ?? true,
+    customOptions: normalizedOptions,
     messages: [],
     ...initialGameData,
   };
@@ -760,6 +823,7 @@ export interface JoinRoomOptions {
   clientId?: string;
   playerToken?: string;
   avatar?: string;
+  spectator?: boolean;
 }
 
 export function joinRoom(
@@ -812,12 +876,16 @@ export function joinRoom(
 
   if (options?.reconnectOnly) return {success: false, error: "No existing seat."};
 
-  // 2. Prevent joining a finished or full room
-  if (room.players.length >= room.maxPlayers) {
-    return { success: false, error: "This room is full. Try another room." };
+  // 2. Prevent joining a finished or full room (except Draw & Guess spectator/mid-game)
+  const isDrawGuess = room.gameType === "draw-and-guess";
+  const wantSpectator = isDrawGuess && options?.spectator === true;
+  if (!wantSpectator && room.players.filter((p) => !p.spectator).length >= room.maxPlayers) {
+    if (!isDrawGuess || room.players.length >= room.maxPlayers + 4) {
+      return { success: false, error: "This room is full. Try another room." };
+    }
   }
 
-  if (room.status === "playing") {
+  if (room.status === "playing" && !isDrawGuess) {
     return { success: false, error: "This match has already started." };
   }
 
@@ -832,6 +900,12 @@ export function joinRoom(
   const assignedRole: "host" | "guest" = room.players.length === 0 ? "host" : "guest";
 
   const playerToken = "tok_" + crypto.randomUUID();
+  const isSpectatorSeat =
+    wantSpectator ||
+    (isDrawGuess &&
+      room.status === "playing" &&
+      room.players.filter((p) => !p.spectator).length >= room.maxPlayers);
+
   const guest: Player = {
     id: playerToken,
     clientId: options?.clientId,
@@ -841,13 +915,17 @@ export function joinRoom(
     playerNumber: assignedNumber,
     ready: room.lobbyMode ? false : true,
     connected: true,
+    spectator: isSpectatorSeat,
     lastSeen: Date.now(),
   };
 
   room.players.push(guest);
   room.lastActivity = Date.now();
 
-  if (!room.lobbyMode) {
+  if (room.status === "playing" && room.drawGuess) {
+    joinDrawGuessMidGame(room.drawGuess, assignedNumber, safeName, Date.now(), isSpectatorSeat);
+    updateDrawGuess(room, true);
+  } else if (!room.lobbyMode) {
     room.status = "playing";
     room.turnStartedAt = Date.now();
     beginTimedGame(room);
@@ -923,6 +1001,12 @@ export function setPlayerConnection(code: string, playerToken: string, connected
         updateTrivia(liveRoom,true);
         return;
       }
+      if(liveRoom.drawGuess){
+        liveRoom.players=liveRoom.players.filter(p=>p!==departed);
+        leaveDrawGuessPlayer(liveRoom.drawGuess,departed.playerNumber,departed.name,Date.now());
+        updateDrawGuess(liveRoom,true);
+        return;
+      }
       if(liveRoom.party){
         liveRoom.players=liveRoom.players.filter(p=>p!==departed);
         leaveParty(liveRoom.party,departed.playerNumber,Date.now());
@@ -964,6 +1048,7 @@ export function getRoom(
   checkReactionTimer(room);
   checkMemoryDuelTimer(room);
   updateTrivia(room);
+  updateDrawGuess(room);
   updateParty(room);
   updateArena(room);
   checkTurnTimer(room);
@@ -1080,9 +1165,37 @@ const PARTY_GAME_TYPES = new Set<string>([
   "word-chain",
   "two-truths-and-a-lie",
   "emoji-movie-challenge",
-  "draw-and-guess",
   "guess-the-location",
 ]);
+
+function updateDrawGuess(room: MultiplayerRoom, changed = false) {
+  const s = room.drawGuess;
+  if (!s || room.status !== "playing") return;
+  const now = Date.now();
+  if (!tickDrawGuessState(s, now) && !changed) return;
+  clearRoomTimer(room.code);
+  for (const p of room.players) {
+    if (s.scores[p.playerNumber] !== undefined && p.playerNumber <= 2) {
+      if (p.playerNumber === 1) room.scores.p1 = s.scores[1] ?? room.scores.p1;
+      if (p.playerNumber === 2) room.scores.p2 = s.scores[2] ?? room.scores.p2;
+    }
+  }
+  if (s.phase === "done") {
+    room.status = "finished";
+    room.winner = s.winners.length === 1 ? s.winners[0] : "draw";
+    room.winReason = s.notice || "Match complete!";
+    room.turnStartedAt = null;
+  } else {
+    const nextWakeup = getNextDrawGuessWakeup(s);
+    const delay = Math.max(10, Math.min(60_000, nextWakeup - Date.now()));
+    const timer = setTimeout(() => {
+      if (rooms.get(room.code) === room && room.drawGuess === s) updateDrawGuess(room, true);
+    }, delay);
+    timer.unref?.();
+    activeTimers.set(room.code, timer);
+  }
+  notifyRoomSubscribers(room.code);
+}
 
 function updateParty(room: MultiplayerRoom, changed = false) {
   const s = room.party;
@@ -1150,6 +1263,18 @@ function updateArena(room: MultiplayerRoom, changed = false) {
 }
 
 function beginTimedGame(room: MultiplayerRoom) {
+  if(room.gameType==="draw-and-guess"){
+    const activeSeats=room.players.filter(p=>!p.spectator).map(p=>p.playerNumber).sort((a,b)=>a-b);
+    room.drawGuess=createDrawGuessState(
+      activeSeats,
+      room.customOptions?.drawGuessConfig,
+      Date.now(),
+      crypto.getRandomValues(new Uint32Array(1))[0]
+    );
+    room.scores={p1:0,p2:0};
+    updateDrawGuess(room,true);
+    return;
+  }
   if(room.gameType==="quiz-battle"||room.gameType==="bomb-pass"){
     room.trivia=createTrivia(room.gameType,room.players.map(p=>p.playerNumber).sort((a,b)=>a-b),Date.now(),crypto.getRandomValues(new Uint32Array(1))[0]);
     updateTrivia(room,true);return;
@@ -1208,7 +1333,7 @@ function checkTurnTimer(room: MultiplayerRoom) {
   if (room.status !== "playing") return;
   const limitSec = room.customOptions?.timerSeconds || 0;
   if (limitSec <= 0 || !room.turnStartedAt) return;
-  if (room.gameType === "reaction-duel" || room.rps || room.trivia || room.party || room.arena || room.exactMatch) return;
+  if (room.gameType === "reaction-duel" || room.rps || room.trivia || room.party || room.drawGuess || room.arena || room.exactMatch) return;
 
   const elapsed = Date.now() - room.turnStartedAt;
   if (elapsed < limitSec * 1000) return;
@@ -1273,7 +1398,12 @@ export function handleRoomAction(
   playerToken: string,
   action: string,
   payload?: RoomActionPayload
-): { success: boolean; room?: MultiplayerRoom; error?: string } {
+): {
+  success: boolean;
+  room?: MultiplayerRoom;
+  privateFeedback?: { kind: "close" | "spoiler"; message: string };
+  error?: string;
+} {
   const code = extractRoomCode(roomCode);
   const room = rooms.get(code);
 
@@ -1318,6 +1448,14 @@ export function handleRoomAction(
       room.players=remaining;
       leaveTrivia(room.trivia,player.playerNumber,Date.now());
       updateTrivia(room,true);
+      return {success:true,room:sanitizeRoomForClient(room, playerToken)};
+    }
+
+    if(room.status==="playing"&&room.drawGuess){
+      if(player.role==="host"&&remaining[0])remaining[0].role="host";
+      room.players=remaining;
+      leaveDrawGuessPlayer(room.drawGuess,player.playerNumber,player.name,Date.now());
+      updateDrawGuess(room,true);
       return {success:true,room:sanitizeRoomForClient(room, playerToken)};
     }
 
@@ -1370,6 +1508,17 @@ export function handleRoomAction(
     return { success: true, room: sanitizeRoomForClient(room) };
   }
 
+  // 0B-bis. Toggle spectator mode in waiting lobby
+  if (action === "toggle_spectator") {
+    if (room.status !== "waiting") {
+      return { success: false, error: "Spectator toggle is only available before starting." };
+    }
+    player.spectator = !player.spectator;
+    if (player.spectator) player.ready = true;
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
+  }
+
   // 0C. Update player avatar / nickname inside lobby
   if (action === "update_profile") {
     if (payload?.name && typeof payload.name === "string") {
@@ -1410,6 +1559,25 @@ export function handleRoomAction(
       isPublic: room.isPublic,
       lobbyMode: room.lobbyMode,
     };
+    if (room.gameType === "draw-and-guess") {
+      const requestedMax = Number(
+        payload?.customOptions?.maxPlayers ?? nextOptions.maxPlayers ?? room.maxPlayers
+      );
+      if (Number.isFinite(requestedMax)) {
+        const clampedMax = Math.max(
+          Math.max(2, room.players.filter((p) => !p.spectator).length),
+          Math.min(16, Math.round(requestedMax))
+        );
+        room.maxPlayers = clampedMax;
+        nextOptions.maxPlayers = clampedMax;
+      }
+      if (payload?.customOptions?.drawGuessConfig || nextOptions.drawGuessConfig) {
+        nextOptions.drawGuessConfig = normalizeDrawGuessConfig({
+          ...room.customOptions?.drawGuessConfig,
+          ...payload?.customOptions?.drawGuessConfig,
+        });
+      }
+    }
     room.customOptions = nextOptions;
 
     // Reset game state preview cleanly to match updated settings
@@ -1419,6 +1587,7 @@ export function handleRoomAction(
     room.memoryDuel = undefined;
     room.ticTacToe = undefined;
     room.trivia = undefined;
+    room.drawGuess = undefined;
     room.party = undefined;
     room.arena = undefined;
     room.exactMatch = undefined;
@@ -1431,21 +1600,77 @@ export function handleRoomAction(
     return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
 
-  // 0E. Host kicks a player in waiting lobby
+  // 0E. Host kicks a player (supported in waiting lobby & active Draw & Guess)
   if (action === "kick_player") {
     if (player.role !== "host") {
       return { success: false, error: "Only the host can remove players." };
     }
-    if (room.status !== "waiting") {
+    if (room.status !== "waiting" && !room.drawGuess) {
       return { success: false, error: "Cannot remove players after match starts." };
     }
     const targetNum = Number(payload?.playerNumber);
     const targetId = payload?.playerId;
-    room.players = room.players.filter(
+    const target = room.players.find(
       (p) =>
-        p.role === "host" ||
-        (targetId ? "seat-" + p.playerNumber !== targetId : p.playerNumber !== targetNum)
+        p.role !== "host" &&
+        (targetId ? "seat-" + p.playerNumber === targetId : p.playerNumber === targetNum)
     );
+    if (!target) {
+      return { success: false, error: "Target player not found." };
+    }
+    room.players = room.players.filter((p) => p !== target);
+    if (room.drawGuess && room.status === "playing") {
+      leaveDrawGuessPlayer(room.drawGuess, target.playerNumber, target.name, Date.now());
+      updateDrawGuess(room, true);
+      return { success: true, room: sanitizeRoomForClient(room, playerToken) };
+    }
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
+  }
+
+  // 0E-bis. Host mute toggle / ownership transfer / end game
+  if (action === "mute_player") {
+    if (player.role !== "host") {
+      return { success: false, error: "Only the host can mute players." };
+    }
+    const targetNum = Number(payload?.playerNumber);
+    const target = room.players.find((p) => p.playerNumber === targetNum && p.role !== "host");
+    if (!target) return { success: false, error: "Player not found." };
+    target.muted = !target.muted;
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
+  }
+
+  if (action === "transfer_host") {
+    if (player.role !== "host") {
+      return { success: false, error: "Only the host can transfer host ownership." };
+    }
+    const targetNum = Number(payload?.playerNumber);
+    const target = room.players.find((p) => p.playerNumber === targetNum && p !== player);
+    if (!target) return { success: false, error: "Target player not found." };
+    player.role = "guest";
+    target.role = "host";
+    target.ready = true;
+    notifyRoomSubscribers(code, "room_update");
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
+  }
+
+  if (action === "end_game") {
+    if (player.role !== "host") {
+      return { success: false, error: "Only the host can end the match early." };
+    }
+    clearRoomTimer(code);
+    if (room.drawGuess) {
+      room.drawGuess.phase = "done";
+      room.drawGuess.notice = "Host ended the match.";
+      const seats = room.drawGuess.players;
+      const best = seats.length ? Math.max(...seats.map((s) => room.drawGuess!.scores[s] ?? 0)) : 0;
+      room.drawGuess.winners = seats.filter((s) => (room.drawGuess!.scores[s] ?? 0) === best);
+      room.winner = room.drawGuess.winners.length === 1 ? room.drawGuess.winners[0] : "draw";
+    }
+    room.status = "finished";
+    room.winReason = "Host ended the match.";
+    room.turnStartedAt = null;
     notifyRoomSubscribers(code, "room_update");
     return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
@@ -1456,10 +1681,13 @@ export function handleRoomAction(
     if (player.role !== "host") {
       return { success: false, error: "Waiting for the host to start the match." };
     }
-    if (room.players.length < 2) {
-      return { success: false, error: "Waiting for one more player to join." };
+    const activePlayersCount = room.players.filter((p) => !p.spectator).length;
+    if (activePlayersCount < 2) {
+      return { success: false, error: "Need at least 2 active players (non-spectators) to start." };
     }
-    const unreadyGuest = room.players.find((p) => p.role !== "host" && p.ready === false);
+    const unreadyGuest = room.players.find(
+      (p) => p.role !== "host" && !p.spectator && p.ready === false
+    );
     if (unreadyGuest) {
       return { success: false, error: `${unreadyGuest.name} is not ready yet.` };
     }
@@ -1477,8 +1705,9 @@ export function handleRoomAction(
 
   // 0G. Return to lobby after match ends
   if (action === "return_to_lobby") {
-    if ((room.trivia||room.party||room.arena||room.exactMatch||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.drawGuess||room.party||room.arena||room.exactMatch||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
     room.trivia = undefined;
+    room.drawGuess = undefined;
     room.party = undefined;
     room.arena = undefined;
     room.exactMatch = undefined;
@@ -1502,6 +1731,34 @@ export function handleRoomAction(
 
   // 1. Temporary In-Game Chat message (ephemeral, in-memory only)
   if (action === "send_message" || action === "send_chat") {
+    if (player.muted) {
+      return { success: false, error: "You are muted in this room." };
+    }
+    if (room.drawGuess && room.status === "playing") {
+      updateDrawGuess(room);
+      const res = handleDrawGuessAction(
+        room.drawGuess,
+        player.playerNumber,
+        player.name,
+        "submit_guess_or_chat",
+        payload,
+        Date.now(),
+        Boolean(player.muted)
+      );
+      if (!res.ok) {
+        return {
+          success: false,
+          error: res.error || "Message rejected.",
+          privateFeedback: res.privateFeedback,
+        };
+      }
+      if (res.structuralChange) updateDrawGuess(room, true);
+      return {
+        success: true,
+        room: sanitizeRoomForClient(room, playerToken),
+        privateFeedback: res.privateFeedback,
+      };
+    }
     const text = String(payload?.text || "").trim();
     if (text) {
       const msg: QuickMessage = {
@@ -1528,12 +1785,13 @@ export function handleRoomAction(
 
   // 2. Rematch
   if (action === "rematch") {
-    if ((room.trivia||room.party||room.arena||room.exactMatch||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.drawGuess||room.party||room.arena||room.exactMatch||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
     if (room.players.length < 2) {
       return { success: false, error: "Need 2 players in the room to start a rematch." };
     }
     clearRoomTimer(code);
     room.trivia = undefined;
+    room.drawGuess = undefined;
     room.party = undefined;
     room.arena = undefined;
     room.exactMatch = undefined;
@@ -1563,6 +1821,41 @@ export function handleRoomAction(
       return {success:false,error:"This answer is unavailable."};
     updateTrivia(room,true);
     return {success:true,room:sanitizeRoomForClient(room, playerToken)};
+  }
+
+  if (room.drawGuess) {
+    updateDrawGuess(room);
+    if (room.status !== "playing") {
+      return { success: false, error: "Match is not active." };
+    }
+    const res = handleDrawGuessAction(
+      room.drawGuess,
+      player.playerNumber,
+      player.name,
+      action,
+      payload,
+      Date.now(),
+      Boolean(player.muted)
+    );
+    if (!res.ok) {
+      return {
+        success: false,
+        error: res.error || "Action rejected.",
+        privateFeedback: res.privateFeedback,
+      };
+    }
+    if (res.drawDeltas && res.drawDeltas.length > 0 && !res.structuralChange) {
+      emitRoomDrawEvents(code, res.drawDeltas, playerToken, player.playerNumber);
+      return { success: true };
+    }
+    if (res.structuralChange) {
+      updateDrawGuess(room, true);
+    }
+    return {
+      success: true,
+      room: sanitizeRoomForClient(room, playerToken),
+      privateFeedback: res.privateFeedback,
+    };
   }
 
   if (room.party) {

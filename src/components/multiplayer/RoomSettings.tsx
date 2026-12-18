@@ -4,6 +4,12 @@ import React, { useState } from "react";
 import { Sliders, ChevronDown, ChevronUp, Globe, Lock } from "lucide-react";
 import { MultiplayerGameType, GAME_TITLES } from "@/lib/multiplayerShared";
 import type { MultiplayerRoom, CustomRoomOptions } from "@/lib/multiplayerStore";
+import {
+  WORD_CATEGORY_LABELS,
+  type WordCategory,
+  type WordDifficulty,
+  type WordLanguage,
+} from "@/lib/games/drawGuessWords";
 import { sound } from "@/lib/audio";
 
 interface RoomSettingsProps {
@@ -18,6 +24,7 @@ interface RoomSettingsProps {
 }
 
 const GAME_LIST: MultiplayerGameType[] = [
+  "draw-and-guess",
   "dots-and-boxes",
   "connect-4",
   "nine-mens-morris",
@@ -31,9 +38,19 @@ const GAME_LIST: MultiplayerGameType[] = [
 ];
 
 export function RoomSettings({ room, isHost, onUpdateSettings }: RoomSettingsProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(room.gameType === "draw-and-guess");
+  const [customWordsDraft, setCustomWordsDraft] = useState(
+    (room.customOptions?.drawGuessConfig?.customWords || []).join(", ")
+  );
 
   const opts = room.customOptions || {};
+  const dg = opts.drawGuessConfig || {};
+  const dgRounds = dg.rounds || 3;
+  const dgTime = dg.drawTimeSeconds || 80;
+  const dgDiff: WordDifficulty = dg.difficulty || "mixed";
+  const dgCat: WordCategory = dg.category || "all";
+  const dgLang: WordLanguage = dg.language || "en";
+  const dgHints = dg.hintsCount ?? 2;
   const timerSeconds = opts.timerSeconds || 0;
   const dotsGridSize = opts.dotsGridSize || 3;
   const memoryGridSize = opts.memoryGridSize || "4x6";
@@ -292,6 +309,226 @@ export function RoomSettings({ room, isHost, onUpdateSettings }: RoomSettingsPro
                     First to {pts}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {room.gameType === "draw-and-guess" && (
+            <div className="space-y-3 pt-1 border-t border-[#2A3140]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Max Players ({room.maxPlayers})
+                  </label>
+                  <div className="grid grid-cols-6 gap-1">
+                    {[2, 4, 6, 8, 12, 16].map((cnt) => (
+                      <button
+                        key={cnt}
+                        type="button"
+                        disabled={!isHost || cnt < room.players.filter((p) => !p.spectator).length}
+                        onClick={() => {
+                          sound.playClick();
+                          onUpdateSettings({ customOptions: { maxPlayers: cnt } });
+                        }}
+                        className={`min-h-[36px] rounded-lg border text-xs font-mono font-bold ${
+                          room.maxPlayers === cnt
+                            ? "bg-[#B8F13B] border-[#B8F13B] text-[#090B10]"
+                            : "bg-[#171B24] border-[#2A3140] text-[#94A3B8]"
+                        } ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                      >
+                        {cnt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Rounds ({dgRounds})
+                  </label>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[2, 3, 5, 8, 10].map((r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => {
+                          sound.playClick();
+                          onUpdateSettings({
+                            customOptions: { drawGuessConfig: { rounds: r } },
+                          });
+                        }}
+                        className={`min-h-[36px] rounded-lg border text-xs font-mono font-bold ${
+                          dgRounds === r
+                            ? "bg-[#B8F13B] border-[#B8F13B] text-[#090B10]"
+                            : "bg-[#171B24] border-[#2A3140] text-[#94A3B8]"
+                        } ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Draw Time ({dgTime}s)
+                  </label>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[30, 60, 80, 120, 180].map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => {
+                          sound.playClick();
+                          onUpdateSettings({
+                            customOptions: { drawGuessConfig: { drawTimeSeconds: sec } },
+                          });
+                        }}
+                        className={`min-h-[36px] rounded-lg border text-[11px] font-mono font-bold ${
+                          dgTime === sec
+                            ? "bg-[#818CF8] border-[#818CF8] text-[#090B10]"
+                            : "bg-[#171B24] border-[#2A3140] text-[#94A3B8]"
+                        } ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                      >
+                        {sec}s
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Hints Per Turn ({dgHints})
+                  </label>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[0, 1, 2, 3, 4].map((h) => (
+                      <button
+                        key={h}
+                        type="button"
+                        disabled={!isHost}
+                        onClick={() => {
+                          sound.playClick();
+                          onUpdateSettings({
+                            customOptions: { drawGuessConfig: { hintsCount: h } },
+                          });
+                        }}
+                        className={`min-h-[36px] rounded-lg border text-xs font-mono font-bold ${
+                          dgHints === h
+                            ? "bg-[#34D399] border-[#34D399] text-[#090B10]"
+                            : "bg-[#171B24] border-[#2A3140] text-[#94A3B8]"
+                        } ${!isHost ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                      >
+                        {h}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Word Category
+                  </label>
+                  <select
+                    disabled={!isHost}
+                    value={dgCat}
+                    onChange={(e) => {
+                      sound.playClick();
+                      onUpdateSettings({
+                        customOptions: { drawGuessConfig: { category: e.target.value as WordCategory } },
+                      });
+                    }}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#171B24] border border-[#2A3140] text-xs font-semibold text-white"
+                  >
+                    {Object.entries(WORD_CATEGORY_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Difficulty
+                  </label>
+                  <select
+                    disabled={!isHost}
+                    value={dgDiff}
+                    onChange={(e) => {
+                      sound.playClick();
+                      onUpdateSettings({
+                        customOptions: { drawGuessConfig: { difficulty: e.target.value as WordDifficulty } },
+                      });
+                    }}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#171B24] border border-[#2A3140] text-xs font-semibold text-white"
+                  >
+                    <option value="mixed">Mixed</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    Language
+                  </label>
+                  <select
+                    disabled={!isHost}
+                    value={dgLang}
+                    onChange={(e) => {
+                      sound.playClick();
+                      onUpdateSettings({
+                        customOptions: { drawGuessConfig: { language: e.target.value as WordLanguage } },
+                      });
+                    }}
+                    className="w-full min-h-[38px] px-2.5 rounded-lg bg-[#171B24] border border-[#2A3140] text-xs font-semibold text-white"
+                  >
+                    <option value="en">English</option>
+                    <option value="es">Español</option>
+                    <option value="fr">Français</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+                  Custom Words (comma separated, optional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    disabled={!isHost}
+                    value={customWordsDraft}
+                    onChange={(e) => setCustomWordsDraft(e.target.value)}
+                    placeholder="e.g. Kathmandu, Ramen, Hoverboard..."
+                    className="flex-1 min-h-[38px] px-3 rounded-lg bg-[#171B24] border border-[#2A3140] text-xs text-white placeholder-[#64748B]"
+                  />
+                  {isHost && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        const words = customWordsDraft
+                          .split(",")
+                          .map((w) => w.trim())
+                          .filter(Boolean);
+                        onUpdateSettings({
+                          customOptions: { drawGuessConfig: { customWords: words } },
+                        });
+                      }}
+                      className="min-h-[38px] px-3 rounded-lg bg-[#202632] hover:bg-[#2A3140] border border-[#2A3140] text-xs font-bold text-[#B8F13B] cursor-pointer"
+                    >
+                      Save Words
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

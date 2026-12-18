@@ -22,6 +22,7 @@ export async function POST(req: Request) {
       clientId,
       playerToken,
       avatar,
+      spectator: body.spectator === true,
     });
 
     if (!result.success || !result.room) {
