@@ -146,15 +146,16 @@ export function Navbar() {
           <div className="flex items-center gap-6 min-w-0">
             <Link
               href="/"
-              className="flex items-center group min-h-[44px] shrink-0"
+              className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#181B23] border border-[#2C303A] group-hover:border-[#C1FA38]/55 hover:border-[#C1FA38]/55 group shrink-0 transition-colors"
               aria-label="Bored? Home"
+              title="Bored?"
             >
               <Image
-                src="/images/bored-logo.png"
+                src="/logo.png"
                 alt="Bored?"
-                width={1932}
-                height={376}
-                className="h-7 sm:h-8 w-auto object-contain transition-transform duration-150 group-hover:scale-[1.03]"
+                width={512}
+                height={512}
+                className="w-7 h-7 object-contain transition-transform duration-150 group-hover:scale-105"
                 priority
               />
             </Link>

@@ -3,7 +3,20 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, CalendarCheck, Compass, Play, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  Brain,
+  CalendarCheck,
+  Compass,
+  Crown,
+  Gamepad2,
+  HelpCircle,
+  Palette,
+  Play,
+  Sparkles,
+  Type,
+  Users,
+} from "lucide-react";
 import { sound } from "@/lib/audio";
 import { JoinRoomDialog } from "@/components/multiplayer/JoinRoomDialog";
 import { GameCard } from "@/components/games/GameCard";
@@ -331,36 +344,130 @@ export function MainMenu({ activities, recentSlugs = [] }: MainMenuProps) {
       {/* 11. How It Works */}
       <HowItWorks />
 
-      {/* 12. Natural SEO Overview */}
+      {/* 12. Instant Browser Arcade Directory & Overview */}
       <section
         aria-labelledby="seo-overview-heading"
         className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8"
       >
-        <div className="rounded-[20px] border border-[#272D39] bg-[#0E1118] p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-4xl">
+        <div className="rounded-[24px] border border-[#272D39] bg-[#141821] p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1B202C] border border-[#272D39] text-xs font-bold text-[#B8F13B]">
+              <Gamepad2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Instant Web Arcade</span>
+            </div>
+
             <h2
               id="seo-overview-heading"
-              className="font-heading text-lg sm:text-xl font-bold text-[#F5F7FA]"
+              className="font-heading text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#F5F7FA] leading-tight"
             >
               Free Instant Play Browser Games on Bored?
             </h2>
-            <p className="text-xs sm:text-sm text-[#A5ADBD] leading-relaxed">
-              Bored? brings together free online games and games to play when bored with zero
-              downloads—spanning free arcade games, free puzzle games like 9x9 Sudoku, word
-              guessing games, online trivia games, and two-player online games with friends using
-              4-digit room codes. Every game runs directly inside desktop and mobile web browsers.
+
+            <p className="text-sm text-[#A5ADBD] leading-relaxed">
+              Jump straight into free arcade reflex games, 9x9 Sudoku puzzles, 5-letter word
+              challenges, trivia quizzes, and live two-player matches with friends using 4-digit
+              room codes—all right inside your desktop or mobile browser.
             </p>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs font-semibold text-[#CBD5E1]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#B8F13B]" aria-hidden="true" />
+                Zero downloads
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE]" aria-hidden="true" />
+                4-digit room codes
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8B5CF6]" aria-hidden="true" />
+                Desktop &amp; mobile ready
+              </span>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            {CATEGORY_LIST.map((cat) => (
-              <Link
-                key={`seo-${cat.slug}`}
-                href={`/games/${cat.slug}`}
-                className="px-3 py-1.5 rounded-lg bg-[#141821] hover:bg-[#1B202C] border border-[#272D39] text-xs font-semibold text-[#A5ADBD] hover:text-[#B8F13B] transition-colors"
-              >
-                {cat.name}
-              </Link>
-            ))}
+
+          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+            {CATEGORY_LIST.map((cat) => {
+              const Icon =
+                cat.slug === "arcade"
+                  ? Gamepad2
+                  : cat.slug === "puzzle"
+                    ? Brain
+                    : cat.slug === "word"
+                      ? Type
+                      : cat.slug === "quiz"
+                        ? HelpCircle
+                        : cat.slug === "strategy"
+                          ? Crown
+                          : cat.slug === "multiplayer"
+                            ? Users
+                            : Palette;
+              const accent =
+                cat.slug === "arcade"
+                  ? "text-[#38BDF8]"
+                  : cat.slug === "puzzle"
+                    ? "text-[#A78BFA]"
+                    : cat.slug === "word"
+                      ? "text-[#22D3EE]"
+                      : cat.slug === "quiz"
+                        ? "text-[#FBBF24]"
+                        : cat.slug === "strategy"
+                          ? "text-[#818CF8]"
+                          : cat.slug === "multiplayer"
+                            ? "text-[#B8F13B]"
+                            : "text-[#FB7185]";
+              const count = categoryCounts[cat.slug] ?? 0;
+
+              return (
+                <Link
+                  key={`seo-${cat.slug}`}
+                  href={`/games/${cat.slug}`}
+                  onClick={() => sound.playClick()}
+                  className="group rounded-2xl bg-[#0E1118] hover:bg-[#1B202C] border border-[#272D39] hover:border-[#B8F13B]/45 p-3.5 flex flex-col justify-between gap-2.5 min-h-[88px] transition-all"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`w-8 h-8 rounded-xl bg-[#141821] border border-[#272D39] flex items-center justify-center ${accent}`}
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                    <ArrowRight
+                      className="w-3.5 h-3.5 text-[#64748B] group-hover:text-[#B8F13B] group-hover:translate-x-0.5 transition-all"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-[13px] font-bold text-[#F5F7FA] group-hover:text-[#B8F13B] truncate transition-colors">
+                      {cat.shortLabel}
+                    </div>
+                    <div className="font-mono text-[11px] text-[#8993A5]">{count} games</div>
+                  </div>
+                </Link>
+              );
+            })}
+
+            <Link
+              href="/experiences"
+              onClick={() => sound.playClick()}
+              className="group rounded-2xl bg-[#B8F13B]/10 hover:bg-[#B8F13B]/18 border border-[#B8F13B]/35 hover:border-[#B8F13B] p-3.5 flex flex-col justify-between gap-2.5 min-h-[88px] transition-all"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="w-8 h-8 rounded-xl bg-[#B8F13B] text-[#090B10] flex items-center justify-center">
+                  <Compass className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <ArrowRight
+                  className="w-3.5 h-3.5 text-[#B8F13B] group-hover:translate-x-0.5 transition-transform"
+                  aria-hidden="true"
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-[13px] font-extrabold text-[#B8F13B] truncate">
+                  Explore All
+                </div>
+                <div className="font-mono text-[11px] text-[#D9F99D]">
+                  {activities.length} total
+                </div>
+              </div>
+            </Link>
           </div>
         </div>
       </section>
