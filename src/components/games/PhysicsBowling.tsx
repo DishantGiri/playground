@@ -179,8 +179,8 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
         {game.pins.map((p) => (
           <g
             key={p.id}
-            transform={`translate(${p.x}, ${p.y})`}
-            style={{ transition: "opacity 220ms ease, transform 220ms ease" }}
+            transform={`translate(${p.x + (p.standing ? 0 : (p.id % 2 === 0 ? 5 : -5))}, ${p.y + (p.standing ? 0 : -4)}) rotate(${p.standing ? 0 : (p.id % 2 === 0 ? 28 : -28)})`}
+            style={{ transition: "opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1)" }}
           >
             <circle
               r="7.5"
@@ -192,7 +192,14 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
           </g>
         ))}
 
-        {/* Bowler Ball */}
+        {/* Bowler Ball Shadow & Ball */}
+        <ellipse
+          cx={ballPos ? ballPos.x + 2 : aimX + 2}
+          cy={(ballPos ? ballPos.y : 336) + 5}
+          rx="11"
+          ry="5"
+          fill="rgba(0,0,0,0.45)"
+        />
         <circle
           cx={ballPos ? ballPos.x : aimX}
           cy={ballPos ? ballPos.y : 336}

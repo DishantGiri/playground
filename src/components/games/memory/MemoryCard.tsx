@@ -77,7 +77,7 @@ export function MemoryCard({
     >
       <MatchParticles active={justMatched} />
 
-      {/* 3D Flip Container (450ms natural curve) */}
+      {/* 3D Flip Container (180ms flip, swaps face halfway at 90deg) */}
       <motion.div
         className="w-full h-full relative"
         style={{ transformStyle: "preserve-3d" }}
@@ -86,7 +86,7 @@ export function MemoryCard({
         transition={
           reduced
             ? { duration: 0.01 }
-            : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
+            : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
         }
       >
         <CardBack interactive={canClick} theme={theme} />

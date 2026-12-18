@@ -5,6 +5,7 @@ import { Check, Eraser, Eye, MapPin as MapPinIcon, Send, Volume2, VolumeX } from
 import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
 import type { StrokeSegment } from "@/lib/games/partyEngine";
 import { GamePop, ScorePulse } from "@/components/game/GameMotion";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
 import { PlayerScoreboard, buildScoreboardEntries } from "@/components/multiplayer/PlayerScoreboard";
 import { WinnerPodium } from "@/components/multiplayer/WinnerPodium";
 import { sound } from "@/lib/audio";
@@ -46,6 +47,21 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
   const [brushColor, setBrushColor] = useState("#f8fafc");
   const [brushSize, setBrushSize] = useState(5);
   const [draftPin, setDraftPin] = useState<{ lat: number; lon: number } | null>(null);
+  const [roleRevealed, setRoleRevealed] = useState(false);
+
+  // Auto-hide secret imposter/civilian role card on focus loss to prevent shoulder peeking
+  useEffect(() => {
+    const hideRole = () => setRoleRevealed(false);
+    const onVis = () => {
+      if (document.hidden) setRoleRevealed(false);
+    };
+    window.addEventListener("blur", hideRole);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("blur", hideRole);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
@@ -226,20 +242,28 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
               {/* 1. FIND THE IMPOSTER */}
               {s.game === "find-the-imposter" && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl p-4 border border-white/10 bg-black/30 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setRoleRevealed((prev) => !prev)}
+                    className="w-full rounded-2xl p-4 border border-white/10 bg-black/35 text-center transition-colors hover:border-[#BEF43E]/45 cursor-pointer"
+                  >
                     <div className="text-xs uppercase tracking-widest text-slate-400">
-                      Topic: {s.category}
+                      Topic: {s.category} · {roleRevealed ? "Tap to hide role" : "Tap to reveal secret role"}
                     </div>
-                    {s.myRole === "imposter" ? (
-                      <div className="mt-1 text-xl font-black text-rose-400">
+                    {!roleRevealed && s.phase === "active" ? (
+                      <div className="mt-1.5 text-lg font-bold text-[#BEF43E] flex items-center justify-center gap-2">
+                        <Eye size={18} /> Hidden Role Card (Tap to Peek)
+                      </div>
+                    ) : s.myRole === "imposter" ? (
+                      <div className="mt-1 text-xl font-black text-rose-400 animate-game-pop">
                         YOU ARE THE IMPOSTER — blend in!
                       </div>
                     ) : (
-                      <div className="mt-1 text-xl font-black text-lime-300">
+                      <div className="mt-1 text-xl font-black text-lime-300 animate-game-pop">
                         Secret Word: {s.secretWord ?? "•••"}
                       </div>
                     )}
-                  </div>
+                  </button>
 
                   {s.phase === "active" && !s.clues?.[seat] && (
                     <form
@@ -315,6 +339,7 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
                     <span className="text-lime-300">
                       {(s.passage ?? "").slice(0, s.progress?.[seat] ?? 0)}
                     </span>
+                    <span className="inline-block w-[2px] h-5 align-middle bg-[#BEF43E] animate-pulse mr-[1px]" />
                     <span className="text-slate-400">
                       {(s.passage ?? "").slice(s.progress?.[seat] ?? 0)}
                     </span>
@@ -331,8 +356,9 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
                     autoFocus
                     className="w-full rounded-xl bg-black/40 border border-white/15 px-4 py-3 font-mono text-white focus:outline-none focus:border-lime-300"
                   />
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {s.players.map((pNum) => {
+                      const pl = room.players.find((p) => p.playerNumber === pNum);
                       const pct = s.passage?.length
                         ? Math.round(((s.progress?.[pNum] ?? 0) / s.passage.length) * 100)
                         : 0;
@@ -340,15 +366,26 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
                         <div key={pNum} className="space-y-1">
                           <div className="flex justify-between text-xs font-semibold text-slate-300">
                             <span>{seatName(pNum)}</span>
-                            <span>
+                            <span className="font-mono">
                               {pct}% · {s.wpm?.[pNum] ?? 0} WPM
                             </span>
                           </div>
-                          <div className="h-2.5 rounded-full bg-black/40 overflow-hidden">
+                          <div className="relative h-7 rounded-full bg-black/45 border border-white/10 px-3 flex items-center">
                             <div
-                              className="h-full bg-lime-300 transition-all duration-150"
+                              className="h-2 rounded-full bg-[#BEF43E]/40 transition-all duration-150"
                               style={{ width: `${pct}%` }}
                             />
+                            <div
+                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 transition-all duration-150"
+                              style={{ left: `calc(${Math.max(4, Math.min(96, pct))}%)` }}
+                            >
+                              <PlayerAvatar
+                                avatarId={pl?.avatar}
+                                name={pl?.name || seatName(pNum)}
+                                size={24}
+                                isYou={pNum === seat}
+                              />
+                            </div>
                           </div>
                         </div>
                       );
@@ -360,17 +397,19 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
               {/* 3. WORD CHAIN */}
               {s.game === "word-chain" && (
                 <div className="space-y-4 text-center">
-                  <div className="rounded-2xl p-5 bg-black/30 border border-white/10">
+                  <div key={s.lastWord} className="rounded-2xl p-5 bg-black/30 border border-white/10 animate-game-pop">
                     <div className="text-xs uppercase tracking-widest text-slate-400">
                       Previous Word
                     </div>
-                    <div className="text-3xl font-black text-white mt-1 uppercase tracking-wider">
-                      {s.lastWord?.slice(0, -1)}
-                      <span className="text-lime-300 underline">{s.requiredLetter}</span>
+                    <div className="text-3xl font-black text-white mt-1 uppercase tracking-wider flex items-center justify-center gap-1">
+                      <span>{s.lastWord?.slice(0, -1)}</span>
+                      <span className="inline-flex items-center justify-center rounded-xl bg-[#BEF43E]/20 border border-[#BEF43E]/50 px-2.5 py-0.5 text-[#BEF43E]">
+                        {s.requiredLetter}
+                      </span>
                     </div>
                     <div className="mt-2 text-sm font-semibold text-amber-300">
                       {s.currentTurn === seat
-                        ? "Your Turn!"
+                        ? `Your Turn! Start with "${s.requiredLetter?.toUpperCase()}"`
                         : `Waiting on ${seatName(s.currentTurn ?? 1)}...`}
                     </div>
                   </div>

@@ -58,6 +58,8 @@ export function DontPressButton({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stageIdx, ending, stage?.revealWaitSecretMs]);
 
+  const handleMainPressRef = useRef<() => void>(() => {});
+
   const handleMainPress = () => {
     if (ending) return;
     sound.playClick();
@@ -71,6 +73,20 @@ export function DontPressButton({
     }
     setStageIdx((i) => i + 1);
   };
+  useEffect(() => {
+    handleMainPressRef.current = handleMainPress;
+  });
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || (e.code !== "Space" && e.code !== "Enter")) return;
+      if ((e.target as HTMLElement)?.closest("input,textarea,button")) return;
+      e.preventDefault();
+      handleMainPressRef.current();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const handleDecoyPress = () => {
     sound.playError();
@@ -142,19 +158,21 @@ export function DontPressButton({
             <p className="text-xs sm:text-sm text-[#94A3B8]">{stage.subtext}</p>
           </GamePop>
 
-          <div className="min-h-[180px] rounded-2xl border border-white/10 bg-[#0A0D17] flex flex-col items-center justify-center gap-4 p-6 overflow-hidden relative">
-            <motion.button
-              type="button"
-              onMouseEnter={handleDodgeHover}
-              onClick={handleMainPress}
+          <div className="min-h-[200px] rounded-2xl border border-white/10 bg-[#0A0D17] flex flex-col items-center justify-center gap-4 p-6 overflow-hidden relative">
+            <motion.div
               animate={reduced ? { x: 0, y: 0 } : { x: offset.x, y: offset.y }}
-              whileHover={reduced ? undefined : { scale: 1.05 }}
-              whileTap={reduced ? undefined : { scale: 0.92, y: 4 }}
               transition={{ type: "spring", stiffness: 420, damping: 24 }}
-              className="w-40 h-40 rounded-full border-4 border-rose-300/70 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-display text-sm font-black uppercase tracking-wider shadow-[0_12px_0_#881337,0_20px_35px_rgba(225,29,72,0.45)] cursor-pointer px-4"
+              className="rounded-full p-2.5 bg-[#151A28] border border-white/10 shadow-inner"
             >
-              {stage.buttonLabel}
-            </motion.button>
+              <button
+                type="button"
+                onMouseEnter={handleDodgeHover}
+                onClick={handleMainPress}
+                className="w-40 h-40 rounded-full border-4 border-rose-300/70 bg-gradient-to-b from-rose-500 to-rose-700 text-white font-display text-sm font-black uppercase tracking-wider shadow-[0_10px_0_#881337,0_18px_32px_rgba(225,29,72,0.42)] hover:brightness-105 active:translate-y-[5px] active:shadow-[0_4px_0_#881337] transition-all cursor-pointer px-4"
+              >
+                {stage.buttonLabel}
+              </button>
+            </motion.div>
 
             {stage.decoys && (
               <div className="flex flex-wrap items-center justify-center gap-2 pt-2">

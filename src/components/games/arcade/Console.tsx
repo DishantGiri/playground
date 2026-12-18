@@ -95,11 +95,25 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  held.set(id,k)
  if(!existing)game.input(s,k,true,p)
  }
+ function resolveAliasCode(code: string, controls: { key: string }[]): string {
+  if (controls.some((x) => x.key === code)) return code;
+  const arrowAlias: Record<string, string> = {
+    KeyW: "ArrowUp",
+    KeyS: "ArrowDown",
+    KeyA: "ArrowLeft",
+    KeyD: "ArrowRight",
+  };
+  const mapped = arrowAlias[code];
+  if (mapped && controls.some((x) => x.key === mapped)) return mapped;
+  return code;
+}
+
  function keyboard(e:KeyboardEvent){
+ const mapped = resolveAliasCode(e.code, game.controls);
  if(e.type==="keyup"){release(e.code);return}
  if(e.code==="Escape"&&mode==="playing"){change("paused");return}
- if(mode!=="playing"||!game.controls.some(x=>x.key===e.code))return
- e.preventDefault();if(!e.repeat)press(e.code,e.code)
+ if(mode!=="playing"||!game.controls.some(x=>x.key===mapped))return
+ e.preventDefault();if(!e.repeat)press(e.code,mapped)
  }
  function point(e:PointerEvent){const r=el.getBoundingClientRect();return {x:(e.clientX-r.left)*width/r.width,y:(e.clientY-r.top)*height/r.height}}
  function pointer(e:PointerEvent){

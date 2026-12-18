@@ -57,15 +57,25 @@ const game: Arcade<AlienMoonJumpState> = {
       c.stroke();
     }
 
-    alien(c, s.x, s.y - 14, s.grounded && s.charge > 0.1 ? 0.5 - s.charge * 0.06 : 0.5);
+    // Boot compression on charge & subtle stretch at takeoff
+    c.save();
+    c.translate(s.x, s.y);
+    if (!reduced) {
+      if (s.grounded && s.charge > 0.06) {
+        const comp = s.charge * 0.24;
+        c.scale(1 + comp, 1 - comp * 0.85);
+      } else if (!s.grounded && s.vy < -180) {
+        c.scale(0.92, 1.12);
+      }
+    }
+    alien(c, 0, -14, 0.5);
+    c.restore();
     c.restore();
 
     // Charge bar
-    if (s.grounded) {
-      box(c, 16, 16, 120, 12, "#0f172a", 6);
-      box(c, 18, 18, s.charge * 116, 8, "#bef43e", 4);
-      label(c, 185, 26, `${s.maxAltitude}m ALT`, 11, "#94a3b8");
-    }
+    box(c, 16, 16, 120, 12, "#0f172a", 6);
+    box(c, 18, 18, (s.grounded ? s.charge : 0) * 116, 8, "#bef43e", 4);
+    label(c, 185, 26, `${s.maxAltitude}m ALT`, 11, "#94a3b8");
   },
 };
 

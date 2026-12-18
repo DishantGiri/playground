@@ -59,20 +59,28 @@ const game: Arcade<AlienJetpackState> = {
       }
     }
 
-    // Thruster flame with flicker when boosting (suppressed in reduced motion)
+    const tilt = reduced ? 0 : Math.max(-0.26, Math.min(0.28, s.vy * 0.001));
+
+    // Thruster flame + short inertia puff trail
+    c.save();
+    c.translate(110, s.y);
+    c.rotate(tilt);
+
     if (s.thrusting && s.fuel > 0) {
       const flicker = reduced ? 0 : Math.sin(s.distance * 0.45) * 3.5;
       c.shadowColor = "#fb923c";
       c.shadowBlur = reduced ? 0 : 16 * blurScale;
-      dot(c, 92, s.y + 14, 9 + flicker * 0.5, "#fbbf24");
-      dot(c, 83 - flicker, s.y + 20, 6, "#fb7185");
+      dot(c, -18, 14, 9 + flicker * 0.5, "#fbbf24");
+      dot(c, -26 - flicker, 20, 6, "#fb7185");
       if (!reduced) {
-        dot(c, 74 - flicker * 1.4, s.y + 24, 3.5, "#fde68a");
+        dot(c, -36 - flicker * 1.4, 24, 3.8, "#fde68a");
+        dot(c, -48 - flicker * 1.6, 26, 2.5, "#ffffff55");
       }
       c.shadowBlur = 0;
     }
 
-    alien(c, 110, s.y, 0.56);
+    alien(c, 0, 0, 0.56);
+    c.restore();
 
     // Fuel gauge bar
     box(c, 16, 16, 130, 14, "#0f172a", 7);

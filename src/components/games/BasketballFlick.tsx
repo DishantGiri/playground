@@ -107,11 +107,19 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
       c.fillStyle = grad;
       c.fillRect(0, 0, BF_W, BF_H);
 
-      // Court floor
+      // Court floor & moving depth shadow under ball
+      const floorY = BF_H - 44;
       c.fillStyle = "#1f2937";
-      c.fillRect(0, BF_H - 44, BF_W, 44);
+      c.fillRect(0, floorY, BF_W, 44);
       c.fillStyle = "#bef43e44";
-      c.fillRect(0, BF_H - 44, BF_W, 3);
+      c.fillRect(0, floorY, BF_W, 3);
+
+      const heightAboveFloor = Math.max(0, floorY - s.ballY);
+      const shadowScale = Math.max(0.28, 1 - heightAboveFloor / (BF_H * 0.9));
+      c.fillStyle = `rgba(0, 0, 0, ${(0.42 * shadowScale).toFixed(2)})`;
+      c.beginPath();
+      c.ellipse(s.ballX, floorY + 12, 18 * shadowScale, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+      c.fill();
 
       // Aim trajectory preview when ready
       if (!s.inFlight && !s.done) {
@@ -148,13 +156,15 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
       c.fillStyle = "#f8fafc";
       c.fillRect(s.hoopX + 28, s.hoopY - 58, 8, 66);
 
-      // Net lines
+      // Net lines with subtle stretch on streak/flight close to hoop
+      const nearHoop = Math.hypot(s.ballX - s.hoopX, s.ballY - (s.hoopY + 16)) < 36;
+      const netSway = nearHoop && s.inFlight ? 6 : 0;
       c.strokeStyle = "#cbd5e1aa";
       c.lineWidth = 1.6;
       c.beginPath();
       c.moveTo(s.hoopX - 22, s.hoopY);
-      c.lineTo(s.hoopX - 13, s.hoopY + 34);
-      c.lineTo(s.hoopX + 13, s.hoopY + 34);
+      c.lineTo(s.hoopX - 13, s.hoopY + 34 + netSway);
+      c.lineTo(s.hoopX + 13, s.hoopY + 34 + netSway);
       c.lineTo(s.hoopX + 22, s.hoopY);
       c.stroke();
 
@@ -166,14 +176,25 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
       c.lineTo(s.hoopX + 24, s.hoopY);
       c.stroke();
 
-      // Basketball
+      // Basketball with spinning seams
+      const spinAngle = (s.ballX + s.ballY) * 0.04;
+      c.save();
+      c.translate(s.ballX, s.ballY);
+      c.rotate(spinAngle);
       c.fillStyle = "#f97316";
       c.beginPath();
-      c.arc(s.ballX, s.ballY, 14, 0, Math.PI * 2);
+      c.arc(0, 0, 14, 0, Math.PI * 2);
       c.fill();
       c.strokeStyle = "#431407";
       c.lineWidth = 2;
       c.stroke();
+      c.beginPath();
+      c.moveTo(-13, 0);
+      c.lineTo(13, 0);
+      c.moveTo(0, -13);
+      c.lineTo(0, 13);
+      c.stroke();
+      c.restore();
     }
 
     raf = requestAnimationFrame(tick);

@@ -35,25 +35,26 @@ const game: Arcade<UfoCatcherState> = {
     box(c, UFO_W - 128, UFO_H - 72, 118, 64, "#1e3a16", 10);
     label(c, UFO_W - 69, UFO_H - 35, "CRATE BIN", 13, "#bef43e");
 
-    // Tractor beam cone with animated capture scan rings
+    // Tractor beam widens slightly while gripping cargo
     if (s.beamOn) {
+      const spread = s.carriedId !== null ? 54 : 46;
       c.save();
       c.beginPath();
       c.moveTo(s.ufoX - 18, s.ufoY + 12);
       c.lineTo(s.ufoX + 18, s.ufoY + 12);
-      c.lineTo(s.ufoX + 46, UFO_H - 12);
-      c.lineTo(s.ufoX - 46, UFO_H - 12);
+      c.lineTo(s.ufoX + spread, UFO_H - 12);
+      c.lineTo(s.ufoX - spread, UFO_H - 12);
       c.closePath();
-      c.fillStyle = "rgba(190, 244, 62, 0.16)";
+      c.fillStyle = s.carriedId !== null ? "rgba(190, 244, 62, 0.22)" : "rgba(190, 244, 62, 0.14)";
       c.fill();
-      line(c, [s.ufoX - 18, s.ufoY + 12, s.ufoX - 46, UFO_H - 12], "#bef43e66", 2);
-      line(c, [s.ufoX + 18, s.ufoY + 12, s.ufoX + 46, UFO_H - 12], "#bef43e66", 2);
+      line(c, [s.ufoX - 18, s.ufoY + 12, s.ufoX - spread, UFO_H - 12], "#bef43e77", 2);
+      line(c, [s.ufoX + 18, s.ufoY + 12, s.ufoX + spread, UFO_H - 12], "#bef43e77", 2);
       if (!reduced) {
         const phase = (s.timeLeft * 3) % 1;
         for (let r = 0; r < 3; r++) {
           const frac = (phase + r / 3) % 1;
           const ry = UFO_H - 18 - frac * (UFO_H - s.ufoY - 36);
-          const halfW = 18 + (1 - frac) * 26;
+          const halfW = 18 + (1 - frac) * (spread - 18);
           line(c, [s.ufoX - halfW, ry, s.ufoX + halfW, ry], "#bef43e55", 2);
         }
       }
@@ -62,32 +63,48 @@ const game: Arcade<UfoCatcherState> = {
 
     // Space cargo
     for (const item of s.cargo) {
+      const isCarried = item.id === s.carriedId;
+      c.save();
+      c.translate(item.x, item.y);
+      if (isCarried) c.scale(1.06, 1.06);
       if (item.kind === "orb") {
         c.shadowColor = "#38bdf8";
         c.shadowBlur = 12 * getShadowBlurScale();
-        dot(c, item.x, item.y, 16, "#38bdf8");
+        dot(c, 0, 0, 16, "#38bdf8");
         c.shadowBlur = 0;
-        dot(c, item.x - 5, item.y - 5, 5, "#e0f2fe");
+        dot(c, -5, -5, 5, "#e0f2fe");
       } else if (item.kind === "crate") {
-        box(c, item.x - 16, item.y - 16, 32, 32, "#84cc16", 6);
-        box(c, item.x - 10, item.y - 10, 20, 20, "#bef43e", 3);
+        box(c, -16, -16, 32, 32, "#84cc16", 6);
+        box(c, -10, -10, 20, 20, "#bef43e", 3);
       } else {
-        dot(c, item.x, item.y, 15, "#fb7185");
-        dot(c, item.x, item.y, 6, "#1e1b2e");
+        dot(c, 0, 0, 15, "#fb7185");
+        dot(c, 0, 0, 6, "#1e1b2e");
       }
+      c.restore();
     }
 
-    // Saucer dome & hull
+    // Saucer bank angle during horizontal motion
+    c.save();
+    c.translate(s.ufoX, s.ufoY);
+    if (!reduced) c.rotate(s.moveDir * 0.11);
     c.shadowColor = "#a78bfa";
     c.shadowBlur = 16 * getShadowBlurScale();
-    dot(c, s.ufoX, s.ufoY - 8, 22, "#a78bfa");
+    dot(c, 0, -8, 22, "#a78bfa");
     c.shadowBlur = 0;
-    box(c, s.ufoX - 40, s.ufoY - 6, 80, 20, "#e2e8f0", 10);
-    dot(c, s.ufoX - 22, s.ufoY + 4, 4, "#bef43e");
-    dot(c, s.ufoX, s.ufoY + 4, 4, "#38bdf8");
-    dot(c, s.ufoX + 22, s.ufoY + 4, 4, "#fb7185");
+    box(c, -40, -6, 80, 20, "#e2e8f0", 10);
+    dot(c, -22, 4, 4, "#bef43e");
+    dot(c, 0, 4, 4, "#38bdf8");
+    dot(c, 22, 4, 4, "#fb7185");
+    c.restore();
 
-    label(c, UFO_W - 60, 24, `${Math.ceil(s.timeLeft)}s`, 15, s.timeLeft < 10 ? "#fb7185" : "#e2e8f0");
+    label(
+      c,
+      UFO_W - 60,
+      24,
+      `${Math.ceil(s.timeLeft)}s`,
+      15,
+      s.timeLeft < 10 ? "#fb7185" : "#e2e8f0"
+    );
   },
 };
 

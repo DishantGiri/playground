@@ -184,23 +184,45 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
               {s.game === "snake-battle" && s.snakes && (
                 <div className="space-y-3">
                   <svg viewBox="0 0 400 300" className="w-full rounded-2xl border border-white/15 bg-[#090d16]">
+                    <defs>
+                      <pattern id="snake-grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                        <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#ffffff08" strokeWidth="0.6" />
+                      </pattern>
+                    </defs>
+                    <rect width="400" height="300" fill="url(#snake-grid)" />
                     {s.foods?.map((f, idx) => (
-                      <circle key={idx} cx={f.x * 10 + 5} cy={f.y * 10 + 5} r="4" fill="#fbbf24" />
+                      <g key={idx} transform={`translate(${f.x * 10 + 5}, ${f.y * 10 + 5})`}>
+                        <circle r="6" fill="#fbbf2433" />
+                        <circle r="3.8" fill="#fbbf24" />
+                      </g>
                     ))}
                     {Object.values(s.snakes).map((sn) =>
                       sn.alive
-                        ? sn.cells.map((c, ci) => (
-                            <rect
-                              key={`${sn.seat}-${ci}`}
-                              x={c.x * 10 + 1}
-                              y={c.y * 10 + 1}
-                              width="8"
-                              height="8"
-                              rx={ci === 0 ? 3 : 2}
-                              fill={SEAT_COLORS[(sn.seat - 1) % SEAT_COLORS.length]}
-                              opacity={ci === 0 ? 1 : 0.78}
-                            />
-                          ))
+                        ? sn.cells.map((c, ci) => {
+                            const isHead = ci === 0;
+                            const fill = SEAT_COLORS[(sn.seat - 1) % SEAT_COLORS.length];
+                            return (
+                              <g
+                                key={`${sn.seat}-${ci}`}
+                                transform={`translate(${c.x * 10 + 1}, ${c.y * 10 + 1})`}
+                                style={{ transition: "transform 90ms linear" }}
+                              >
+                                <rect
+                                  width="8"
+                                  height="8"
+                                  rx={isHead ? 3.5 : 2.5}
+                                  fill={fill}
+                                  opacity={isHead ? 1 : 0.78}
+                                />
+                                {isHead && (
+                                  <>
+                                    <circle cx="2.5" cy="2.5" r="1" fill="#090B10" />
+                                    <circle cx="5.5" cy="2.5" r="1" fill="#090B10" />
+                                  </>
+                                )}
+                              </g>
+                            );
+                          })
                         : null
                     )}
                   </svg>
@@ -210,7 +232,7 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
                         key={d}
                         type="button"
                         onClick={() => void onAction("steer", { dir: d })}
-                        className="h-11 w-14 rounded-xl bg-white/10 hover:bg-white/15 grid place-items-center text-white"
+                        className="h-11 w-14 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 grid place-items-center text-white transition"
                       >
                         {d === "L" ? <ArrowLeft size={18} /> : d === "U" ? <ArrowUp size={18} /> : d === "D" ? <ArrowDown size={18} /> : <ArrowRight size={18} />}
                       </button>
@@ -236,9 +258,14 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
                     const fill =
                       b.kind === "decoy" ? "#be123c" : b.kind === "gold" ? "#fbbf24" : b.kind === "sky" ? "#38bdf8" : "#bef43e";
                     return (
-                      <g key={b.id} transform={`translate(${b.x}, ${b.y})`}>
+                      <g
+                        key={b.id}
+                        transform={`translate(${b.x}, ${b.y})`}
+                        style={{ transition: "transform 85ms linear" }}
+                      >
                         <line x1="0" y1={b.r} x2="0" y2={b.r + 22} stroke="#ffffff55" strokeWidth="1.5" />
                         <circle r={b.r} fill={fill} />
+                        <ellipse cx={-b.r * 0.3} cy={-b.r * 0.3} rx={b.r * 0.25} ry={b.r * 0.16} fill="#ffffff66" />
                         {b.kind === "decoy" && (
                           <line x1="-12" y1="-12" x2="12" y2="12" stroke="#09090b" strokeWidth="4" />
                         )}
@@ -327,17 +354,22 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
                   <rect x="0" y="115" width="8" height="130" fill="#bef43e" />
                   <rect x="592" y="115" width="8" height="130" fill="#38bdf8" />
                   {Object.entries(s.paddles).map(([k, pad]) => (
-                    <circle
+                    <g
                       key={k}
-                      cx={pad.x}
-                      cy={pad.y}
-                      r="22"
-                      fill={Number(k) === seat ? "#bef43e" : "#38bdf8"}
-                      stroke="#090d16"
-                      strokeWidth="3"
-                    />
+                      transform={`translate(${pad.x}, ${pad.y})`}
+                      style={{ transition: "transform 70ms linear" }}
+                    >
+                      <circle r="22" fill={Number(k) === seat ? "#bef43e" : "#38bdf8"} stroke="#090d16" strokeWidth="3" />
+                      <circle r="9" fill="#090d16" opacity="0.35" />
+                    </g>
                   ))}
-                  <circle cx={s.puck.x} cy={s.puck.y} r="13" fill="#f8fafc" />
+                  <g
+                    transform={`translate(${s.puck.x}, ${s.puck.y})`}
+                    style={{ transition: "transform 70ms linear" }}
+                  >
+                    <circle r="15" fill="#f8fafc22" />
+                    <circle r="13" fill="#f8fafc" />
+                  </g>
                 </svg>
               )}
 
@@ -345,6 +377,7 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
               {s.game === "pool-battle" && s.poolBalls && (
                 <div className="space-y-3">
                   <svg viewBox="0 0 600 320" className="w-full rounded-2xl border-8 border-[#451a03] bg-[#064e3b]">
+                    <rect x="6" y="6" width="588" height="308" rx="10" fill="none" stroke="#10b98122" strokeWidth="2" />
                     {[
                       [18, 18], [300, 14], [582, 18],
                       [18, 302], [300, 306], [582, 302],
@@ -355,29 +388,43 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
                       const cue = s.poolBalls.find((b) => b.id === 0);
                       if (!cue) return null;
                       const rad = (poolAngle * Math.PI) / 180;
+                      const pullback = 16 + (poolPower / 100) * 28;
                       return (
-                        <line
-                          x1={cue.x}
-                          y1={cue.y}
-                          x2={cue.x + Math.cos(rad) * 110}
-                          y2={cue.y + Math.sin(rad) * 110}
-                          stroke="#bef43e"
-                          strokeDasharray="5 4"
-                          strokeWidth="2.5"
-                        />
+                        <>
+                          <line
+                            x1={cue.x}
+                            y1={cue.y}
+                            x2={cue.x + Math.cos(rad) * 115}
+                            y2={cue.y + Math.sin(rad) * 115}
+                            stroke="#bef43e"
+                            strokeDasharray="5 4"
+                            strokeWidth="2.5"
+                          />
+                          {/* Pool cue stick pulled back proportionally to power */}
+                          <line
+                            x1={cue.x - Math.cos(rad) * pullback}
+                            y1={cue.y - Math.sin(rad) * pullback}
+                            x2={cue.x - Math.cos(rad) * (pullback + 85)}
+                            y2={cue.y - Math.sin(rad) * (pullback + 85)}
+                            stroke="#d97706"
+                            strokeWidth="5"
+                            strokeLinecap="round"
+                          />
+                        </>
                       );
                     })()}
                     {s.poolBalls.map((b) =>
                       !b.sunk ? (
-                        <circle
+                        <g
                           key={b.id}
-                          cx={b.x}
-                          cy={b.y}
-                          r="10"
-                          fill={b.color}
-                          stroke="#0f172a"
-                          strokeWidth="1.5"
-                        />
+                          transform={`translate(${b.x}, ${b.y})`}
+                          style={{ transition: "transform 85ms linear" }}
+                        >
+                          <circle r="10" fill={b.color} stroke="#0f172a" strokeWidth="1.5" />
+                          {b.id > 0 && (
+                            <circle cx="0" cy="0" r="3.5" fill="#f8fafc" opacity="0.85" />
+                          )}
+                        </g>
                       ) : null
                     )}
                   </svg>
@@ -477,15 +524,20 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
                     />
                     {Object.values(s.fighters).map((f) =>
                       f.alive ? (
-                        <g key={f.seat} transform={`translate(${f.x}, ${f.y})`}>
+                        <g
+                          key={f.seat}
+                          transform={`translate(${f.x}, ${f.y})`}
+                          style={{ transition: "transform 85ms linear" }}
+                        >
+                          <ellipse cx="0" cy="14" rx="13" ry="5" fill="#090d1688" />
                           <circle
                             r="16"
                             fill={SEAT_COLORS[(f.seat - 1) % SEAT_COLORS.length]}
                             stroke={f.seat === seat ? "#fff" : "#090d16"}
                             strokeWidth="2.5"
                           />
-                          <text y="4" textAnchor="middle" fontSize="10" fontWeight="900" fill="#090d16">
-                            #{f.seat}
+                          <text y="4" textAnchor="middle" fontSize="9" fontWeight="900" fill="#090d16">
+                            {seatName(f.seat).slice(0, 4)}
                           </text>
                         </g>
                       ) : null
@@ -600,7 +652,7 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
                       <g
                         key={f.seat}
                         transform={`translate(${f.x}, ${f.y})`}
-                        style={{ transition: "transform 90ms linear" }}
+                        style={{ transition: "transform 85ms linear" }}
                       >
                         <circle
                           r="16"
@@ -608,8 +660,8 @@ export function OnlineArenaStage({ room, seat, offset, busy, onAction, onLeave, 
                           stroke="#fff"
                           strokeWidth={f.seat === seat ? 2.5 : 0}
                         />
-                        <text y="4" textAnchor="middle" fontSize="10" fontWeight="900" fill="#090d16">
-                          #{f.seat}
+                        <text y="4" textAnchor="middle" fontSize="9" fontWeight="900" fill="#090d16">
+                          {seatName(f.seat).slice(0, 4)}
                         </text>
                       </g>
                     ))}

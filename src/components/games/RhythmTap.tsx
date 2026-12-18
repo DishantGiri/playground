@@ -24,6 +24,9 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
   const audioCtxRef = useRef<AudioContext | null>(null);
 
   const [started, setStarted] = useState(false);
+  const [calibrationMs, setCalibrationMs] = useState(0);
+  const [timingHint, setTimingHint] = useState<"EARLY" | "LATE" | "ON BEAT" | null>(null);
+  const laneFlashRef = useRef<[number, number, number, number]>([0, 0, 0, 0]);
   const [runId, setRunId] = useState(() => createRunResultId(activitySlug));
   const [hud, setHud] = useState<{
     score: number;
@@ -95,12 +98,23 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
   const handleLaneHit = useCallback(
     (lane: 0 | 1 | 2 | 3) => {
       if (!started || stateRef.current.done) return;
-      const elapsed = performance.now() - startTimeRef.current;
+      const now = performance.now();
+      const elapsed = now - startTimeRef.current - calibrationMs;
+      laneFlashRef.current[lane] = now;
+      const pending = stateRef.current.notes.find(
+        (n) => n.lane === lane && n.state === "pending"
+      );
       const judge = tapRhythmLane(stateRef.current, lane, elapsed);
+      if (pending && judge !== "miss") {
+        const diff = elapsed - pending.timeMs;
+        setTimingHint(Math.abs(diff) <= 35 ? "ON BEAT" : diff < 0 ? "EARLY" : "LATE");
+      } else if (judge === "miss") {
+        setTimingHint(null);
+      }
       playSynthTone(lane, judge !== "miss");
       syncHud();
     },
-    [started, syncHud]
+    [calibrationMs, started, syncHud]
   );
 
   const handleLaneHitRef = useRef(handleLaneHit);
@@ -129,7 +143,7 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
         if (!submitted) raf = requestAnimationFrame(loop);
         return;
       }
-      const elapsed = now - startTimeRef.current;
+      const elapsed = now - startTimeRef.current - calibrationMs;
       const s = stateRef.current;
       const prevMiss = s.misses;
       advanceRhythm(s, elapsed);
@@ -169,9 +183,17 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
         c.lineTo(i * laneW, H);
         c.stroke();
 
-        // Receptor ring
+        // Receptor ring + press flash pulse
+        const flashAge = performance.now() - laneFlashRef.current[i];
+        const flashAlpha = Math.max(0, 1 - flashAge / 140);
+        if (flashAlpha > 0) {
+          c.fillStyle = LANE_COLORS[i] + Math.round(flashAlpha * 90).toString(16).padStart(2, "0");
+          c.beginPath();
+          c.arc(i * laneW + laneW / 2, HIT_Y, 26, 0, Math.PI * 2);
+          c.fill();
+        }
         c.strokeStyle = LANE_COLORS[i];
-        c.lineWidth = 3;
+        c.lineWidth = flashAlpha > 0 ? 4.5 : 3;
         c.beginPath();
         c.arc(i * laneW + laneW / 2, HIT_Y, 22, 0, Math.PI * 2);
         c.stroke();
@@ -208,7 +230,7 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
         cancelAnimationFrame(raf);
         document.removeEventListener("visibilitychange", onVisibilityChange);
       };
-  }, [started, activitySlug, runId, syncHud]);
+  }, [started, activitySlug, runId, syncHud, calibrationMs]);
 
   useEffect(() => {
     if (!started) return;
@@ -241,7 +263,26 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
         <span className="text-amber-300">Combo: {hud.combo}x</span>
         <span>
           {hud.lastJudgement ? hud.lastJudgement.toUpperCase() : "READY"}
+          {timingHint ? ` · ${timingHint}` : ""}
         </span>
+      </div>
+
+      <div className="flex items-center justify-end gap-2 text-[11px] font-mono text-slate-400">
+        <span>Offset: {calibrationMs >= 0 ? `+${calibrationMs}` : calibrationMs}ms</span>
+        <button
+          type="button"
+          onClick={() => setCalibrationMs((v) => Math.max(-80, v - 10))}
+          className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-white"
+        >
+          -10ms
+        </button>
+        <button
+          type="button"
+          onClick={() => setCalibrationMs((v) => Math.min(80, v + 10))}
+          className="px-2 py-0.5 rounded bg-white/5 hover:bg-white/10 text-white"
+        >
+          +10ms
+        </button>
       </div>
 
       <canvas

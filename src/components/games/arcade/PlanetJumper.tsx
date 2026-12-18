@@ -9,7 +9,7 @@ import {
   type PlanetJumperState,
 } from "@/lib/games/planetJumper";
 import { Console, type Arcade } from "./Console";
-import { alien, dot, label, sky } from "./draw";
+import { alien, dot, label, line, sky } from "./draw";
 import { getShadowBlurScale } from "@/lib/performanceMode";
 
 const game: Arcade<PlanetJumperState> = {
@@ -72,10 +72,35 @@ const game: Arcade<PlanetJumperState> = {
       dot(c, st.x, st.y, 3, "#fffbeb");
     }
 
-    if (!reduced && !s.currentPlanetId) {
-      dot(c, s.playerX, s.playerY, 15, "#bef43e33");
+    // Tangent launch aim indicator when orbiting a planet
+    if (s.mode === "orbit") {
+      const curr = s.planets.find((p) => p.id === s.currentPlanetId);
+      if (curr) {
+        const dir = curr.spinSpeed >= 0 ? 1 : -1;
+        const tx = -Math.sin(s.angle) * dir;
+        const ty = Math.cos(s.angle) * dir;
+        line(
+          c,
+          [s.playerX, s.playerY, s.playerX + tx * 34, s.playerY + ty * 34],
+          "#bef43eaa",
+          2.5
+        );
+        dot(c, s.playerX + tx * 34, s.playerY + ty * 34, 3.5, "#bef43e");
+      }
+    } else if (!reduced) {
+      // Short flight wake trail
+      dot(c, s.playerX - s.vx * 0.025, s.playerY - s.vy * 0.025, 6, "#bef43e44");
+      dot(c, s.playerX - s.vx * 0.05, s.playerY - s.vy * 0.05, 3.5, "#38bdf844");
     }
-    alien(c, s.playerX, s.playerY, 0.46);
+
+    c.save();
+    c.translate(s.playerX, s.playerY);
+    if (s.mode === "flight") {
+      c.rotate(Math.atan2(s.vy, s.vx) + Math.PI / 2);
+    }
+    alien(c, 0, 0, 0.46);
+    c.restore();
+
     c.restore();
 
     label(c, 74, 24, `Orbits: ${s.planetsLanded}`, 13, "#94a3b8");
