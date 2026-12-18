@@ -83,14 +83,19 @@ export function MemoryGameBoard({
     cards[flippedIndices[1]] &&
     cards[flippedIndices[0]].iconKey !== cards[flippedIndices[1]].iconKey;
 
+  const rows = Math.max(1, Math.ceil(cards.length / Math.max(1, cols)));
+  const gridTag = `${cols}x${rows}`;
   const gridClass =
     cols >= 6
-      ? "grid-cols-4 sm:grid-cols-6 max-w-[540px]"
-      : "grid-cols-4 max-w-[400px]";
+      ? "grid-cols-4 sm:grid-cols-6"
+      : "grid-cols-4";
 
   return (
     <div className="w-full flex items-center justify-center">
-      <div className={`memory-deck grid gap-2 sm:gap-2.5 w-full mx-auto ${gridClass}`}>
+      <div
+        data-grid={gridTag}
+        className={`memory-deck grid gap-1.5 sm:gap-2.5 w-full mx-auto ${gridClass}`}
+      >
         {cards.map((card, idx) => {
           const isFlipped = flippedIndices.includes(idx);
           const isMismatch = Boolean(isMismatchPair && isFlipped && !card.matched);

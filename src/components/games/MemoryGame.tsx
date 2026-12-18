@@ -54,6 +54,21 @@ interface Card {
   matchedBy?: 1 | 2;
 }
 
+function buildShuffledDeck(pairs: number): Card[] {
+  const chosen = [...CARD_IMAGE_ITEMS].sort(() => Math.random() - 0.5).slice(0, pairs);
+  const deck: Card[] = [];
+  let idCounter = 1;
+  chosen.forEach((c) => {
+    deck.push({ id: idCounter++, iconKey: c.key, name: c.name, image: c.image, matched: false });
+    deck.push({ id: idCounter++, iconKey: c.key, name: c.name, image: c.image, matched: false });
+  });
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
 export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: string }) {
   const clock=useGameClock();
   const [mode, setMode] = useState<GameMode>("SOLO");
@@ -64,7 +79,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
 
   const { cols: gridCols, pairs: totalPairs } = DIFFICULTY_META[difficulty];
 
-  const [cards, setCards] = useState<Card[]>([]);
+  const [cards, setCards] = useState<Card[]>(() => buildShuffledDeck(DIFFICULTY_META["4x6"].pairs));
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
   const [timeSeconds, setTimeSeconds] = useState(0);
@@ -86,15 +101,15 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
       id: "mem_init_1",
       sender: "system",
       senderName: "Arena System",
-      text: "Card Memory Duel initialized! Find all 12 matching pairs across the 4×6 grid.",
-      timestamp: Date.now(),
+      text: "Card Memory Duel initialized! Find all matching pairs across the board.",
+      timestamp: 0,
     },
     {
       id: "mem_init_2",
       sender: "ai",
       senderName: "Memory Bot",
       text: "Concentrate on the card positions! Can you beat my record under 20 moves? 🧠🃏",
-      timestamp: Date.now() + 100,
+      timestamp: 100,
     },
   ]);
   const [chatInputText, setChatInputText] = useState("");
@@ -154,22 +169,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
     }
 
     const pairTarget = overridePairs ?? totalPairs;
-    const chosen = [...CARD_IMAGE_ITEMS].sort(() => Math.random() - 0.5).slice(0, pairTarget);
-    const deck: Card[] = [];
-    let idCounter = 1;
-
-    chosen.forEach((c) => {
-      deck.push({ id: idCounter++, iconKey: c.key, name: c.name, image: c.image, matched: false });
-      deck.push({ id: idCounter++, iconKey: c.key, name: c.name, image: c.image, matched: false });
-    });
-
-    // Fisher-Yates shuffle
-    for (let i = deck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deck[i], deck[j]] = [deck[j], deck[i]];
-    }
-
-    setCards(deck);
+    setCards(buildShuffledDeck(pairTarget));
     setFlippedIndices([]);
     setMoves(0);
     setTimeSeconds(0);
@@ -180,20 +180,16 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
     setP2Pairs(0);
   }, [clock, totalPairs]);
 
-  useEffect(() => {
-    initGame();
-  }, [mode, difficulty, initGame]);
-
   // Timer (for Solo mode)
   useEffect(() => {
     let interval: GameTask;
-    if (mode === "SOLO" && !isGameOver && cards.length > 0 && !cards.every((c) => c.matched)) {
+    if (mode === "SOLO" && !isGameOver && matchedPairsCount < totalPairs) {
       interval = clock.repeat(() => {
         setTimeSeconds((s) => s + 1);
       }, 1000);
     }
     return () => clock.cancel(interval);
-  }, [isGameOver, cards.length, mode,clock]);
+  }, [isGameOver, matchedPairsCount, totalPairs, mode, clock]);
 
   const handleCardClick = (index: number) => {
     if (
@@ -293,7 +289,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
   // Cross-device 2-device multiplayer mode
   if (mode === "CROSS_DEVICE") {
     return (
-      <div className="w-full max-w-6xl mx-auto space-y-4 select-none text-[#202124]">
+      <div className="w-full max-w-6xl mx-auto space-y-2.5 sm:space-y-3 select-none text-[#202124]">
         <div className="flex items-center justify-between p-3.5 bg-white rounded-2xl border border-slate-200">
           <button
             onClick={() => {
@@ -318,15 +314,16 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
 
 
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-4 select-none text-[#202124]">
+    <div className="w-full max-w-6xl mx-auto space-y-2.5 sm:space-y-3 select-none text-[#202124]">
       {/* 1. TOP HEADER BAR: "leavel and other" */}
-      <div className="board-tools w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-xs space-y-3">
+      <div className="board-tools w-full bg-white border border-[#E8E8E5] rounded-2xl sm:rounded-3xl p-2.5 sm:p-3 shadow-xs space-y-2">
         {/* Row 1: Mode Selectors */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
             onClick={() => {
               sound.playClick();
               setMode("SOLO");
+              initGame();
             }}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
               mode === "SOLO"
@@ -366,6 +363,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
             onClick={() => {
               sound.playClick();
               setMode("LOCAL_2P");
+              initGame();
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer ${
               mode === "LOCAL_2P"
@@ -388,6 +386,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
                 type="button"
                 onClick={() => {
                   setDifficulty(preset);
+                  initGame(DIFFICULTY_META[preset].pairs);
                 }}
                 className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
                   difficulty === preset
@@ -448,9 +447,9 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
         
         <div className="board-score" role="status">{moves} moves · {timeSeconds}s</div>
 {/* COLUMN 1: "game" (Left / Largest) */}
-        <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-3xl p-4 sm:p-6 shadow-xs flex flex-col justify-between relative min-h-[480px]">
+        <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between relative">
           {/* Header info */}
-          <div className="w-full flex items-center justify-between pb-2 border-b border-[#F0F0ED]">
+          <div className="w-full flex items-center justify-between pb-1.5 border-b border-[#F0F0ED]">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-xs font-black text-[#202124] uppercase tracking-wider">
@@ -463,7 +462,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
           </div>
 
           {/* Cards Grid Centered */}
-          <div className="flex-1 flex items-center justify-center my-3 w-full">
+          <div className="flex-1 flex items-center justify-center my-1.5 w-full min-h-0">
             <MemoryGameBoard
               cards={cards}
               flippedIndices={flippedIndices}
@@ -474,7 +473,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
             />
           </div>
 
-          <div className="text-center text-[11px] text-[#9CA3AF] pt-2 border-t border-[#F0F0ED]">
+          <div className="text-center text-[11px] text-[#9CA3AF] pt-1.5 border-t border-[#F0F0ED]">
             Tap any two cards to flip them. Remember emblem positions to match pairs!
           </div>
 

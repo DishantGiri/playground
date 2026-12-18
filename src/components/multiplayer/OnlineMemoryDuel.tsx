@@ -167,7 +167,7 @@ export function OnlineMemoryDuel({
   return (
     <div
       ref={containerRef}
-      className={`w-full rounded-2xl border p-3 sm:p-5 flex flex-col items-center gap-4 transition-colors duration-200 ${
+      className={`w-full rounded-2xl border p-2.5 sm:p-4 flex flex-col items-center gap-2.5 sm:gap-3 transition-colors duration-200 ${
         isLight
           ? "bg-[#F8FAFC] border-[#CBD5E1] text-[#0F172A]"
           : "bg-[#121624] border-[#262E45] text-[#F8FAFC]"
