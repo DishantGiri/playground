@@ -2461,11 +2461,8 @@ async function main() {
 
   console.log("Cleared old database tables.");
 
-  // 2. Seed Users
-  for (const user of usersData) {
-    await prisma.user.create({ data: user });
-  }
-  console.log("Created " + usersData.length + " users.");
+  // 2. Clean environment: do not seed fake/demo player accounts — only real signed-up players earn XP.
+  console.log("Skipped seeding demo users (real players only).");
 
   // 3. Seed Activities (Including All 11 Master Games, Connect 4, Memory Game, etc.)
   const seenSlugs = new Set<string>();
@@ -2514,47 +2511,8 @@ async function main() {
   }
   console.log("Created " + uniqueAchievements.length + " achievements.");
 
-  // 6. Seed User Achievements
-  for (const ua of userAchievementsData) {
-    await prisma.userAchievement.create({ data: ua });
-  }
-  console.log("Created " + userAchievementsData.length + " user achievements.");
-
-  // 7. Seed Daily Challenges
-  for (const dc of dailyChallengesData) {
-    await prisma.dailyChallenge.create({ data: dc });
-  }
-  console.log("Created " + dailyChallengesData.length + " daily challenges.");
-
-  // 8. Seed User Challenges
-  for (const uc of userChallengesData) {
-    await prisma.userChallenge.create({ data: uc });
-  }
-  console.log("Created " + userChallengesData.length + " user challenges.");
-
-  // 9. Seed Game Results (Leaderboards & Histories)
-  for (const gr of gameResultsData) {
-    await prisma.gameResult.create({
-      data: {
-        ...gr,
-        createdAt: new Date(gr.createdAt),
-      },
-    });
-  }
-  console.log("Created " + gameResultsData.length + " game results.");
-
-  // 10. Seed Quiz Results
-  for (const qr of quizResultsData) {
-    await prisma.quizResult.create({
-      data: {
-        ...qr,
-        createdAt: new Date(qr.createdAt),
-      },
-    });
-  }
-  console.log("Created " + quizResultsData.length + " quiz results.");
-
-  console.log("✅ Complete database seed finished successfully!");
+  // 6-10: Skip seeding fake player achievements, challenges, or game/quiz results — rankings use real-time player XP only.
+  console.log("✅ Complete database seed finished successfully (catalog & quiz questions only; zero fake users)!");
 }
 
 main()

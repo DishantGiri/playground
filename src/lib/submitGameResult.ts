@@ -18,6 +18,11 @@ export interface SubmitGameResultResponse {
   casual?: boolean;
   isGuest?: boolean;
   message?: string;
+  user?: {
+    points?: number;
+    level?: number;
+    streak?: number;
+  };
   dailyChallengeCompleted?: boolean;
   error?: string;
 }
@@ -48,6 +53,19 @@ export async function submitGameResultOnce(
     const data = (await res.json()) as SubmitGameResultResponse;
     if (res.ok && data.success) {
       submittedClientResults.set(payload.resultId, data);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("bored:xp_updated", {
+            detail: {
+              pointsEarned: data.pointsEarned,
+              totalPoints: data.user?.points,
+              level: data.user?.level,
+              streak: data.user?.streak,
+              isGuest: Boolean(data.isGuest),
+            },
+          })
+        );
+      }
       return data;
     }
     return {

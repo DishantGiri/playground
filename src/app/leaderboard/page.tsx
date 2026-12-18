@@ -110,7 +110,16 @@ export default function LeaderboardPage() {
     const id = setTimeout(() => {
       void fetchBoard(1, false);
     }, 0);
-    return () => clearTimeout(id);
+    const onRefresh = () => {
+      void fetchBoard(1, false);
+    };
+    window.addEventListener("bored:xp_updated", onRefresh);
+    const poll = setInterval(onRefresh, 15_000);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("bored:xp_updated", onRefresh);
+      clearInterval(poll);
+    };
   }, [fetchBoard]);
 
   const handlePeriodChange = (next: LeaderboardPeriod) => {

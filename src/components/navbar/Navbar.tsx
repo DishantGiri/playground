@@ -45,6 +45,8 @@ export function Navbar() {
   const [isSurprising, setIsSurprising] = useState(false);
   const [playerName, setPlayerName] = useState("Guest");
   const [playerAvatar, setPlayerAvatar] = useState("fox");
+  const [liveXp, setLiveXp] = useState<number | null>(null);
+  const [liveLevel, setLiveLevel] = useState<number | null>(null);
 
   useEffect(() => {
     const saved = getSavedPlayerName();
@@ -55,6 +57,38 @@ export function Navbar() {
     }
     setPlayerAvatar(getSavedAvatar());
   }, [session?.user?.name]);
+
+  useEffect(() => {
+    if (status !== "authenticated") {
+      return;
+    }
+    let active = true;
+    fetch("/api/user/profile", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (typeof data.points === "number") setLiveXp(data.points);
+        if (typeof data.level === "number") setLiveLevel(data.level);
+      })
+      .catch(() => {});
+
+    const onXpUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ totalPoints?: number; level?: number; pointsEarned?: number }>).detail;
+      if (typeof detail?.totalPoints === "number") {
+        setLiveXp(detail.totalPoints);
+      } else if (typeof detail?.pointsEarned === "number") {
+        setLiveXp((prev) => (prev ?? 0) + detail.pointsEarned!);
+      }
+      if (typeof detail?.level === "number") {
+        setLiveLevel(detail.level);
+      }
+    };
+    window.addEventListener("bored:xp_updated", onXpUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener("bored:xp_updated", onXpUpdated);
+    };
+  }, [status]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -194,6 +228,11 @@ export function Navbar() {
                     ? user.name.split(" ")[0]
                     : playerName}
                 </span>
+                {status === "authenticated" && liveXp !== null && (
+                  <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-lg bg-[#BEF43E]/15 border border-[#BEF43E]/30 font-mono text-[10px] font-bold text-[#BEF43E]">
+                    {liveLevel ? `Lv.${liveLevel} · ` : ""}{liveXp.toLocaleString()} XP
+                  </span>
+                )}
               </button>
 
               {userMenuOpen && status === "authenticated" && (

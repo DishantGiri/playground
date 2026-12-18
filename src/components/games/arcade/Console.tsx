@@ -4,6 +4,7 @@ import {useState,useEffect,useRef} from "react"
 import Link from "next/link"
 import {Pause,Play,Volume2,VolumeX,Trophy} from "lucide-react"
 import {sound} from "@/lib/audio"
+import {createRunResultId, submitGameResultOnce} from "@/lib/submitGameResult"
 import {getArcadeGameSpec} from "@/lib/gameRegistry"
 import {type Point,type Run} from "@/lib/games/run"
 import "./console.css"
@@ -21,8 +22,9 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  const canvas=useRef<HTMLCanvasElement>(null)
  const [phase,setPhase]=useState<Phase>("ready")
  const [muted,setMuted]=useState(()=>sound.isMuted())
- const [hud,setHud]=useState({score:0,status:"",best:0,practice:false,end:"",won:false})
+ const [hud,setHud]=useState({score:0,status:"",best:0,practice:false,end:"",won:false,xp:0})
  const [warning,setWarning]=useState("")
+ const runIdRef=useRef("")
  const action=useRef<(next:Phase,practice?:boolean)=>void>(()=>{})
  useRunPause(phase==="playing",phase==="paused",()=>action.current(phase==="playing"?"paused":"playing"))
  const spec=getArcadeGameSpec(game.slug)!
@@ -35,9 +37,9 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  const held=new Map<string,string>()
  const key=()=> "bored."+game.slug+(s.practice?".practice":".best")
  const readBest=()=>{try{const n=Number(localStorage.getItem(key()));best=Number.isSafeInteger(n)&&n>=0?n:0}catch{setWarning("Records unavailable on this device.")}}
- function report(){
+ function report(xp=0){
  const {score,status,practice,end,won}=s
- setHud({score,status,practice,end,won,best})
+ setHud({score,status,practice,end,won,best,xp})
  }
  function paint(){
  const scale=Math.min(3,Math.max(1,el.clientWidth*devicePixelRatio/width))
@@ -53,13 +55,18 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  cancelAnimationFrame(raf)
  for(const id of held.keys())release(id)
  if(next==="playing"){
- if(mode!=="paused"){s=game.create(crypto.getRandomValues(new Uint32Array(1))[0],practice);readBest()}
+ if(mode!=="paused"){s=game.create(crypto.getRandomValues(new Uint32Array(1))[0],practice);runIdRef.current=createRunResultId(game.slug);readBest()}
  sound.playClick()
  previous=performance.now();bank=0;raf=requestAnimationFrame(frame)
  }
  if(next==="over"){
  if(s.won)sound.playWin();else sound.playError()
  if(s.score>best){best=s.score;try{localStorage.setItem(key(),String(best))}catch{setWarning("Could not save your best.")}}
+ if(!s.practice && runIdRef.current){
+   void submitGameResultOnce({activitySlug:game.slug,resultId:runIdRef.current,score:Math.max(0,Math.round(s.score)),timeMs:Math.round(s.time*1000)}).then(res=>{
+     if(res.success && res.pointsEarned>0) setHud(prev=>({...prev,xp:res.pointsEarned}))
+   })
+ }
  }
  mode=next;setPhase(next);report();paint()
  }
@@ -121,7 +128,7 @@ export function Console<S extends Run>({game}:{game:Arcade<S>}){
  <canvas aria-label={spec.title} ref={canvas} style={{aspectRatio:game.width+"/"+game.height}}/>
  {!playing&&<article>
  <h2>{paused?"Paused":over?hud.won?"You won!":hud.score+" points":spec.title}</h2>
- <p>{paused?"Your run is on hold.":over?hud.end:game.guide}</p>
+ <p>{paused?"Your run is on hold.":over?`${hud.end}${hud.xp>0?` (+${hud.xp} XP)`:""}`:game.guide}</p>
  <div><button onClick={()=>action.current("playing",hud.practice)}>{paused?"Resume":over?"Play Again":"Start"}</button>
  {!paused&&game.practice&&<button onClick={()=>action.current("playing",!hud.practice)}>{hud.practice?"Standard":game.practice}</button>}
  {over&&<Link href="/explore">Back to Games</Link>}</div>
