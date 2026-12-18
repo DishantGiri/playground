@@ -26,6 +26,7 @@ import { MatchmakingDialog } from "./MatchmakingDialog";
 import { JoinRoomDialog } from "./JoinRoomDialog";
 import { CreateRoomDialog } from "./CreateRoomDialog";
 import { LiveRooms } from "./LiveRooms";
+import { PlayerSetup } from "./PlayerSetup";
 import { PublicRoomSummary } from "./LiveRoomCard";
 
 interface ArenaStats {
@@ -266,6 +267,19 @@ export function MultiplayerArena() {
         onOpenCreate={() => {
           setCreateDefaultGame("dots-and-boxes");
           setCreateOpen(true);
+        }}
+      />
+
+      {/* 1b. Pre-Game Animated Character & Name Setup */}
+      <PlayerSetup
+        compact
+        onCreateRoom={() => {
+          setCreateDefaultGame(filteredGames[0]?.id || "dots-and-boxes");
+          setCreateOpen(true);
+        }}
+        onJoinRoom={() => setJoinOpen(true)}
+        onQuickMatch={() => {
+          setMatchmakingGame(filteredGames[0] || MULTIPLAYER_GAMES[0]);
         }}
       />
 

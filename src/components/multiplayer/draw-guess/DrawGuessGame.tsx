@@ -321,7 +321,15 @@ export function DrawGuessGame({
                     : "bg-[#141821] border-[#29303D] text-[#F5F7FA]"
               }`}
             >
-              <PlayerAvatar avatarId={p.avatar || "fox"} size="xs" />
+              <PlayerAvatar
+                avatarId={p.avatar}
+                name={p.name}
+                size={32}
+                isHost={p.role === "host"}
+                isCurrentTurn={active}
+                hasGuessed={solved}
+                isYou={p.playerNumber === seat}
+              />
               <span className="font-bold max-w-[64px] truncate">{p.name}</span>
               <span className="font-mono font-black text-[10px]">
                 {s.scores[p.playerNumber] ?? 0}
@@ -358,6 +366,7 @@ export function DrawGuessGame({
             phase={s.phase}
             isDrawer={isDrawer}
             drawerName={drawerName}
+            drawerAvatarId={room.players.find((p) => p.playerNumber === s.drawerSeat)?.avatar}
             wordHint={s.wordHint}
             wordLengthLabel={s.wordLengthLabel}
             wordCategory={s.wordCategory}

@@ -2,12 +2,18 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { X, Link2, ArrowRight, Pencil } from "lucide-react";
+import { X, Link2, ArrowRight, Dices, ChevronDown, ChevronUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { sound } from "@/lib/audio";
 import { MultiplayerRoom } from "@/lib/multiplayerStore";
 import {
-  AVATAR_OPTIONS,
+  getRandomAvatarId,
+  getRandomNickname,
+  MAX_PLAYER_NAME_LENGTH,
+  sanitizePlayerName,
+  validatePlayerName,
+} from "@/lib/avatars";
+import {
   extractRoomCodeClient,
   getClientId,
   getSavedAvatar,
@@ -16,7 +22,8 @@ import {
   savePlayerName,
   saveRoomSession,
 } from "@/lib/playerIdentity";
-import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
+import { AvatarSelector } from "@/components/multiplayer/AvatarSelector";
 import { RoomCodeInput } from "@/components/ui/RoomCodeInput";
 import { GameButton } from "@/components/ui/GameButton";
 
@@ -64,8 +71,8 @@ function JoinRoomModalContent({
   const savedNameInit = getSavedPlayerName();
   const [nickname, setNickname] = useState(savedNameInit);
   const [hasSavedNickname] = useState(() => Boolean(savedNameInit));
-  const [editingNickname, setEditingNickname] = useState(() => !savedNameInit);
   const [avatar, setAvatar] = useState(() => getSavedAvatar());
+  const [showAvatarGrid, setShowAvatarGrid] = useState(true);
   const [roomCode, setRoomCode] = useState(() =>
     initialCode ? extractRoomCodeClient(initialCode) : ""
   );
@@ -83,12 +90,23 @@ function JoinRoomModalContent({
     }
   }, [hasSavedNickname]);
 
-  const cycleAvatar = () => {
+  const handleSelectAvatar = (nextId: string) => {
     sound.playClick();
-    const idx = AVATAR_OPTIONS.findIndex((a) => a.id === avatar);
-    const next = AVATAR_OPTIONS[(idx + 1) % AVATAR_OPTIONS.length].id;
-    setAvatar(next);
-    saveAvatar(next);
+    setAvatar(nextId);
+    saveAvatar(nextId);
+  };
+
+  const handleRandomAvatar = () => {
+    const nextId = getRandomAvatarId(avatar);
+    handleSelectAvatar(nextId);
+  };
+
+  const handleRandomName = () => {
+    sound.playClick();
+    const nextName = getRandomNickname(nickname);
+    setNickname(nextName);
+    savePlayerName(nextName);
+    if (error) setError("");
   };
 
   const handlePasteInviteLink = async () => {
@@ -120,13 +138,13 @@ function JoinRoomModalContent({
       return;
     }
 
-    const finalName = nickname.trim();
-    if (!finalName) {
-      setEditingNickname(true);
-      setError("Please enter your nickname first.");
+    const nameCheck = validatePlayerName(nickname);
+    if (!nameCheck.valid) {
+      setError(nameCheck.error || "Please enter a valid nickname (2-20 characters).");
       setTimeout(() => nicknameRef.current?.focus(), 40);
       return;
     }
+    const finalName = sanitizePlayerName(nickname);
 
     inFlightRef.current = true;
     setIsJoining(true);
@@ -190,7 +208,7 @@ function JoinRoomModalContent({
         exit={{ opacity: 0, scale: 0.96, y: 10 }}
         transition={{ duration: 0.22, ease: "easeOut" }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-[24px] bg-[#171A22] border border-[#2B303B] p-6 space-y-5 shadow-2xl relative"
+        className="w-full max-w-md rounded-[24px] bg-[#171A22] border border-[#2B303B] p-5 sm:p-6 space-y-4 shadow-2xl relative max-h-[92dvh] overflow-y-auto"
       >
         <button
           type="button"
@@ -201,67 +219,86 @@ function JoinRoomModalContent({
           <X className="w-5 h-5" />
         </button>
 
-        <div className="text-center space-y-2.5 pt-1">
-          <div className="flex flex-col items-center gap-1.5">
-            <button
-              type="button"
-              onClick={cycleAvatar}
-              title="Tap to change avatar"
-              className="rounded-2xl p-1 hover:bg-[#1D212B] transition-colors cursor-pointer btn-tactile"
-            >
-              <PlayerAvatar avatarId={avatar} size="md" />
-            </button>
+        <div className="flex items-center gap-3.5 pt-1 pr-10">
+          <button
+            type="button"
+            onClick={handleRandomAvatar}
+            title="Randomize avatar"
+            className="shrink-0 rounded-full transition-transform hover:scale-105 cursor-pointer"
+          >
+            <PlayerAvatar avatarId={avatar} name={nickname || "Player"} size={64} isCurrentTurn />
+          </button>
+          <div className="min-w-0">
+            <h2 id="join-room-title" className="font-display text-xl font-bold text-white">
+              Join a Room
+            </h2>
+            <p className="text-xs text-[#A1A1AA]">
+              Pick your avatar, nickname, and enter the room code.
+            </p>
           </div>
-          <h2 id="join-room-title" className="font-display text-xl font-bold text-white">
-            Join a Room
-          </h2>
-          <p className="text-xs text-[#A1A1AA]">
-            Enter the 4-digit code shared by your friend.
-          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {editingNickname || !hasSavedNickname ? (
-            <div className="space-y-1.5">
+          <div className="rounded-2xl border border-[#2B303B] bg-[#0B0D12]/80 p-3">
+            <button
+              type="button"
+              onClick={() => setShowAvatarGrid((prev) => !prev)}
+              className="flex w-full items-center justify-between text-xs font-semibold text-[#A1A1AA] hover:text-white"
+            >
+              <span>Choose Avatar</span>
+              {showAvatarGrid ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+            {showAvatarGrid ? (
+              <div className="mt-2.5">
+                <AvatarSelector
+                  selectedId={avatar}
+                  onSelect={handleSelectAvatar}
+                  onRandomize={handleRandomAvatar}
+                  compact
+                  showCategoryFilter={false}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
               <label
                 htmlFor="join-nickname"
                 className="block text-xs font-semibold text-[#A1A1AA]"
               >
                 Your nickname
               </label>
+              <span className="font-mono text-[11px] text-[#8993A5]">
+                {nickname.trim().length}/{MAX_PLAYER_NAME_LENGTH}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
               <input
                 ref={nicknameRef}
                 id="join-nickname"
                 type="text"
                 required
-                maxLength={20}
+                maxLength={MAX_PLAYER_NAME_LENGTH}
                 value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="Enter nickname"
-                className="w-full min-h-[46px] px-4 rounded-xl bg-[#0B0D12] border border-[#2B303B] focus:border-[#BEF43E] focus:outline-none text-sm font-semibold text-white"
+                onChange={(e) => {
+                  setNickname(e.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="Enter your player name..."
+                className="flex-1 min-w-0 min-h-[46px] px-4 rounded-xl bg-[#0B0D12] border border-[#2B303B] focus:border-[#BEF43E] focus:outline-none text-sm font-semibold text-white"
               />
-            </div>
-          ) : (
-            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0B0D12] border border-[#2B303B]">
-              <div className="text-xs">
-                <span className="text-[#A1A1AA] block">Playing as</span>
-                <span className="font-display font-bold text-sm text-white">
-                  {nickname}
-                </span>
-              </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingNickname(true);
-                  setTimeout(() => nicknameRef.current?.focus(), 40);
-                }}
-                className="min-h-[36px] px-2.5 rounded-lg text-xs font-semibold text-[#A1A1AA] hover:text-white hover:bg-[#1D212B] flex items-center gap-1 cursor-pointer"
+                onClick={handleRandomName}
+                title="Random nickname"
+                aria-label="Random nickname"
+                className="inline-flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border border-[#2B303B] bg-[#0B0D12] text-[#A1A1AA] hover:border-[#BEF43E]/60 hover:text-[#BEF43E]"
               >
-                <Pencil className="w-3.5 h-3.5" />
-                Edit
+                <Dices className="h-4 w-4" />
               </button>
             </div>
-          )}
+          </div>
 
           <div className="space-y-1.5">
             <label

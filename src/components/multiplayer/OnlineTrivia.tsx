@@ -1,10 +1,11 @@
 "use client"
 import {useEffect,useState} from "react"
-import {Bomb,Check,Trophy,Volume2,VolumeX} from "lucide-react"
+import {Bomb,Check,Volume2,VolumeX} from "lucide-react"
 import type {MultiplayerRoom,RoomActionPayload} from "@/lib/multiplayerStore"
-import { GamePop, ScorePulse, VictoryCallout } from "@/components/game/GameMotion"
+import { GamePop, ScorePulse } from "@/components/game/GameMotion"
+import { PlayerScoreboard, buildScoreboardEntries } from "@/components/multiplayer/PlayerScoreboard"
+import { WinnerPodium } from "@/components/multiplayer/WinnerPodium"
 import {sound} from "@/lib/audio"
-import Link from "next/link"
 interface Props {
  room:MultiplayerRoom; seat:number; offset:number; busy:boolean; error:string
  onAction:(action:string,payload?:RoomActionPayload)=>Promise<void>; onLeave:()=>void
@@ -48,14 +49,30 @@ export function OnlineTrivia({room,seat,offset,busy,onAction,onLeave,error}:Prop
  <button className="rounded-xl bg-white/10 h-11 px-4" onClick={onLeave}>Leave</button>
  </header>
  <section className="mt-2 border border-white/10 rounded-3xl overflow-hidden bg-[#181b26]">
- {done?<VictoryCallout className="text-center py-6 px-3 bg-[radial-gradient(ellipse_at_top,#44432b,#191925)]">
- <Trophy className="mx-auto text-yellow-300 animate-game-pop" size={48}/>
- <h2 className="font-bold text-2xl my-2">{s.winners.map(name).join(" & ")} {s.winners.length===1?"wins!":"tie!"}</h2>
- <div className="flex justify-center gap-3 text-sm font-bold">
- <button disabled={busy} onClick={()=>onAction("rematch")} className="rounded-xl bg-lime-300 text-black px-5 h-12 cursor-pointer">Rematch</button>
- <button onClick={()=>onAction("return_to_lobby")} className="rounded-xl bg-white/10 px-5 h-12 cursor-pointer">Lobby</button>
- <Link href="/explore" className="px-3 grid place-items-center">Back to Games</Link>
- </div></VictoryCallout>:
+ {done ? (
+   <div className="p-4 sm:p-6">
+     <WinnerPodium
+       title={`${s.winners.map(name).join(" & ")} ${s.winners.length === 1 ? "wins!" : "tie!"}`}
+       subtitle={bomb ? "Bomb Pass Final Standings" : "Quiz Battle Final Standings"}
+       scoreUnit={bomb ? "passes" : "pts"}
+       standings={rank.map((n) => {
+         const p = room.players.find((pl) => pl.playerNumber === n);
+         return {
+           playerNumber: n,
+           name: p?.name || name(n),
+           avatarId: p?.avatar,
+           score: s.scores[n] ?? 0,
+           isYou: seat === n,
+           isHost: p?.role === "host",
+         };
+       })}
+       isSubmitting={busy}
+       onPlayAgain={() => void onAction("rematch")}
+       onReturnToLobby={() => void onAction("return_to_lobby")}
+       onLeaveRoom={onLeave}
+     />
+   </div>
+ ) : (
  <>
  <div className="flex items-center justify-between px-4 py-3 text-sm font-bold">
  <span>{bomb?s.alive.length+" left":"Round "+s.round+" / 10"}</span>
@@ -76,13 +93,22 @@ export function OnlineTrivia({room,seat,offset,busy,onAction,onLeave,error}:Prop
  <span className="grid place-items-center bg-black/30 rounded-lg size-7 shrink-0 text-xs">{correct?<Check size={18}/>:i+1}</span>{o.text}
  </button>
  })}</div>
- </>}
+ </>)}
  {error&&<p role="alert" className="text-rose-300 p-2">{error}</p>}
- <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 border-t border-white/10 max-h-60 overflow-auto">
- {(bomb&&!done?s.players:rank).map(n=><div key={n} className={"rounded-xl flex items-center gap-2 p-2 text-sm "+(bomb&&s.holder===n?"bg-orange-400/20 text-amber-200":"bg-black/20")}>
- <span className="text-xs text-slate-400">#{n}</span><span className="truncate">{seat===n?"You":name(n)}</span>
- {s.locked.includes(n)&&<Check size={13}/>}
- <strong className="ml-auto text-lime-300">{s.alive.includes(n)?s.scores[n]:"Out"}</strong></div>)}
+ <div className="p-3 border-t border-white/10 max-h-72 overflow-auto">
+   <PlayerScoreboard
+     variant="grid"
+     scoreUnit={bomb ? "passes" : "pts"}
+     myPlayerNumber={seat}
+     entries={buildScoreboardEntries(room.players, s.scores, {
+       currentTurnPlayerNumber: bomb ? s.holder : null,
+       guessedPlayerNumbers: s.locked,
+       eliminatedPlayerNumbers: s.players.filter((n) => !s.alive.includes(n)),
+     }).map((entry) => ({
+       ...entry,
+       statusText: bomb && s.holder === entry.playerNumber ? "Holding orb" : undefined,
+     }))}
+   />
  </div>
  </section></div>
 }

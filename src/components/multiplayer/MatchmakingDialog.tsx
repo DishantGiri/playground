@@ -305,7 +305,7 @@ function MatchmakingModalContent({
         <div className="p-6 space-y-5 text-center">
           <div className="flex items-center justify-center gap-5 pt-1">
             <div className="flex flex-col items-center gap-1.5">
-              <PlayerAvatar avatarId={myAvatar} size="lg" />
+              <PlayerAvatar avatarId={myAvatar} name={myName} size={72} isYou />
               <span className="text-xs font-semibold text-white truncate max-w-[96px]">
                 {myName}
               </span>
@@ -323,7 +323,12 @@ function MatchmakingModalContent({
                   transition={{ duration: 0.25, ease: "easeOut" }}
                   className="flex flex-col items-center gap-1.5"
                 >
-                  <PlayerAvatar avatarId={opponent.avatar || "bolt"} size="lg" />
+                  <PlayerAvatar
+                    avatarId={opponent.avatar}
+                    name={opponent.name}
+                    size={72}
+                    isCurrentTurn
+                  />
                   <span className="text-xs font-semibold text-[#BEF43E] truncate max-w-[96px]">
                     {opponent.name}
                   </span>

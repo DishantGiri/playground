@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Lulu, animated gamer"><style>
+.head{transform-origin:100px 110px;animation:bop 2s ease-in-out infinite}
+@keyframes bop{0%,100%{transform:translateY(5px) rotate(4deg)}25%,75%{transform:translateY(-5px)}50%{transform:translateY(5px) rotate(-4deg)}}
+.gaze{animation:look 2.4s ease-in-out infinite}
+@keyframes look{25%{transform:translateX(3px)}75%{transform:translateX(-3px)}}
+.blink,.wink{transform-origin:100px 109px;animation:blink 2.4s linear infinite}
+.wink{animation-name:wink}
+@keyframes blink{20%,30%{transform:scaleY(1)}25%{transform:scaleY(.07)}}
+@keyframes wink{64%,86%{transform:scaleY(1)}69%,81%{transform:scaleY(.07)}}
+.pop{transform-origin:100px 143px;animation:pop 1.0s ease-in-out infinite}
+@keyframes pop{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.36)}}
+g[class]{animation-delay:-0.62s}
+@media(prefers-reduced-motion:reduce){g[class]{animation:none!important}}
+</style><g stroke="#211732" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><g class="head"><ellipse cx="100" cy="96" rx="76" ry="73" fill="#532c49" stroke-width="5"/><ellipse cx="45" cy="53" rx="32" ry="32" fill="#532c49" stroke-width="5"/><path d="M27 49Q29 35 44 34" fill="none" stroke-width="4"/><path d="M29 79L65 48" fill="#ffc244" stroke-width="9"/><g transform="translate(200 0) scale(-1 1)"><ellipse cx="45" cy="53" rx="32" ry="32" fill="#532c49" stroke-width="5"/><path d="M27 49Q29 35 44 34" fill="none" stroke-width="4"/><path d="M29 79L65 48" fill="#ffc244" stroke-width="9"/></g><ellipse cx="34" cy="117" rx="14" ry="17" fill="#995336" stroke-width="5"/><g transform="translate(200 0) scale(-1 1)"><ellipse cx="34" cy="117" rx="14" ry="17" fill="#995336" stroke-width="5"/></g><path d="M34 92C34 39 166 33 166 94L166 122C166 195 34 195 34 122Z" fill="#995336" stroke-width="5"/><ellipse cx="53" cy="132" rx="11" ry="5" fill="#fa766f" stroke-width="0"/><g transform="translate(200 0) scale(-1 1)"><ellipse cx="53" cy="132" rx="11" ry="5" fill="#fa766f" stroke-width="0"/></g><path d="M31 98Q25 25 100 24Q170 21 169 97L149 75Q125 86 102 55Q79 83 53 74Z" fill="#532c49" stroke-width="5"/><path d="M62 53Q72 43 91 42" stroke="white" opacity=".32" stroke-width="7"/><path d="M138 52L155 65M146 46L162 58" fill="none" stroke-width="8"/><path d="M138 52L155 65M146 46L162 58" stroke="#ffc244" stroke-width="4"/><g class="blink"><ellipse cx="71" cy="109" rx="21" ry="22" fill="white" stroke-width="4"/><g class="gaze"><ellipse cx="74" cy="111" rx="12" ry="12" fill="#211732" stroke-width="0"/><ellipse cx="70" cy="106" rx="4" ry="4" fill="white" stroke-width="0"/></g></g><g class="blink"><path d="M112 112Q129 87 145 112" fill="none" stroke-width="7"/></g><path d="M80 140Q95 152 108 138Q112 148 121 137" fill="none" stroke-width="5"/><path d="M80 139L83 134" fill="none" stroke-width="4"/></g></g></svg>

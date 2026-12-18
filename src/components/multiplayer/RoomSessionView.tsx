@@ -29,11 +29,12 @@ import {
   saveAvatar,
   savePlayerName,
   saveRoomSession,
-  AVATAR_OPTIONS,
 } from "@/lib/playerIdentity";
+import { getRandomAvatarId, getRandomNickname, MAX_PLAYER_NAME_LENGTH } from "@/lib/avatars";
 import { sound } from "@/lib/audio";
 import { GameButton } from "@/components/ui/GameButton";
-import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
+import { AvatarSelector } from "@/components/multiplayer/AvatarSelector";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { SettingsDialog } from "@/components/ui/SettingsDialog";
 import { getMultiplayerGame } from "@/lib/multiplayerGames";
@@ -618,47 +619,68 @@ export function RoomSessionView({
 
             <form onSubmit={handleInviteJoin} className="space-y-4">
               {/* Avatar selection */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-[#A1A1AA]">
-                  Choose your avatar
-                </label>
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                  {AVATAR_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        sound.playClick();
-                        setJoinAvatar(opt.id);
-                      }}
-                      className={`p-1 rounded-xl border transition-all shrink-0 cursor-pointer ${
-                        joinAvatar === opt.id
-                          ? "border-[#BEF43E] bg-[#1D212B]"
-                          : "border-transparent hover:bg-[#0B0D12]"
-                      }`}
-                    >
-                      <PlayerAvatar avatarId={opt.id} size="sm" />
-                    </button>
-                  ))}
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-3 rounded-2xl border border-[#2B303B] bg-[#0B0D12]/80 p-3">
+                  <PlayerAvatar
+                    avatarId={joinAvatar}
+                    name={joinName || "Player"}
+                    size={64}
+                    isCurrentTurn
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-[#BEF43E] uppercase tracking-wider">
+                      Your Character
+                    </span>
+                    <span className="block text-xs text-[#A1A1AA]">
+                      Pick any animated SVG character before joining
+                    </span>
+                  </div>
                 </div>
+
+                <AvatarSelector
+                  selectedId={joinAvatar}
+                  onSelect={(nextId) => {
+                    sound.playClick();
+                    setJoinAvatar(nextId);
+                  }}
+                  onRandomize={() => {
+                    sound.playClick();
+                    setJoinAvatar(getRandomAvatarId(joinAvatar));
+                  }}
+                  compact
+                  showCategoryFilter={false}
+                />
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="invite-nickname" className="block text-xs font-semibold text-[#A1A1AA]">
-                  Your nickname
-                </label>
+                <div className="flex items-center justify-between">
+                  <label htmlFor="invite-nickname" className="block text-xs font-semibold text-[#A1A1AA]">
+                    Your nickname
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.playClick();
+                      setJoinName(getRandomNickname(joinName));
+                      if (joinError) setJoinError("");
+                    }}
+                    className="text-[11px] font-semibold text-[#BEF43E] hover:underline"
+                  >
+                    Random Name
+                  </button>
+                </div>
                 <input
                   id="invite-nickname"
                   type="text"
                   autoFocus={!joinName}
                   required
-                  maxLength={20}
+                  maxLength={MAX_PLAYER_NAME_LENGTH}
                   value={joinName}
                   onChange={(e) => {
                     setJoinName(e.target.value);
                     if (joinError) setJoinError("");
                   }}
-                  placeholder="Enter your nickname..."
+                  placeholder="Enter your player name..."
                   className="w-full min-h-[48px] px-4 rounded-xl bg-[#0B0D12] border border-[#2B303B] focus:border-[#BEF43E] focus:outline-none text-sm font-semibold text-white"
                 />
               </div>
@@ -795,6 +817,7 @@ export function RoomSessionView({
               onTransferHost={(num) =>
                 void handleAction("transfer_host", { playerNumber: num })
               }
+              onEditMyAvatar={() => setSettingsOpen(true)}
             />
 
             {/* Room Code & Invite Card */}
@@ -880,6 +903,7 @@ export function RoomSessionView({
 
         <TemporaryGameChat
           messages={room.messages}
+          players={room.players}
           playerNumber={playerNumber}
           playerName={me?.name || "You"}
           opponentName={opponent?.name || "Waiting"}
@@ -1067,6 +1091,7 @@ export function RoomSessionView({
       {/* Ephemeral Match Chat */}
       <TemporaryGameChat
         messages={room.messages}
+        players={room.players}
         playerNumber={playerNumber}
         playerName={me?.name || "You"}
         opponentName={opponent?.name || "Opponent"}

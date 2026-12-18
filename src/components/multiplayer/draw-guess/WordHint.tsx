@@ -2,11 +2,13 @@
 
 import React, { useState } from "react";
 import { Eye, EyeOff, Sparkles } from "lucide-react";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
 
 interface WordHintProps {
   phase: "countdown" | "choosing" | "drawing" | "turn_result" | "done";
   isDrawer: boolean;
   drawerName: string;
+  drawerAvatarId?: string;
   wordHint: string;
   wordLengthLabel: string;
   wordCategory: string;
@@ -19,6 +21,7 @@ export function WordHint({
   phase,
   isDrawer,
   drawerName,
+  drawerAvatarId,
   wordHint,
   wordLengthLabel,
   wordCategory,
@@ -35,6 +38,14 @@ export function WordHint({
   return (
     <div className="rounded-[14px] bg-[#141821] border border-[#29303D] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
       <div className="flex items-center gap-2 min-w-0">
+        {drawerAvatarId && phase !== "done" && (
+          <PlayerAvatar
+            avatarId={drawerAvatarId}
+            name={drawerName}
+            size={28}
+            isCurrentTurn={phase === "drawing" || phase === "choosing"}
+          />
+        )}
         {wordCategory && phase === "drawing" && (
           <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1B202C] border border-[#29303D] text-[10px] font-bold uppercase tracking-wider text-[#A5ADBD] shrink-0">
             <Sparkles className="w-3 h-3 text-[#B8F13B]" />

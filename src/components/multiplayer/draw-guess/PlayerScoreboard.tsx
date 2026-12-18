@@ -131,10 +131,15 @@ export function PlayerScoreboard({
 
               {/* Cartoon Avatar */}
               <PlayerAvatar
-                avatarId={player.avatar || "fox"}
-                size="xs"
+                avatarId={player.avatar}
+                name={player.name}
+                size={44}
                 isHost={player.role === "host"}
+                isCurrentTurn={isDrawing}
+                hasGuessed={isSolved}
+                isYou={isMe}
                 connected={!disconnected}
+                statusAnimation={delta ? "jump" : isSolved ? "bounce" : "idle"}
               />
 
               {/* Username & States */}

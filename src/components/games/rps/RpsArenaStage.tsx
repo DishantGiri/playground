@@ -6,6 +6,7 @@ import { Lock, RotateCcw, ShieldCheck, Swords } from "lucide-react";
 import type { Move, Result } from "@/lib/games/rps";
 import { RPS_CHOOSE_MS, RPS_REVEAL_MS } from "@/lib/games/rps";
 import { sound } from "@/lib/audio";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
 import { AnimatedHand, type HandOutcome, type HandStagePhase } from "./AnimatedHand";
 import { BattleEffects, getMatchupKind } from "./BattleEffects";
 import { RpsSelectionCards } from "./RpsSelectionCards";
@@ -19,6 +20,8 @@ export interface RpsArenaStageProps {
   remainingSeconds: number;
   leftName: string;
   rightName: string;
+  leftAvatarId?: string;
+  rightAvatarId?: string;
   leftScore: number;
   rightScore: number;
   leftLocked: boolean;
@@ -48,6 +51,8 @@ export function RpsArenaStage({
   remainingSeconds,
   leftName,
   rightName,
+  leftAvatarId,
+  rightAvatarId,
   leftScore,
   rightScore,
   leftLocked,
@@ -397,6 +402,8 @@ export function RpsArenaStage({
                 <span className="text-rose-400">Timed out</span>
               );
 
+            const seatAvatarId = isLeft ? leftAvatarId : rightAvatarId;
+
             return (
               <div
                 key={seatIdx}
@@ -410,12 +417,30 @@ export function RpsArenaStage({
                         : "bg-transparent"
                 }`}
               >
-                <div className="flex items-center gap-1.5 max-w-full">
-                  <span
-                    className={`h-2 w-2 rounded-full shrink-0 ${
-                      isLocal ? "bg-[#BEF43E]" : "bg-[#F97316]"
-                    }`}
-                  />
+                <div className="flex items-center gap-2 max-w-full">
+                  {seatAvatarId ? (
+                    <PlayerAvatar
+                      avatarId={seatAvatarId}
+                      name={seatName}
+                      size={40}
+                      isYou={isLocal}
+                      isCurrentTurn={phase === "choose" && !seatLocked}
+                      hasGuessed={phase === "choose" && seatLocked}
+                      statusAnimation={
+                        outcome === "win" && sequenceStep === "result"
+                          ? "jump"
+                          : outcome === "lose" && sequenceStep === "result"
+                            ? "shake"
+                            : "idle"
+                      }
+                    />
+                  ) : (
+                    <span
+                      className={`h-2 w-2 rounded-full shrink-0 ${
+                        isLocal ? "bg-[#BEF43E]" : "bg-[#F97316]"
+                      }`}
+                    />
+                  )}
                   <span className="font-display text-xs sm:text-sm font-bold text-white truncate">
                     {seatName}
                   </span>

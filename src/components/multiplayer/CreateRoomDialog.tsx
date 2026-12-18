@@ -2,19 +2,29 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { X, ChevronDown, ChevronUp, Lock, Globe, Loader2, ArrowRight } from "lucide-react";
+import { X, ChevronDown, ChevronUp, Lock, Globe, Loader2, ArrowRight, Dices } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MultiplayerGameType } from "@/lib/multiplayerShared";
 import type { CustomRoomOptions, MultiplayerRoom } from "@/lib/multiplayerStore";
 import { MULTIPLAYER_GAMES } from "@/lib/multiplayerGames";
 import {
+  getRandomAvatarId,
+  getRandomNickname,
+  MAX_PLAYER_NAME_LENGTH,
+  sanitizePlayerName,
+  validatePlayerName,
+} from "@/lib/avatars";
+import {
   getClientId,
   getSavedAvatar,
   getSavedPlayerName,
+  saveAvatar,
   savePlayerName,
   saveRoomSession,
 } from "@/lib/playerIdentity";
 import { sound } from "@/lib/audio";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
+import { AvatarSelector } from "@/components/multiplayer/AvatarSelector";
 import { GameThumbnail } from "./GameThumbnail";
 
 interface CreateRoomDialogProps {
@@ -58,7 +68,9 @@ function CreateRoomModalContent({
   onCreated,
 }: Omit<CreateRoomDialogProps, "isOpen">) {
   const router = useRouter();
-  const [nickname, setNickname] = useState(() => getSavedPlayerName() || "Player 1");
+  const [nickname, setNickname] = useState(() => getSavedPlayerName() || getRandomNickname());
+  const [avatar, setAvatar] = useState(() => getSavedAvatar());
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isPublic, setIsPublic] = useState(true);
   const [timerSeconds, setTimerSeconds] = useState(0);
@@ -68,12 +80,18 @@ function CreateRoomModalContent({
 
   const handleSelectAndCreate = async (selectedGame: MultiplayerGameType) => {
     if (inFlightRef.current || creatingGameId) return;
+    const validation = validatePlayerName(nickname);
+    if (!validation.valid) {
+      setError(validation.error || "Please enter a valid player name.");
+      return;
+    }
     inFlightRef.current = true;
-    const hostName = nickname.trim() || "Player 1";
+    const hostName = sanitizePlayerName(nickname);
     setCreatingGameId(selectedGame);
     setError("");
     sound.playClick();
     savePlayerName(hostName);
+    saveAvatar(avatar);
 
     const customOptions: CustomRoomOptions = {
       isPublic,
@@ -88,7 +106,7 @@ function CreateRoomModalContent({
         body: JSON.stringify({
           gameType: selectedGame,
           playerName: hostName,
-          avatar: getSavedAvatar(),
+          avatar,
           clientId: getClientId(),
           customOptions,
         }),
@@ -161,6 +179,75 @@ function CreateRoomModalContent({
             {error}
           </div>
         )}
+
+        {/* Host Character Strip */}
+        <div className="rounded-2xl border border-[#2B303B] bg-[#0B0D12]/90 p-3 space-y-2.5">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowAvatarPicker((prev) => !prev)}
+              title="Choose avatar"
+              className="shrink-0 rounded-full transition-transform hover:scale-105 cursor-pointer"
+            >
+              <PlayerAvatar avatarId={avatar} name={nickname} size={52} isCurrentTurn />
+            </button>
+            <div className="flex-1 min-w-0 flex items-center gap-1.5">
+              <input
+                type="text"
+                maxLength={MAX_PLAYER_NAME_LENGTH}
+                value={nickname}
+                onChange={(e) => {
+                  setNickname(e.target.value);
+                  if (error) setError("");
+                }}
+                placeholder="Your player name..."
+                className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl bg-[#171A22] border border-[#2B303B] focus:border-[#BEF43E] focus:outline-none text-xs sm:text-sm font-semibold text-white"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playClick();
+                  const nextName = getRandomNickname(nickname);
+                  setNickname(nextName);
+                  savePlayerName(nextName);
+                }}
+                title="Random nickname"
+                aria-label="Random nickname"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2B303B] bg-[#171A22] text-[#A1A1AA] hover:text-[#BEF43E]"
+              >
+                <Dices className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAvatarPicker((prev) => !prev)}
+                className="min-h-[40px] px-2.5 rounded-xl border border-[#2B303B] bg-[#171A22] text-xs font-semibold text-[#BEF43E] hover:bg-[#1D212B] shrink-0"
+              >
+                {showAvatarPicker ? "Hide" : "Avatar"}
+              </button>
+            </div>
+          </div>
+
+          {showAvatarPicker ? (
+            <div className="pt-1 border-t border-[#2B303B]">
+              <AvatarSelector
+                selectedId={avatar}
+                onSelect={(nextId) => {
+                  sound.playClick();
+                  setAvatar(nextId);
+                  saveAvatar(nextId);
+                }}
+                onRandomize={() => {
+                  sound.playClick();
+                  const nextId = getRandomAvatarId(avatar);
+                  setAvatar(nextId);
+                  saveAvatar(nextId);
+                }}
+                compact
+                showCategoryFilter={false}
+              />
+            </div>
+          ) : null}
+        </div>
 
         {/* Compact Visual Game Picker */}
         <div className="grid grid-cols-2 gap-2.5">

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowDown, MessageSquare, Send, Smile, Volume2, VolumeX } from "lucide-react";
 import type { DrawGuessFeedMessage } from "@/lib/games/drawGuessEngine";
 import type { Player } from "@/lib/multiplayerStore";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
 
 const QUICK_EMOJIS = ["👍", "😂", "❤️", "🔥", "👏", "🤯", "🎉", "👀", "🎨", "🤔"];
 
@@ -44,6 +45,9 @@ export function LiveChat({
     if (seat === undefined) return "";
     return players.find((p) => p.playerNumber === seat)?.name || "Player";
   };
+
+  const playerAvatar = (seat?: number) =>
+    seat === undefined ? undefined : players.find((p) => p.playerNumber === seat)?.avatar;
 
   useEffect(() => {
     const box = scrollBoxRef.current;
@@ -143,7 +147,7 @@ export function LiveChat({
         onScroll={handleScroll}
         className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-1.5 text-xs scrollbar-thin"
       >
-        {feed.map((msg) => {
+        {feed.map((msg, idx) => {
           const sender = playerName(msg.seat, msg.senderName);
           if (msg.kind === "correct") {
             return (
@@ -151,9 +155,17 @@ export function LiveChat({
                 key={msg.id}
                 className="px-2.5 py-1.5 rounded-xl bg-[#34D399]/14 border border-[#34D399]/35 text-[#34D399] font-semibold flex items-center justify-between gap-2"
               >
-                <span className="truncate">
-                  <strong className="font-bold">{sender}</strong> {msg.text}
-                </span>
+                <div className="flex items-center gap-2 min-w-0">
+                  <PlayerAvatar
+                    avatarId={playerAvatar(msg.seat)}
+                    name={sender}
+                    size={24}
+                    hasGuessed
+                  />
+                  <span className="truncate">
+                    <strong className="font-bold">{sender}</strong> {msg.text}
+                  </span>
+                </div>
                 {msg.points ? (
                   <span className="font-mono text-[11px] font-black shrink-0">
                     +{msg.points}
@@ -182,19 +194,44 @@ export function LiveChat({
           }
 
           const isMe = msg.seat === mySeat;
+          const prev = idx > 0 ? feed[idx - 1] : null;
+          const groupedWithPrev = Boolean(
+            prev &&
+              prev.kind === "chat" &&
+              prev.seat !== undefined &&
+              prev.seat === msg.seat
+          );
+
           return (
             <div
               key={msg.id}
-              className={`px-2.5 py-1.5 rounded-xl break-words ${
-                isMe
-                  ? "bg-[#1B202C] border border-[#29303D]"
-                  : "bg-[#090B10]/55 border border-[#29303D]/60"
-              }`}
+              className={`flex items-start gap-2 ${groupedWithPrev ? "mt-0.5" : "mt-1"}`}
             >
-              <span className={`font-bold mr-1.5 ${isMe ? "text-[#B8F13B]" : "text-[#F5F7FA]"}`}>
-                {sender}:
-              </span>
-              <span className="text-[#E2E8F0]">{msg.text}</span>
+              {!groupedWithPrev ? (
+                <PlayerAvatar
+                  avatarId={playerAvatar(msg.seat)}
+                  name={sender}
+                  size={24}
+                  isYou={isMe}
+                  className="mt-0.5"
+                />
+              ) : (
+                <span className="w-[24px] shrink-0" />
+              )}
+              <div
+                className={`flex-1 min-w-0 px-2.5 py-1.5 rounded-xl break-words ${
+                  isMe
+                    ? "bg-[#1B202C] border border-[#29303D]"
+                    : "bg-[#090B10]/55 border border-[#29303D]/60"
+                }`}
+              >
+                {!groupedWithPrev && (
+                  <span className={`font-bold mr-1.5 ${isMe ? "text-[#B8F13B]" : "text-[#F5F7FA]"}`}>
+                    {sender}:
+                  </span>
+                )}
+                <span className="text-[#E2E8F0]">{msg.text}</span>
+              </div>
             </div>
           );
         })}

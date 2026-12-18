@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useRef } from "react";
 import { MessageSquare, Send, X, Clock } from "lucide-react";
-import { QuickMessage } from "@/lib/multiplayerStore";
+import { Player, QuickMessage } from "@/lib/multiplayerStore";
+import { AVATAR_REACTION_EMOJIS } from "@/types/multiplayer";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
 import { sound } from "@/lib/audio";
 
 interface Props {
@@ -10,7 +12,9 @@ interface Props {
   playerNumber: number;
   playerName: string;
   opponentName: string;
+  players?: Player[];
   onSendMessage: (text: string) => void;
+  onReactAvatar?: (emoji: string) => void;
   defaultOpen?: boolean;
   isOpenControlled?: boolean;
   onToggleControlled?: (open: boolean) => void;
@@ -25,13 +29,15 @@ const PRESET_TAUNTS = [
   "Hello!",
 ];
 
-const EMOJI_BUTTONS = ["👏", "🔥", "😂", "😎", "🎉", "👍", "🚀"];
+const EMOJI_BUTTONS = AVATAR_REACTION_EMOJIS;
 
 export function TemporaryGameChat({
   messages,
   playerNumber,
   opponentName,
+  players = [],
   onSendMessage,
+  onReactAvatar,
   defaultOpen = false,
   isOpenControlled,
   onToggleControlled,
@@ -73,17 +79,21 @@ export function TemporaryGameChat({
       lastProcessedMsgId.current = latest.id;
 
       if (latest.sender !== playerNumber) {
-        setLatestToast(latest);
-        sound.playTurnChime();
+        const showTimer = setTimeout(() => {
+          setLatestToast(latest);
+          sound.playTurnChime();
+          if (!isOpen) {
+            setUnreadCount((prev) => prev + 1);
+          }
+        }, 0);
 
-        if (!isOpen) {
-          setUnreadCount((prev) => prev + 1);
-        }
-
-        const timer = setTimeout(() => {
+        const hideTimer = setTimeout(() => {
           setLatestToast(null);
         }, 4000);
-        return () => clearTimeout(timer);
+        return () => {
+          clearTimeout(showTimer);
+          clearTimeout(hideTimer);
+        };
       }
     }
   }, [messages, playerNumber, isOpen]);
@@ -110,7 +120,13 @@ export function TemporaryGameChat({
   const handleQuickEmote = (text: string) => {
     sound.playClick();
     onSendMessage(text);
+    if ((EMOJI_BUTTONS as readonly string[]).includes(text)) {
+      onReactAvatar?.(text);
+    }
   };
+
+  const getSenderAvatar = (senderNumber: number) =>
+    players.find((p) => p.playerNumber === senderNumber)?.avatar;
 
   return (
     <div className="fixed bottom-4 right-4 z-40 select-none flex flex-col items-end pointer-events-auto">
@@ -122,11 +138,13 @@ export function TemporaryGameChat({
             setUnreadCount(0);
             setLatestToast(null);
           }}
-          className="mb-2.5 p-3 rounded-2xl bg-[#202632] border border-[#818CF8]/40 text-[#F8FAFC] shadow-2xl flex items-center gap-3 cursor-pointer max-w-[300px] text-left"
+          className="mb-2.5 p-3 rounded-2xl bg-[#202632] border border-[#BEF43E]/35 text-[#F8FAFC] shadow-2xl flex items-center gap-3 cursor-pointer max-w-[300px] text-left"
         >
-          <div className="w-8 h-8 rounded-xl bg-[#818CF8]/20 text-[#818CF8] flex items-center justify-center shrink-0">
-            <MessageSquare className="w-4 h-4" />
-          </div>
+          <PlayerAvatar
+            avatarId={getSenderAvatar(latestToast.sender)}
+            name={latestToast.senderName}
+            size={32}
+          />
           <div className="min-w-0">
             <span className="text-[11px] font-semibold text-[#94A3B8] block truncate">
               {latestToast.senderName}
@@ -180,24 +198,49 @@ export function TemporaryGameChat({
                 <p>Send a quick emote or message below.</p>
               </div>
             ) : (
-              messages.map((msg) => {
+              messages.map((msg, idx) => {
                 const isMe = msg.sender === playerNumber;
+                const prev = idx > 0 ? messages[idx - 1] : null;
+                const groupedWithPrev = Boolean(prev && prev.sender === msg.sender);
+                const formattedTime = new Date(msg.timestamp).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                });
+
                 return (
                   <div
                     key={msg.id}
-                    className={`flex flex-col ${isMe ? "items-end" : "items-start"}`}
+                    className={`flex items-end gap-2 ${isMe ? "flex-row-reverse" : "flex-row"} ${
+                      groupedWithPrev ? "mt-0.5" : "mt-1.5"
+                    }`}
                   >
-                    <span className="text-[10px] text-[#94A3B8] mb-0.5 px-1">
-                      {isMe ? "You" : msg.senderName}
-                    </span>
-                    <div
-                      className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs font-medium leading-relaxed ${
-                        isMe
-                          ? "bg-[#A3E635] text-[#090B10] rounded-br-sm font-semibold"
-                          : "bg-[#202632] text-[#F8FAFC] border border-[#2A3140] rounded-bl-sm"
-                      }`}
-                    >
-                      {msg.text}
+                    {!groupedWithPrev ? (
+                      <PlayerAvatar
+                        avatarId={getSenderAvatar(msg.sender)}
+                        name={isMe ? "You" : msg.senderName}
+                        size={26}
+                        isYou={isMe}
+                      />
+                    ) : (
+                      <span className="w-[26px] shrink-0" />
+                    )}
+
+                    <div className={`flex max-w-[78%] flex-col ${isMe ? "items-end" : "items-start"}`}>
+                      {!groupedWithPrev ? (
+                        <div className="mb-0.5 flex items-center gap-1.5 px-1 text-[10px] text-[#94A3B8]">
+                          <span>{isMe ? "You" : msg.senderName}</span>
+                          <span className="font-mono text-[9px] text-[#64748B]">{formattedTime}</span>
+                        </div>
+                      ) : null}
+                      <div
+                        className={`rounded-2xl px-3.5 py-2 text-xs font-medium leading-relaxed ${
+                          isMe
+                            ? "bg-[#BEF43E] text-[#090B10] rounded-br-sm font-semibold"
+                            : "bg-[#202632] text-[#F8FAFC] border border-[#2A3140] rounded-bl-sm"
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
                     </div>
                   </div>
                 );

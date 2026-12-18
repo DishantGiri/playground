@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { Check, Eraser, Eye, MapPin as MapPinIcon, Send, Trophy, Volume2, VolumeX } from "lucide-react";
+import { Check, Eraser, Eye, MapPin as MapPinIcon, Send, Volume2, VolumeX } from "lucide-react";
 import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
 import type { StrokeSegment } from "@/lib/games/partyEngine";
-import { GamePop, ScorePulse, VictoryCallout } from "@/components/game/GameMotion";
+import { GamePop, ScorePulse } from "@/components/game/GameMotion";
+import { PlayerScoreboard, buildScoreboardEntries } from "@/components/multiplayer/PlayerScoreboard";
+import { WinnerPodium } from "@/components/multiplayer/WinnerPodium";
 import { sound } from "@/lib/audio";
 import { WorldMapSvg, type MapPin } from "@/components/games/WorldMapSvg";
 
@@ -178,36 +179,31 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
 
       <section className="border border-white/10 rounded-3xl overflow-hidden bg-[#151823]">
         {done ? (
-          <VictoryCallout className="text-center py-8 px-4 bg-[radial-gradient(ellipse_at_top,#354325,#151823)]">
-            <Trophy className="mx-auto text-lime-300 animate-game-pop" size={48} />
-            <h2 className="font-bold text-2xl my-2 text-white">
-              {s.winners.length > 0
-                ? `${s.winners.map(seatName).join(" & ")} ${s.winners.length === 1 ? "wins!" : "tie!"}`
-                : "Match Over"}
-            </h2>
-            <p className="text-sm text-slate-300 mb-5">{s.notice}</p>
-            <div className="flex flex-wrap justify-center gap-3 text-sm font-bold">
-              <button
-                disabled={busy}
-                onClick={() => onAction("rematch")}
-                className="rounded-xl bg-lime-300 text-black px-5 h-11 hover:bg-lime-200 disabled:opacity-50 cursor-pointer"
-              >
-                Rematch
-              </button>
-              <button
-                onClick={() => onAction("return_to_lobby")}
-                className="rounded-xl bg-white/10 text-white px-5 h-11 hover:bg-white/15 cursor-pointer"
-              >
-                Lobby
-              </button>
-              <Link
-                href="/explore"
-                className="px-4 h-11 rounded-xl bg-white/5 text-slate-200 grid place-items-center hover:bg-white/10"
-              >
-                Explore Games
-              </Link>
-            </div>
-          </VictoryCallout>
+          <div className="p-4 sm:p-6">
+            <WinnerPodium
+              title={
+                s.winners.length > 0
+                  ? `${s.winners.map(seatName).join(" & ")} ${s.winners.length === 1 ? "wins!" : "tie!"}`
+                  : "Match Over"
+              }
+              subtitle={s.notice}
+              standings={sortedSeats.map((pNum) => {
+                const p = room.players.find((pl) => pl.playerNumber === pNum);
+                return {
+                  playerNumber: pNum,
+                  name: p?.name || seatName(pNum),
+                  avatarId: p?.avatar,
+                  score: s.scores[pNum] ?? 0,
+                  isYou: pNum === seat,
+                  isHost: p?.role === "host",
+                };
+              })}
+              isSubmitting={busy}
+              onPlayAgain={() => void onAction("rematch")}
+              onReturnToLobby={() => void onAction("return_to_lobby")}
+              onLeaveRoom={onLeave}
+            />
+          </div>
         ) : (
           <>
             <div className="flex items-center justify-between px-4 py-3 text-xs sm:text-sm font-bold border-b border-white/10 bg-black/20">
@@ -723,21 +719,14 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
           </p>
         )}
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 border-t border-white/10 bg-black/25">
-          {sortedSeats.map((pNum) => (
-            <div
-              key={pNum}
-              className={`rounded-xl flex items-center gap-2 p-2.5 text-sm ${
-                pNum === seat ? "bg-lime-300/15 border border-lime-300/30" : "bg-black/25"
-              }`}
-            >
-              <span className="text-xs text-slate-400">#{pNum}</span>
-              <span className="truncate font-medium text-slate-200">{seatName(pNum)}</span>
-              <strong className="ml-auto text-lime-300">
-                <ScorePulse value={s.scores[pNum] ?? 0}>{s.scores[pNum] ?? 0}</ScorePulse>
-              </strong>
-            </div>
-          ))}
+        <div className="p-3 border-t border-white/10 bg-black/25">
+          <PlayerScoreboard
+            variant="grid"
+            myPlayerNumber={seat}
+            entries={buildScoreboardEntries(room.players, s.scores, {
+              currentTurnPlayerNumber: s.drawerSeat ?? null,
+            })}
+          />
         </div>
       </section>
     </div>

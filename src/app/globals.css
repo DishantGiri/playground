@@ -254,6 +254,57 @@ html[data-perf="low"] .game-menu::backdrop {
   -webkit-backdrop-filter: none !important;
 }
 
+@keyframes avatar-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-7px) scale(1.06); }
+  70% { transform: translateY(2px) scale(0.98); }
+}
+
+@keyframes avatar-jump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-10px) scale(1.08); }
+  55% { transform: translateY(-3px) scale(1.02); }
+  75% { transform: translateY(-6px) scale(1.05); }
+}
+
+@keyframes avatar-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px) rotate(-3deg); }
+  40% { transform: translateX(5px) rotate(3deg); }
+  60% { transform: translateX(-4px) rotate(-2deg); }
+  80% { transform: translateX(4px) rotate(2deg); }
+}
+
+@keyframes avatar-reaction-pop {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.6); }
+  18% { opacity: 1; transform: translate(-50%, -4px) scale(1.08); }
+  30% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.85); }
+}
+
+.animate-avatar-bounce {
+  animation: avatar-bounce 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-avatar-jump {
+  animation: avatar-jump 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-avatar-shake {
+  animation: avatar-shake 0.42s ease-in-out both;
+}
+
+.animate-avatar-reaction-pop {
+  animation: avatar-reaction-pop 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html[data-perf="low"] .animate-avatar-bounce,
+html[data-perf="low"] .animate-avatar-jump,
+html[data-perf="low"] .animate-avatar-shake {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

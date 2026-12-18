@@ -74,14 +74,17 @@ export function OnlineRps({
     return () => window.removeEventListener("keydown", handle);
   }, [choose]);
 
+  const p1Player = room.players.find((p) => p.playerNumber === 1);
+  const p2Player = room.players.find((p) => p.playerNumber === 2);
+
   const leftName =
     localSeatIndex === 0
       ? "You"
-      : room.players.find((p) => p.playerNumber === 1)?.name || "Player 1";
+      : p1Player?.name || "Player 1";
   const rightName =
     localSeatIndex === 1
       ? "You"
-      : room.players.find((p) => p.playerNumber === 2)?.name || "Opponent";
+      : p2Player?.name || "Opponent";
 
   return (
     <RpsArenaStage
@@ -91,6 +94,8 @@ export function OnlineRps({
       remainingSeconds={remaining}
       leftName={leftName}
       rightName={rightName}
+      leftAvatarId={p1Player?.avatar}
+      rightAvatarId={p2Player?.avatar}
       leftScore={s.points[0]}
       rightScore={s.points[1]}
       leftLocked={s.locked[0]}

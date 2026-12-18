@@ -28,22 +28,16 @@ export function GameOverDialog({
   onLeave,
   isSubmitting = false,
 }: GameOverDialogProps) {
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissedRound, setDismissedRound] = useState<number | null>(null);
 
   const isFinished = room.status === "finished";
+  const currentRound = room.round ?? 1;
   const isWinner = room.winner === playerNumber;
   const isDraw = room.winner === "draw";
 
   const p1 = room.players.find((p) => p.playerNumber === 1);
   const p2 = room.players.find((p) => p.playerNumber === 2);
   const hasOpponent = room.players.length >= 2;
-
-  // Reset dismissed state when a new round starts or finishes
-  useEffect(() => {
-    if (!isFinished) {
-      setDismissed(false);
-    }
-  }, [isFinished, room.round]);
 
   // Restrained victory confetti respecting prefers-reduced-motion
   useEffect(() => {
@@ -67,7 +61,7 @@ export function GameOverDialog({
     }
   }, [isFinished, isWinner, isDraw]);
 
-  if (!isFinished || dismissed) return null;
+  if (!isFinished || dismissedRound === currentRound) return null;
 
   const p1MatchScore =
     room.dotsAndBoxes?.p1Score ??
@@ -114,7 +108,7 @@ export function GameOverDialog({
         >
           <button
             type="button"
-            onClick={() => setDismissed(true)}
+            onClick={() => setDismissedRound(currentRound)}
             aria-label="Inspect final board"
             title="View final board"
             className="absolute top-3.5 right-3.5 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#202632] cursor-pointer"
@@ -164,7 +158,13 @@ export function GameOverDialog({
                   <span className="font-mono text-xs font-bold text-[#94A3B8] w-4">
                     #{idx + 1}
                   </span>
-                  <PlayerAvatar avatarId={r.avatar} name={r.name} size="sm" />
+                  <PlayerAvatar
+                    avatarId={r.avatar}
+                    name={r.name}
+                    size={44}
+                    isYou={r.playerNumber === playerNumber}
+                    statusAnimation={r.won ? "jump" : "idle"}
+                  />
                   <div className="min-w-0">
                     <span className="text-sm font-display font-bold text-[#F8FAFC] block truncate">
                       {r.name} {r.playerNumber === playerNumber ? "(You)" : ""}

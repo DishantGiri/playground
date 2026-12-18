@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { Check, Lock, Shuffle, Trophy, Volume2, VolumeX } from "lucide-react";
+import { Check, Lock, Shuffle, Volume2, VolumeX } from "lucide-react";
 import type { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
 import {
   EXACT_CODE_LENGTH,
@@ -13,8 +12,9 @@ import {
 import {
   ScorePulse,
   TurnBeacon,
-  VictoryCallout,
 } from "@/components/game/GameMotion";
+import { PlayerAvatar } from "@/components/multiplayer/PlayerAvatar";
+import { WinnerPodium } from "@/components/multiplayer/WinnerPodium";
 import { sound } from "@/lib/audio";
 
 interface Props {
@@ -87,11 +87,29 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
         </p>
 
         {done ? (
-          <VictoryCallout className="text-center py-6 px-4 rounded-2xl bg-[radial-gradient(ellipse_at_top,#354325,#151823)] space-y-4">
-            <Trophy className="mx-auto text-lime-300 animate-game-pop" size={44} />
-            <h2 className="font-bold text-2xl text-white">
-              {s.winner ? `${seatName(s.winner)} wins!` : "Match Finished"}
-            </h2>
+          <div className="space-y-4">
+            <WinnerPodium
+              title={s.winner ? `${seatName(s.winner)} wins!` : "Match Finished"}
+              scoreUnit="guesses"
+              standings={[1, 2].map((n) => {
+                const p = room.players.find((pl) => pl.playerNumber === n);
+                return {
+                  playerNumber: n,
+                  name: p?.name || seatName(n),
+                  avatarId: p?.avatar,
+                  score: s.winner === n ? 1 : 0,
+                  isYou: n === seat,
+                  isHost: p?.role === "host",
+                };
+              })}
+              isSubmitting={busy}
+              onPlayAgain={() => {
+                setDraft([]);
+                void onAction("rematch");
+              }}
+              onReturnToLobby={() => void onAction("return_to_lobby")}
+              onLeaveRoom={onLeave}
+            />
             {s.revealedSecrets && (
               <div className="flex flex-wrap justify-center gap-4 text-xs font-mono">
                 <div className="rounded-xl bg-black/40 border border-white/10 px-4 py-2">
@@ -108,31 +126,7 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
                 </div>
               </div>
             )}
-            <div className="flex flex-wrap justify-center gap-3 text-sm font-bold">
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setDraft([]);
-                  void onAction("rematch");
-                }}
-                className="rounded-xl bg-lime-300 text-black px-5 h-11 hover:bg-lime-200 disabled:opacity-50 cursor-pointer"
-              >
-                Rematch
-              </button>
-              <button
-                onClick={() => void onAction("return_to_lobby")}
-                className="rounded-xl bg-white/10 text-white px-5 h-11 hover:bg-white/15 cursor-pointer"
-              >
-                Lobby
-              </button>
-              <Link
-                href="/explore"
-                className="px-4 h-11 rounded-xl bg-white/5 text-slate-200 grid place-items-center hover:bg-white/10"
-              >
-                Explore Games
-              </Link>
-            </div>
-          </VictoryCallout>
+          </div>
         ) : s.phase === "setup" ? (
           myLocked ? (
             <div className="rounded-2xl bg-black/30 border border-white/10 p-6 text-center space-y-2">
@@ -294,9 +288,21 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
           {[
             { num: 1, rows: p1History, accent: "text-lime-300" },
             { num: 2, rows: p2History, accent: "text-sky-300" },
-          ].map((col) => (
-            <div key={col.num} className="rounded-2xl bg-black/25 p-3 space-y-1.5">
-              <div className={`text-xs font-bold uppercase ${col.accent}`}>{seatName(col.num)}</div>
+          ].map((col) => {
+            const pl = room.players.find((p) => p.playerNumber === col.num);
+            return (
+              <div key={col.num} className="rounded-2xl bg-black/25 p-3 space-y-1.5">
+                <div className={`flex items-center gap-2 text-xs font-bold uppercase ${col.accent}`}>
+                  <PlayerAvatar
+                    avatarId={pl?.avatar}
+                    name={pl?.name || seatName(col.num)}
+                    size={28}
+                    isYou={col.num === seat}
+                    isCurrentTurn={s.phase === "playing" && s.currentTurn === col.num}
+                    hasGuessed={s.phase === "setup" && (col.num === 1 ? s.locked.p1 : s.locked.p2)}
+                  />
+                  <span>{seatName(col.num)}</span>
+                </div>
               {col.rows.length === 0 ? (
                 <div className="text-xs text-slate-500">No guesses yet.</div>
               ) : (
@@ -314,8 +320,9 @@ export function OnlineExactMatch({ room, seat, busy, onAction, onLeave, error }:
                   ))}
                 </div>
               )}
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       </section>
     </div>

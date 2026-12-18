@@ -31,6 +31,7 @@ export type { ReactionDuelState };
 export * from "./multiplayerShared";
 import {capacity,VALID_GAME_TYPES,type MultiplayerGameType,MORRIS_ADJACENCY,checkMorrisMillFormed,isPartOfAnyMill,CARD_IMAGE_ITEMS,RICH_MEMORY_ITEMS,checkConnectFourWinner} from "./multiplayerShared";
 import {createTrivia,tickTrivia,answerTrivia,leaveTrivia,type Trivia} from "./games/trivia";
+import { normalizeAvatarId } from "./avatars";
 import {
   createDrawGuessState,
   getNextDrawGuessWakeup,
@@ -592,7 +593,7 @@ export function createRoom(
     id: playerToken,
     clientId: meta?.clientId,
     name: safeName,
-    avatar: meta?.avatar || "fox",
+    avatar: normalizeAvatarId(meta?.avatar || "ace"),
     role: "host",
     playerNumber: 1,
     ready: true,
@@ -862,7 +863,7 @@ export function joinRoom(
     existingPlayer.connected = true;
     existingPlayer.lastSeen = Date.now();
     if (playerName.trim()) existingPlayer.name = safeName;
-    if (options?.avatar) existingPlayer.avatar = options.avatar;
+    if (options?.avatar) existingPlayer.avatar = normalizeAvatarId(options.avatar);
     room.lastActivity = Date.now();
     notifyRoomSubscribers(code, "room_update");
     return {
@@ -910,7 +911,7 @@ export function joinRoom(
     id: playerToken,
     clientId: options?.clientId,
     name: safeName,
-    avatar: options?.avatar || "bolt",
+    avatar: normalizeAvatarId(options?.avatar || "nova"),
     role: assignedRole,
     playerNumber: assignedNumber,
     ready: room.lobbyMode ? false : true,
@@ -1526,7 +1527,7 @@ export function handleRoomAction(
       if (trimmed) player.name = trimmed;
     }
     if (payload?.avatar && typeof payload.avatar === "string") {
-      player.avatar = payload.avatar;
+      player.avatar = normalizeAvatarId(payload.avatar);
     }
     notifyRoomSubscribers(code, "room_update");
     return { success: true, room: sanitizeRoomForClient(room) };
