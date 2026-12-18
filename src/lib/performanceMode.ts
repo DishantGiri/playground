@@ -146,15 +146,15 @@ export function subscribePerformanceMode(cb: () => void): () => void {
 }
 
 export function usePerformanceMode() {
-  const [mode, setMode] = useState<PerformanceModePreference>(() => getPerformanceMode());
-  const [tier, setTier] = useState<EffectivePerformanceTier>(() => getEffectivePerformanceTier());
+  const [mode, setMode] = useState<PerformanceModePreference>("auto");
+  const [tier, setTier] = useState<EffectivePerformanceTier>("balanced");
 
   useEffect(() => {
     const sync = () => {
       setMode(getPerformanceMode());
       setTier(getEffectivePerformanceTier());
     };
-    sync();
+    queueMicrotask(sync);
     return subscribePerformanceMode(sync);
   }, []);
 

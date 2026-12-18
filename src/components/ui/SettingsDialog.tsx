@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Volume2, VolumeX, Smartphone, User } from "lucide-react";
+import { X, Volume2, VolumeX, Smartphone, User, Gauge, Music } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { sound } from "@/lib/audio";
+import { usePerformanceMode, type PerformanceModePreference } from "@/lib/performanceMode";
 import {
   AVATAR_OPTIONS,
   getSavedAvatar,
@@ -22,16 +23,23 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDialogProps) {
   const [muted, setMuted] = useState(false);
+  const [sfxEnabled, setSfxEnabled] = useState(true);
+  const [musicEnabled, setMusicEnabled] = useState(true);
   const [haptics, setHaptics] = useState(true);
   const [nickname, setNickname] = useState("");
   const [avatar, setAvatar] = useState("fox");
+  const { mode: perfMode, tier: perfTier, setMode: setPerfMode } = usePerformanceMode();
 
   useEffect(() => {
     if (!isOpen) return;
-    setMuted(sound.isMuted());
-    setHaptics(sound.isHapticsEnabled());
-    setNickname(getSavedPlayerName());
-    setAvatar(getSavedAvatar());
+    queueMicrotask(() => {
+      setMuted(sound.isMuted());
+      setSfxEnabled(sound.isSfxEnabled());
+      setMusicEnabled(sound.isMusicEnabled());
+      setHaptics(sound.isHapticsEnabled());
+      setNickname(getSavedPlayerName());
+      setAvatar(getSavedAvatar());
+    });
   }, [isOpen]);
 
   useEffect(() => {
@@ -142,7 +150,7 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
                     setMuted(nextMuted);
                     if (!nextMuted) sound.playClick();
                   }}
-                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between cursor-pointer hover:border-[#3B4459] transition-colors"
+                  className="w-full min-h-[44px] px-4 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between cursor-pointer hover:border-[#3B4459] transition-colors"
                 >
                   <span className="flex items-center gap-2.5 text-sm font-medium text-[#F8FAFC]">
                     {muted ? (
@@ -150,7 +158,7 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
                     ) : (
                       <Volume2 className="w-4 h-4 text-[#A3E635]" />
                     )}
-                    Sound Effects
+                    Master Audio
                   </span>
                   <span
                     className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
@@ -159,9 +167,53 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
                         : "bg-[#A3E635]/15 text-[#A3E635]"
                     }`}
                   >
-                    {muted ? "OFF" : "ON"}
+                    {muted ? "MUTED" : "ON"}
                   </span>
                 </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !sfxEnabled;
+                      setSfxEnabled(next);
+                      sound.setSfxEnabled(next);
+                      if (next) sound.playClick();
+                    }}
+                    className="min-h-[44px] px-3 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between cursor-pointer hover:border-[#3B4459] transition-colors"
+                  >
+                    <span className="text-xs font-medium text-[#F8FAFC]">SFX</span>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                        sfxEnabled ? "bg-[#A3E635]/15 text-[#A3E635]" : "bg-[#202632] text-[#94A3B8]"
+                      }`}
+                    >
+                      {sfxEnabled ? "ON" : "OFF"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !musicEnabled;
+                      setMusicEnabled(next);
+                      sound.setMusicEnabled(next);
+                      sound.playClick();
+                    }}
+                    className="min-h-[44px] px-3 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between cursor-pointer hover:border-[#3B4459] transition-colors"
+                  >
+                    <span className="flex items-center gap-1.5 text-xs font-medium text-[#F8FAFC]">
+                      <Music className="w-3.5 h-3.5 text-[#22D3EE]" />
+                      Music
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                        musicEnabled ? "bg-[#22D3EE]/15 text-[#22D3EE]" : "bg-[#202632] text-[#94A3B8]"
+                      }`}
+                    >
+                      {musicEnabled ? "ON" : "OFF"}
+                    </span>
+                  </button>
+                </div>
 
                 <button
                   type="button"
@@ -171,7 +223,7 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
                     sound.setHapticsEnabled(next);
                     sound.playClick();
                   }}
-                  className="w-full min-h-[46px] px-4 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between cursor-pointer hover:border-[#3B4459] transition-colors"
+                  className="w-full min-h-[44px] px-4 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between cursor-pointer hover:border-[#3B4459] transition-colors"
                 >
                   <span className="flex items-center gap-2.5 text-sm font-medium text-[#F8FAFC]">
                     <Smartphone className="w-4 h-4 text-[#818CF8]" />
@@ -187,6 +239,45 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
                     {haptics ? "ON" : "OFF"}
                   </span>
                 </button>
+              </div>
+
+              {/* Device Performance Mode */}
+              <div className="space-y-2 pt-2 border-t border-[#2A3140]">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                    <Gauge className="w-3.5 h-3.5 text-[#A3E635]" />
+                    Performance Mode
+                  </label>
+                  <span className="text-[11px] font-mono text-[#94A3B8]">
+                    Active: {perfTier.toUpperCase()}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      ["auto", "Auto"],
+                      ["performance", "Perf"],
+                      ["balanced", "Balanced"],
+                      ["high", "High"],
+                    ] as Array<[PerformanceModePreference, string]>
+                  ).map(([val, label]) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => {
+                        sound.playClick();
+                        setPerfMode(val);
+                      }}
+                      className={`min-h-[40px] px-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                        perfMode === val
+                          ? "bg-[#A3E635]/15 border-[#A3E635] text-[#A3E635]"
+                          : "bg-[#10131A] border-[#2A3140] text-[#94A3B8] hover:text-[#F8FAFC]"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <GameButton type="submit" variant="primary" fullWidth>

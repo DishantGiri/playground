@@ -4,6 +4,7 @@ import {useRouter} from "next/navigation"
 import {Orbitron,Outfit,Space_Grotesk} from "next/font/google"
 import {ArrowLeft,Check,CircleHelp,Expand,Maximize,Minimize,PanelsTopLeft,Pause,Play,RotateCcw,Settings2,Shrink,Volume2,VolumeX,X} from "lucide-react"
 import {sound} from "@/lib/audio"
+import {usePerformanceMode, type PerformanceModePreference} from "@/lib/performanceMode"
 import {getActivityIcon} from "@/lib/icons"
 import {getArcadeGameSpec} from "@/lib/gameRegistry"
 import {palette,themes,games} from "@/lib/game/themes"
@@ -43,6 +44,9 @@ export function GameShell({slug,title,objective,children,guide,onExit,online=fal
  const [panel,setPanel]=useState<Panel>(null)
  const [fromPause,setFromPause]=useState(false)
  const [run,setRun]=useState(0)
+ const [sfxEnabled,setSfxEnabled]=useState(true)
+ const [musicEnabled,setMusicEnabled]=useState(true)
+ const {mode:perfMode,tier:perfTier,setMode:setPerfMode}=usePerformanceMode()
  const [started,setStarted]=useState(online||(!quiz&&!timed.includes(slug)))
  const [touch,setTouch]=useState(false)
  const canPause=started&&!online&&!reading.includes(slug)
@@ -51,6 +55,7 @@ export function GameShell({slug,title,objective,children,guide,onExit,online=fal
  const colors=palette(slug,theme)
  const hints=touch?spec?.controls.split(/ or |, | \+ /i).filter(x=>/tap|swipe|touch|drag|pad|button/i.test(x)).join(" · "):spec?.controls
  const exit=()=>{
+ sound.stopAll()
  if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})
  if(onExit)onExit()
  else router.push(new URLSearchParams(location.search).get("from")==="daily"?"/daily":online?"/multiplayer":"/explore")
@@ -73,6 +78,7 @@ export function GameShell({slug,title,objective,children,guide,onExit,online=fal
   queueMicrotask(()=>{
    if(cancelled)return
    setMuted(sound.isMuted());setVolume(sound.getVolume())
+   setSfxEnabled(sound.isSfxEnabled());setMusicEnabled(sound.isMusicEnabled())
    setTheme(load("theme."+slug)||"Original")
    setReduce(load("motion")==="reduce"||matchMedia("(prefers-reduced-motion: reduce)").matches)
    setLarge(load("large")==="yes")
@@ -84,7 +90,7 @@ export function GameShell({slug,title,objective,children,guide,onExit,online=fal
   const unsub=sound.subscribe(setMuted)
   return ()=>{cancelled=true;unsub();document.removeEventListener("fullscreenchange",screen)}
  },[slug])
- useEffect(()=>()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})},[])
+ useEffect(()=>()=>{sound.stopAll();if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})},[])
  useEffect(()=>{
  if(!message)return
  const timer=setTimeout(()=>setMessage(""),3600)
@@ -179,6 +185,12 @@ export function GameShell({slug,title,objective,children,guide,onExit,online=fal
  <button onClick={toggleFull}>{fullscreen?<Minimize/>:<Maximize/>}{fullscreen?"Exit fullscreen":"Fullscreen"}</button>
  <label>Reduce motion<input type="checkbox" checked={reduce} onChange={()=>{save("motion",reduce?"full":"reduce");setReduce(!reduce)}}/></label>
  <label>Larger text<input type="checkbox" checked={large} onChange={()=>{save("large",large?"no":"yes");setLarge(!large)}}/></label>
+ <label>Sound effects (SFX)<input type="checkbox" checked={sfxEnabled} onChange={()=>{const next=!sfxEnabled;setSfxEnabled(next);sound.setSfxEnabled(next);if(next)sound.playClick()}}/></label>
+ <label>Background music<input type="checkbox" checked={musicEnabled} onChange={()=>{const next=!musicEnabled;setMusicEnabled(next);sound.setMusicEnabled(next);sound.playClick()}}/></label>
+ <h3>Graphics quality {perfMode==="auto"?`(${perfTier})`:""}</h3>
+ <div className="theme-list">{([["auto","Auto"],["performance","Performance"],["balanced","Balanced"],["high","High Quality"]] as Array<[PerformanceModePreference,string]>).map(([val,label])=>
+ <button key={val} type="button" aria-pressed={perfMode===val} onClick={()=>{sound.playClick();setPerfMode(val)}}>
+ {label}{perfMode===val&&<Check/>}</button>)}</div>
  <h3>Theme for this game</h3>
  <div className="theme-list">{Object.entries({Original:games[slug]||games["quiz-battle"],...themes}).map(([name,swatch])=>
  <button key={name} aria-pressed={theme===name} onClick={()=>{setTheme(name);save("theme."+slug,name)}}>

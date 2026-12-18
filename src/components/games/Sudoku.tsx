@@ -50,7 +50,7 @@ import {
   pickHintTarget,
   saveSudokuState,
   type PersistedSudokuState,
-  type GeneratedSudokuPuzzle,
+  type SudokuPuzzleData,
   type SudokuDifficulty,
   type SudokuGrid,
   type SudokuHistorySnapshot,
@@ -75,7 +75,7 @@ interface StatusBanner {
   text: string;
 }
 
-function puzzleToFreshState(puzzle: GeneratedSudokuPuzzle): PersistedSudokuState {
+function puzzleToFreshState(puzzle: SudokuPuzzleData): PersistedSudokuState {
   const initialCopy = cloneGrid(puzzle.initialGrid);
   const emptyNotes = createEmptyNotes();
   return {

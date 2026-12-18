@@ -2,7 +2,7 @@
 
 import {
   createSudokuPuzzle,
-  type GeneratedSudokuPuzzle,
+  type SudokuPuzzleData,
   type SudokuDifficulty,
 } from "./sudoku";
 
@@ -10,7 +10,7 @@ let sharedWorker: Worker | null = null;
 let seqId = 0;
 
 interface PendingJob {
-  resolve: (puzzle: GeneratedSudokuPuzzle) => void;
+  resolve: (puzzle: SudokuPuzzleData) => void;
   reject: (err: Error) => void;
 }
 
@@ -26,7 +26,7 @@ function getOrCreateWorker(): Worker | null {
     sharedWorker = new Worker(new URL("./sudoku.worker.ts", import.meta.url), {
       type: "module",
     });
-    sharedWorker.onmessage = (ev: MessageEvent<{ id: number; ok: boolean; puzzle?: GeneratedSudokuPuzzle; error?: string }>) => {
+    sharedWorker.onmessage = (ev: MessageEvent<{ id: number; ok: boolean; puzzle?: SudokuPuzzleData; error?: string }>) => {
       const { id, ok, puzzle, error } = ev.data;
       const job = pendingJobs.get(id);
       if (!job) return;
@@ -53,14 +53,14 @@ function getOrCreateWorker(): Worker | null {
  */
 export async function generateSudokuInWorker(
   difficulty: SudokuDifficulty
-): Promise<GeneratedSudokuPuzzle> {
+): Promise<SudokuPuzzleData> {
   const worker = getOrCreateWorker();
   if (!worker) {
     return createSudokuPuzzle(difficulty);
   }
 
   const id = ++seqId;
-  return new Promise<GeneratedSudokuPuzzle>((resolve, reject) => {
+  return new Promise<SudokuPuzzleData>((resolve, reject) => {
     pendingJobs.set(id, { resolve, reject });
     try {
       worker.postMessage({ id, difficulty });

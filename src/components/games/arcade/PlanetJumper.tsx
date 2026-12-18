@@ -23,6 +23,7 @@ const game: Arcade<PlanetJumperState> = {
   step: stepPlanetJumper,
   input: planetJumperInput,
   draw(c, s, reduced) {
+    const blurScale = getShadowBlurScale();
     sky(c, PJ_W, PJ_H, "#060918", "#0d1633", "#18183a");
     for (let i = 0; i < 42; i++) {
       const sy = ((i * 89 - (reduced ? 0 : s.camY * 0.25)) % PJ_H + PJ_H) % PJ_H;
@@ -54,7 +55,6 @@ const game: Arcade<PlanetJumperState> = {
         c.restore();
       }
 
-      const blurScale = getShadowBlurScale();
       c.shadowColor = p.color;
       c.shadowBlur = 18 * blurScale;
       dot(c, p.x, p.y, p.radius, p.color);

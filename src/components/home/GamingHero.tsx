@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,7 @@ import { Dices, Play, Sparkles, Users } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import alienHeroImg from "../../../public/Lime alien gamer in synthwave twilight.png";
 import { sound } from "@/lib/audio";
+import { usePerformanceMode } from "@/lib/performanceMode";
 import type { CatalogItem } from "@/lib/categoryCatalog";
 
 interface GamingHeroProps {
@@ -17,42 +18,57 @@ interface GamingHeroProps {
 export function GamingHero({ activities }: GamingHeroProps) {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const { tier: perfTier } = usePerformanceMode();
+  const sectionRef = useRef<HTMLElement>(null);
+  const bgLayerRef = useRef<HTMLDivElement>(null);
+  const propsLayerRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(true);
   const [isSurprising, setIsSurprising] = useState(false);
 
+  const allowEffects = !reducedMotion && perfTier !== "low" && inView;
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setInView(entry.isIntersecting);
+      },
+      { threshold: 0.02 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (reducedMotion || e.pointerType === "touch") return;
+    if (!allowEffects || e.pointerType === "touch") return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2; // -1 to 1
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    setParallax({ x: nx * 12, y: ny * 8 });
+    const px = nx * 10;
+    const py = ny * 7;
+    if (bgLayerRef.current) {
+      bgLayerRef.current.style.transform = `translate3d(${px * -0.45}px, ${py * -0.45}px, 0) scale(1.03)`;
+    }
+    if (propsLayerRef.current) {
+      propsLayerRef.current.style.transform = `translate3d(${px}px, ${py}px, 0)`;
+    }
   };
 
-  const resetParallax = () => setParallax({ x: 0, y: 0 });
+  const resetParallax = () => {
+    if (bgLayerRef.current) {
+      bgLayerRef.current.style.transform = "translate3d(0px, 0px, 0) scale(1.03)";
+    }
+    if (propsLayerRef.current) {
+      propsLayerRef.current.style.transform = "translate3d(0px, 0px, 0)";
+    }
+  };
 
-  const handleSurpriseMe = async () => {
+  const handleSurpriseMe = () => {
     if (isSurprising) return;
     setIsSurprising(true);
     sound.playClick();
-    try {
-      const res = await fetch("/api/surprise", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { targetUrl?: string };
-        if (data?.targetUrl) {
-          router.push(data.targetUrl);
-          return;
-        }
-      }
-    } catch {
-      // Fallback to verified local catalog
-    } finally {
-      setIsSurprising(false);
-    }
-
     if (activities.length > 0) {
       const pick = activities[Math.floor(Math.random() * activities.length)];
       router.push(pick.playUrl);
@@ -64,19 +80,23 @@ export function GamingHero({ activities }: GamingHeroProps) {
   return (
     <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5">
       <section
+        ref={sectionRef}
         onPointerMove={handlePointerMove}
         onPointerLeave={resetParallax}
-        className="relative w-full overflow-hidden rounded-[24px] bg-[#140529] border border-[#272D39] min-h-[380px] sm:min-h-[410px] md:min-h-[370px] lg:min-h-[410px] flex flex-col md:flex-row md:items-center"
+        className={`relative w-full overflow-hidden rounded-[24px] bg-[#140529] border border-[#272D39] min-h-[380px] sm:min-h-[410px] md:min-h-[370px] lg:min-h-[410px] flex flex-col md:flex-row md:items-center ${
+          inView ? "" : "perf-offscreen-pause"
+        }`}
       >
         {/* Preserved Alien Mascot Background Layer */}
         <div
+          ref={bgLayerRef}
           style={
-            reducedMotion
-              ? undefined
-              : {
-                  transform: `translate3d(${parallax.x * -0.45}px, ${parallax.y * -0.45}px, 0) scale(1.03)`,
+            allowEffects
+              ? {
+                  transform: "translate3d(0px, 0px, 0) scale(1.03)",
                   transition: "transform 220ms ease-out",
                 }
+              : undefined
           }
           className="relative w-full h-[220px] sm:h-[260px] md:h-full md:absolute md:inset-0 shrink-0 pointer-events-none select-none"
         >
@@ -100,14 +120,15 @@ export function GamingHero({ activities }: GamingHeroProps) {
 
         {/* Floating Original Gaming Props (SVG Parallax Layer on Desktop Right) */}
         <div
+          ref={propsLayerRef}
           aria-hidden="true"
           style={
-            reducedMotion
-              ? undefined
-              : {
-                  transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0)`,
+            allowEffects
+              ? {
+                  transform: "translate3d(0px, 0px, 0)",
                   transition: "transform 180ms ease-out",
                 }
+              : undefined
           }
           className="hidden md:block pointer-events-none absolute right-[4%] inset-y-0 w-[45%] z-[5] select-none"
         >
@@ -115,7 +136,7 @@ export function GamingHero({ activities }: GamingHeroProps) {
           <svg
             viewBox="0 0 36 36"
             className={`absolute top-[14%] left-[12%] w-8 h-8 text-[#FBBF24] drop-shadow ${
-              reducedMotion ? "" : "animate-[bounce_6s_ease-in-out_infinite]"
+              allowEffects ? "animate-[bounce_6s_ease-in-out_infinite]" : ""
             }`}
             fill="currentColor"
           >
@@ -126,7 +147,7 @@ export function GamingHero({ activities }: GamingHeroProps) {
           <svg
             viewBox="0 0 48 48"
             className={`absolute bottom-[16%] left-[6%] w-10 h-10 drop-shadow ${
-              reducedMotion ? "" : "animate-[pulse_5s_ease-in-out_infinite]"
+              allowEffects ? "animate-[pulse_5s_ease-in-out_infinite]" : ""
             }`}
             fill="none"
           >

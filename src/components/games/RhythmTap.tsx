@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Music, Play, RotateCcw, Trophy } from "lucide-react";
 import {
   advanceRhythm,
@@ -69,7 +69,16 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
     }
   }
 
-  function syncHud() {
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+        void audioCtxRef.current.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+    };
+  }, []);
+
+  const syncHud = useCallback(() => {
     const s = stateRef.current;
     setHud({
       score: s.score,
@@ -81,18 +90,23 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
       lastJudgement: s.lastJudgement,
       done: s.done,
     });
-  }
+  }, []);
 
-  function handleLaneHit(lane: 0 | 1 | 2 | 3) {
-    if (!started || stateRef.current.done) return;
-    const elapsed = performance.now() - startTimeRef.current;
-    const judge = tapRhythmLane(stateRef.current, lane, elapsed);
-    playSynthTone(lane, judge !== "miss");
-    syncHud();
-  }
+  const handleLaneHit = useCallback(
+    (lane: 0 | 1 | 2 | 3) => {
+      if (!started || stateRef.current.done) return;
+      const elapsed = performance.now() - startTimeRef.current;
+      const judge = tapRhythmLane(stateRef.current, lane, elapsed);
+      playSynthTone(lane, judge !== "miss");
+      syncHud();
+    },
+    [started, syncHud]
+  );
 
   const handleLaneHitRef = useRef(handleLaneHit);
-  handleLaneHitRef.current = handleLaneHit;
+  useEffect(() => {
+    handleLaneHitRef.current = handleLaneHit;
+  }, [handleLaneHit]);
 
   useEffect(() => {
     if (!started) return;
@@ -194,7 +208,7 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
         cancelAnimationFrame(raf);
         document.removeEventListener("visibilitychange", onVisibilityChange);
       };
-  }, [started, activitySlug, runId]);
+  }, [started, activitySlug, runId, syncHud]);
 
   useEffect(() => {
     if (!started) return;

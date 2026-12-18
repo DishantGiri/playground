@@ -33,6 +33,23 @@ export async function GET(req: Request, { params }: RouteParams) {
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let cleaned = false;
+
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (heartbeat) {
+      clearInterval(heartbeat);
+      heartbeat = null;
+    }
+    if (unsubscribe) {
+      unsubscribe();
+      unsubscribe = null;
+    }
+    if (playerToken) {
+      setPlayerConnection(normalizedCode, playerToken, false);
+    }
+  };
 
   const stream = new ReadableStream({
     start(controller) {
@@ -40,7 +57,7 @@ export async function GET(req: Request, { params }: RouteParams) {
         try {
           controller.enqueue(encoder.encode(`data: ${JSON.stringify({ ...data, playerNumber: roomSeat(normalizedCode, playerToken) })}\n\n`));
         } catch {
-          // Stream closed
+          cleanup();
         }
       };
 
@@ -63,8 +80,7 @@ export async function GET(req: Request, { params }: RouteParams) {
         const snapshot = getRoom(normalizedCode, playerToken);
         if (!snapshot.room) {
           sendEvent({ type: "room_closed", serverTime: Date.now() });
-          if (heartbeat) clearInterval(heartbeat);
-          if (unsubscribe) unsubscribe();
+          cleanup();
           try {
             controller.close();
           } catch {}
@@ -73,25 +89,14 @@ export async function GET(req: Request, { params }: RouteParams) {
         try {
           controller.enqueue(encoder.encode(`: ping ${Date.now()}\n\n`));
         } catch {
-          if (heartbeat) clearInterval(heartbeat);
-          if (unsubscribe) unsubscribe();
+          cleanup();
         }
       }, 4000);
 
-      req.signal.addEventListener("abort", () => {
-        if (heartbeat) clearInterval(heartbeat);
-        if (unsubscribe) unsubscribe();
-        if (playerToken) {
-          setPlayerConnection(normalizedCode, playerToken, false);
-        }
-      });
+      req.signal.addEventListener("abort", cleanup, { once: true });
     },
     cancel() {
-      if (heartbeat) clearInterval(heartbeat);
-      if (unsubscribe) unsubscribe();
-      if (playerToken) {
-        setPlayerConnection(normalizedCode, playerToken, false);
-      }
+      cleanup();
     },
   });
 

@@ -325,6 +325,7 @@ export function RoomSessionView({
 
     // Backup sync poll if SSE drops or browser throttles background connections
     fallbackPollRef.current = setInterval(() => {
+      if (document.hidden) return;
       if (
         !eventSourceRef.current ||
         eventSourceRef.current.readyState !== EventSource.OPEN
