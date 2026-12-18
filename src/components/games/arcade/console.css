@@ -1,4 +1,4 @@
-.arcade-console{width:100%;color:white;border-radius:22px;border:1px solid #343845;background:#161922;box-shadow:0 18px 48px #0005;overflow:hidden;user-select:none;font-size:14px;font-variant-numeric:tabular-nums}
+.arcade-console{width:100%;min-height:100%;display:flex;flex-direction:column;justify-content:space-between;color:white;border-radius:22px;border:1px solid #343845;background:#161922;box-shadow:0 18px 48px #0005;overflow:hidden;user-select:none;font-size:14px;font-variant-numeric:tabular-nums}
 .arcade-console header,.arcade-console nav,.arcade-console article div,.arcade-console header span{display:flex;align-items:center;gap:8px}
 .arcade-console header{padding:4px 10px;height:54px}
 .arcade-console strong{color:#bef43e;font-size:20px}
@@ -8,8 +8,8 @@
 .arcade-console button:disabled{opacity:.5;cursor:default}
 .arcade-console button:active:not(:disabled){filter:brightness(1.5)}
 .arcade-console header svg{width:18px}
-.arcade-scene{position:relative;isolation:isolate}
-.arcade-console canvas{display:block;width:100%;touch-action:none}
+.arcade-scene{position:relative;isolation:isolate;flex:1;min-height:0;display:grid;place-items:center}
+.arcade-console canvas{display:block;width:auto;max-width:100%;max-height:calc(var(--play-height, calc(100dvh - 100px)) - 148px);margin-inline:auto;touch-action:none}
 .arcade-console article{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);width:min(94%,440px);padding:14px;border:1px solid #ffffff30;border-radius:18px;background:#0d1019ea;backdrop-filter:blur(10px);box-shadow:0 12px 35px #0005;text-align:center}
 .arcade-console h2{font-size:clamp(19px,3vw,25px);font-weight:800;letter-spacing:-.6px}
 .arcade-console p{color:#cbd0dd;font-size:13px;margin:5px 0 12px}

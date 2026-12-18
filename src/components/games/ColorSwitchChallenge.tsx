@@ -440,7 +440,7 @@ export function ColorSwitchChallenge({
         </div>
 
         {/* Canvas Arena */}
-        <div className="relative w-full aspect-[480/380] min-h-[310px] max-h-[54dvh] mx-auto flex items-center justify-center">
+        <div className="relative w-full h-[calc(var(--play-height,calc(100dvh-100px))-175px)] min-h-[320px] mx-auto flex items-center justify-center">
           <canvas
             ref={canvasRef}
             aria-label="Color Switch Challenge arena"
@@ -451,7 +451,7 @@ export function ColorSwitchChallenge({
                 handleLaunch();
               }
             }}
-            className="w-full h-full object-contain max-w-[480px] block cursor-pointer"
+            className="h-full max-w-full aspect-[480/380] object-contain block cursor-pointer"
           />
 
           {hud.lastOutcome && !hud.lastOutcome.hit && phase === "active" && (

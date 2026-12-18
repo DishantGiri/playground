@@ -382,7 +382,7 @@ export function MemorySequence({ activitySlug = "memory-sequence" }: { activityS
 
       {/* 4-Pad Musical Console */}
       <div className="relative">
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 max-w-[clamp(270px,calc(100dvh-360px),440px)] mx-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 max-w-[clamp(270px,calc(var(--play-height,calc(100dvh-100px))-250px),560px)] mx-auto">
           {MEMORY_PADS.map((pad) => {
             const isLit = litPad === pad.id;
             const disabled = gameState.phase !== "input";

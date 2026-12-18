@@ -159,7 +159,7 @@ export function OnlinePartyStage({ room, seat, offset, busy, onAction, onLeave, 
   }
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-3 py-4">
+    <div className="w-full max-w-none mx-auto px-2 sm:px-4 py-2">
       <header className="flex items-center gap-2 text-sm font-bold mb-3">
         <strong className="mr-auto text-slate-100">
           {GAME_LABELS[s.game] ?? s.game} · {room.code}

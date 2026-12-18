@@ -445,7 +445,7 @@ export function StackTower({ activitySlug = "stack-tower" }: { activitySlug?: st
     <div className="w-full max-w-4xl mx-auto flex flex-col gap-3">
       <div
         ref={containerRef}
-        className="relative w-full h-[min(72dvh,540px)] min-h-[380px] rounded-2xl overflow-hidden bg-[#0B0D12] border border-[#2B303B] shadow-2xl select-none"
+        className="relative w-full h-[calc(var(--play-height,calc(100dvh-100px))-58px)] min-h-[380px] rounded-2xl overflow-hidden bg-[#0B0D12] border border-[#2B303B] shadow-2xl select-none"
       >
         {/* Top HUD */}
         <div className="absolute inset-x-0 top-0 z-20 px-3 sm:px-4 py-2.5 bg-[#12151D]/90 backdrop-blur-xs border-b border-[#2B303B] flex items-center justify-between gap-2">

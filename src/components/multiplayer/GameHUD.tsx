@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { LogOut, Maximize2, Minimize2, Settings } from "lucide-react";
 import { GAME_TITLES } from "@/lib/multiplayerShared";
 import type { MultiplayerRoom } from "@/lib/multiplayerStore";
@@ -30,6 +30,13 @@ export function GameHUD({
   onLeave,
 }: GameHUDProps) {
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
 
   const opponent = room.players.find((p) => p.playerNumber !== playerNumber);
   const isMyTurn = room.status === "playing" && currentTurn === playerNumber;

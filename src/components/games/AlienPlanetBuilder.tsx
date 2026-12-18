@@ -112,7 +112,7 @@ export function AlienPlanetBuilder({
         </div>
 
         {/* 5x5 Planet Sector Grid */}
-        <div className="w-full max-w-[360px] aspect-square rounded-full border-2 border-[#38BDF8]/40 bg-[radial-gradient(circle_at_center,#17253B_0%,#080C17_85%)] p-5 sm:p-7 flex items-center justify-center shadow-[0_0_50px_rgba(56,189,248,0.12)]">
+        <div className="w-full max-w-[min(100%,calc(var(--play-height,calc(100dvh-100px))-215px),540px)] aspect-square rounded-full border-2 border-[#38BDF8]/40 bg-[radial-gradient(circle_at_center,#17253B_0%,#080C17_85%)] p-5 sm:p-7 flex items-center justify-center shadow-[0_0_50px_rgba(56,189,248,0.12)]">
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2 w-full h-full">
             {grid.map((cellType, idx) => {
               const spec = PLANET_TILES[cellType];

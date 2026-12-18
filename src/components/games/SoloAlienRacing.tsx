@@ -179,14 +179,14 @@ export function SoloAlienRacing({ activitySlug = "alien-racing" }: { activitySlu
   }
 
   return (
-    <div className="max-w-3xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
+    <div className="w-full min-h-full mx-auto rounded-3xl border border-white/10 bg-[#141824] p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex flex-wrap items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
         <span>Lap {hud.lap} / 3</span>
         <span className="text-lime-300">Position: #{hud.place} / 4</span>
         <span>Time: {hud.elapsed.toFixed(1)}s</span>
       </div>
 
-      <canvas id="solo-race-canvas" width={620} height={220} className="w-full rounded-2xl border border-white/15" />
+      <canvas id="solo-race-canvas" width={620} height={220} className="w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-170px)] mx-auto block rounded-2xl border border-white/15" />
 
       {hud.finished ? (
         <div className="rounded-2xl bg-black/35 border border-lime-300/30 p-5 text-center space-y-3">

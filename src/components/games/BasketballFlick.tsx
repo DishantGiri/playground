@@ -239,7 +239,7 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
   }
 
   return (
-    <div className="max-w-3xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
+    <div className="w-full min-h-full mx-auto rounded-3xl border border-white/10 bg-[#141824] p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
         <span>
           Shot {hud.shot} / {hud.maxShots}
@@ -256,7 +256,7 @@ export function BasketballFlick({ activitySlug = "basketball-flick" }: { activit
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        className="w-full rounded-2xl border border-white/15 cursor-crosshair touch-none"
+        className="w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-165px)] aspect-[16/9] mx-auto block rounded-2xl border border-white/15 cursor-crosshair touch-none"
       />
 
       {hud.done ? (

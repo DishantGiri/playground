@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Clock, Eye, Maximize2, Minimize2, Moon, Sun, Volume2, VolumeX } from "lucide-react";
+import { Eye, Maximize2, Minimize2, Moon, Sun, Volume2, VolumeX } from "lucide-react";
 import { MultiplayerRoom, RoomActionPayload } from "@/lib/multiplayerStore";
 import { sound } from "@/lib/audio";
 import { MemoryGameBoard } from "@/components/games/memory/MemoryGameBoard";
@@ -32,7 +32,6 @@ export function OnlineMemoryDuel({
   const [cardTheme, setCardTheme] = useState<CardThemeMode>("dark");
   const [isMuted, setIsMuted] = useState<boolean>(() => sound.isMuted());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
 
   const [localFlipped, setLocalFlipped] = useState<number[]>([]);
   const [isPeekActive, setIsPeekActive] = useState<boolean>(false);
@@ -46,13 +45,6 @@ export function OnlineMemoryDuel({
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
-
-  // Compact match elapsed timer
-  useEffect(() => {
-    if (!isPlaying) return;
-    const t = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
-    return () => clearInterval(t);
-  }, [isPlaying]);
 
   // Chime gently when local turn begins
   useEffect(() => {
@@ -160,10 +152,6 @@ export function OnlineMemoryDuel({
   const totalPairs = state.totalPairs || Math.floor(boardCards.length / 2);
   const isLight = cardTheme === "light";
 
-  const mins = Math.floor(elapsedSeconds / 60);
-  const secs = elapsedSeconds % 60;
-  const timeText = `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-
   return (
     <div
       ref={containerRef}
@@ -173,7 +161,7 @@ export function OnlineMemoryDuel({
           : "bg-[#121624] border-[#262E45] text-[#F8FAFC]"
       } ${isFullscreen ? "min-h-screen justify-center" : ""}`}
     >
-      {/* Top Arena Controls: Timer, Peek Indicator, Theme, Sound, Fullscreen */}
+      {/* Top Arena Controls: Pairs Count, Peek Indicator, Theme, Sound, Fullscreen */}
       <div className="w-full flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex items-center gap-2">
           <span
@@ -183,8 +171,7 @@ export function OnlineMemoryDuel({
                 : "bg-[#0B0E18] border-[#262E45] text-[#E2E8F0]"
             }`}
           >
-            <Clock className="w-3.5 h-3.5 text-[#BEF43E]" aria-hidden="true" />
-            <span>{timeText}</span>
+            <span>{matchedCount}/{totalPairs} Pairs</span>
           </span>
 
           {isPeekActive && (

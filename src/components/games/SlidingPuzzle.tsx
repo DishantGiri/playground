@@ -352,7 +352,7 @@ export function SlidingPuzzle({ activitySlug = "sliding-puzzle" }: { activitySlu
 
       {/* Board + Optional Preview */}
       <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-center justify-items-center">
-        <div className="relative w-full max-w-[360px] aspect-square rounded-2xl bg-[#0B0D12] border-2 border-[#2B303B] p-2">
+        <div className="relative w-full max-w-[min(100%,calc(var(--play-height,calc(100dvh-100px))-225px),540px)] aspect-square rounded-2xl bg-[#0B0D12] border-2 border-[#2B303B] p-2">
           {gameState.phase === "finished" ? (
             <div className="relative w-full h-full rounded-xl overflow-hidden border-2 border-[#BEF43E]">
               <AlienLandscapeArtwork />

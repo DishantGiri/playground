@@ -159,7 +159,7 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
   }
 
   return (
-    <div className="max-w-3xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
+    <div className="w-full min-h-full mx-auto rounded-3xl border border-white/10 bg-[#141824] p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
         <span>
           Span {lvlIdx + 1} (∞ Endless): {level.title}
@@ -172,7 +172,7 @@ export function BridgeBuilder({ activitySlug = "bridge-builder" }: { activitySlu
 
       <svg
         viewBox="0 0 600 340"
-        className="w-full rounded-2xl border border-white/15 bg-gradient-to-b from-[#0b1326] to-[#13223b]"
+        className="w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-175px)] mx-auto block rounded-2xl border border-white/15 bg-gradient-to-b from-[#0b1326] to-[#13223b]"
       >
         {/* River water */}
         <rect x={level.gapStartX} y="275" width={level.gapEndX - level.gapStartX} height="65" fill="#0369a1" opacity="0.7" />

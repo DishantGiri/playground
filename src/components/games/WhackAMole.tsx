@@ -272,7 +272,7 @@ export function WhackAMole({ activitySlug = "whack-a-mole" }: Props) {
       {/* Main Whack Grid Arena */}
       <div className="w-full bg-[#E8E8E5] border-4 border-[#D1D5DB] rounded-3xl p-5 sm:p-6 shadow-inner relative flex flex-col items-center justify-center">
         {/* 3x3 Holes Grid */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-5 w-full max-w-[380px] aspect-square">
+        <div className="grid grid-cols-3 gap-3 sm:gap-5 w-full max-w-[min(100%,calc(var(--play-height,calc(100dvh-100px))-225px),560px)] aspect-square">
           {moles.map((mole, idx) => (
             <div
               key={mole.id}

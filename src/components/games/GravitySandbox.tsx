@@ -183,7 +183,7 @@ export function GravitySandbox({ activitySlug = "gravity-sandbox" }: { activityS
   }
 
   return (
-    <div className="max-w-3xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
+    <div className="w-full min-h-full mx-auto rounded-3xl border border-white/10 bg-[#141824] p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
         <div className="flex gap-2">
           {(["solar", "binary", "mission"] as const).map((id) => (
@@ -215,7 +215,7 @@ export function GravitySandbox({ activitySlug = "gravity-sandbox" }: { activityS
         onPointerDown={handleDown}
         onPointerMove={handleMove}
         onPointerUp={handleUp}
-        className="w-full rounded-2xl border border-white/15 cursor-crosshair touch-none"
+        className="w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-155px)] aspect-[16/10] mx-auto block rounded-2xl border border-white/15 cursor-crosshair touch-none"
       />
 
       <div className="flex flex-wrap items-center gap-4 bg-black/25 rounded-2xl p-3.5 border border-white/10">

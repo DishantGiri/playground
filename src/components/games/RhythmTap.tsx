@@ -197,7 +197,7 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
   }
 
   return (
-    <div className="max-w-xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
+    <div className="w-full min-h-full mx-auto rounded-3xl border border-white/10 bg-[#141824] p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400">
         <span className="flex items-center gap-1.5 text-lime-300">
           <Music size={15} /> Score: {hud.score}
@@ -212,7 +212,7 @@ export function RhythmTap({ activitySlug = "rhythm-tap" }: { activitySlug?: stri
         ref={canvasRef}
         width={520}
         height={380}
-        className="w-full rounded-2xl border border-white/15 bg-[#0b0f1c]"
+        className="w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-170px)] mx-auto block rounded-2xl border border-white/15 bg-[#0b0f1c]"
       />
 
       {!started ? (

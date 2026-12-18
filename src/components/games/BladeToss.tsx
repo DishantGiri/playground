@@ -438,7 +438,7 @@ export function BladeToss({ activitySlug = "blade-toss" }: { activitySlug?: stri
         </div>
 
         {/* Canvas Arena */}
-        <div className="relative w-full aspect-[13/11] max-h-[65dvh] mx-auto flex items-center justify-center">
+        <div className="relative w-full h-[calc(var(--play-height,calc(100dvh-100px))-135px)] min-h-[340px] mx-auto flex items-center justify-center">
           <canvas
             ref={canvasRef}
             aria-label="Blade Toss carnival wheel"
@@ -449,7 +449,7 @@ export function BladeToss({ activitySlug = "blade-toss" }: { activitySlug?: stri
                 handleThrow();
               }
             }}
-            className="w-full h-full max-w-[520px] block cursor-pointer"
+            className="h-full max-w-full aspect-[13/11] block cursor-pointer"
           />
 
           {phase === "ready" && (

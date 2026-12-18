@@ -191,7 +191,7 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
   }
 
   return (
-    <div className="max-w-2xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
+    <div className="w-full min-h-full mx-auto rounded-3xl border border-white/10 bg-[#141824] p-4 sm:p-5 flex flex-col justify-between gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-slate-400">
         <span>
           Maze {lvlIdx + 1} (∞ Endless): {getMazeLevel(lvlIdx).title}
@@ -209,7 +209,7 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
         onPointerMove={(e) => updatePointer(e)}
         onPointerUp={(e) => updatePointer(e, false)}
         onPointerLeave={(e) => updatePointer(e, false)}
-        className="w-full rounded-2xl border border-white/15 cursor-crosshair touch-none"
+        className="w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-155px)] mx-auto block rounded-2xl border border-white/15 cursor-crosshair touch-none"
       />
 
       {done ? (

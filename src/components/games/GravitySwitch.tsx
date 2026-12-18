@@ -406,7 +406,7 @@ export function GravitySwitch({ activitySlug = "gravity-switch" }: { activitySlu
         </div>
 
         {/* Canvas Viewport */}
-        <div className="relative w-full aspect-[8/3] min-h-[240px]">
+        <div className="relative w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-135px)] aspect-[8/3] min-h-[240px] mx-auto">
           <canvas
             ref={canvasRef}
             aria-label="Gravity Switch neon tunnel"

@@ -138,7 +138,7 @@ export function RandomWheel({ activitySlug = "random-wheel" }: { activitySlug?: 
         </div>
 
         {/* SVG Roulette Wheel */}
-        <div className="relative w-full max-w-[330px] aspect-square flex items-center justify-center my-2">
+        <div className="relative w-full max-w-[min(100%,calc(var(--play-height,calc(100dvh-100px))-240px),500px)] aspect-square flex items-center justify-center my-2">
           {/* Top Pointer */}
           <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 z-20">
             <svg viewBox="0 0 28 28" className="w-7 h-7 drop-shadow-lg" aria-hidden="true">

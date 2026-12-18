@@ -1,13 +1,11 @@
 "use client";
 import {BoardPanel} from "@/components/game/BoardPanels";
 import {useGameClock} from "@/components/game/Session";
-import type {GameTask} from "@/lib/game/clock";
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import confetti from "canvas-confetti";
 import {
   RotateCcw,
-  Clock,
   Trophy,
   ArrowRight,
   Gift,
@@ -82,7 +80,6 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
   const [cards, setCards] = useState<Card[]>(() => buildShuffledDeck(DIFFICULTY_META["4x6"].pairs));
   const [flippedIndices, setFlippedIndices] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
-  const [timeSeconds, setTimeSeconds] = useState(0);
   const [isGameOver, setIsGameOver] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
@@ -172,24 +169,12 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
     setCards(buildShuffledDeck(pairTarget));
     setFlippedIndices([]);
     setMoves(0);
-    setTimeSeconds(0);
     setMatchedPairsCount(0);
     setIsGameOver(false);
     setActivePlayer(1);
     setP1Pairs(0);
     setP2Pairs(0);
   }, [clock, totalPairs]);
-
-  // Timer (for Solo mode)
-  useEffect(() => {
-    let interval: GameTask;
-    if (mode === "SOLO" && !isGameOver && matchedPairsCount < totalPairs) {
-      interval = clock.repeat(() => {
-        setTimeSeconds((s) => s + 1);
-      }, 1000);
-    }
-    return () => clock.cancel(interval);
-  }, [isGameOver, matchedPairsCount, totalPairs, mode, clock]);
 
   const handleCardClick = (index: number) => {
     if (
@@ -278,12 +263,6 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
         })
         .catch(console.error);
     }
-  };
-
-  const formatTime = (secs: number) => {
-    const m = Math.floor(secs / 60);
-    const s = secs % 60;
-    return `${m}:${s < 10 ? "0" : ""}${s}`;
   };
 
   // Cross-device 2-device multiplayer mode
@@ -445,7 +424,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
       {/* 2. MAIN 3-COLUMN ARENA: [game] | [game details] | [chat] */}
       <div className="board-layout grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         
-        <div className="board-score" role="status">{moves} moves · {timeSeconds}s</div>
+        <div className="board-score" role="status">{moves} moves · {matchedPairsCount}/{totalPairs} pairs</div>
 {/* COLUMN 1: "game" (Left / Largest) */}
         <div className="lg:col-span-6 bg-white border border-[#E8E8E5] rounded-3xl p-3 sm:p-4 shadow-xs flex flex-col justify-between relative">
           {/* Header info */}
@@ -496,7 +475,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
 
               <p className="text-xs font-semibold text-[#6B7280]">
                 {mode === "SOLO"
-                  ? `Completed in ${moves} moves and ${formatTime(timeSeconds)}!`
+                  ? `Completed in ${moves} moves!`
                   : `Final Score: ${p1Pairs} pairs vs ${p2Pairs} pairs`}
               </p>
 
@@ -582,7 +561,7 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
               {isGameOver
                 ? "Deck Cleared"
                 : mode === "SOLO"
-                ? `Elapsed: ${formatTime(timeSeconds)} (${moves} moves)`
+                ? `${moves} moves · ${matchedPairsCount}/${totalPairs} pairs`
                 : activePlayer === 1
                 ? "Player 1's Turn"
                 : "Player 2's Turn"}
@@ -608,10 +587,6 @@ export function MemoryGame({ activitySlug = "memory-game" }: { activitySlug?: st
               </div>
 
               <div className="space-y-1.5 text-[11px] text-[#6B7280] font-medium pt-1">
-                <div className="flex items-center justify-between">
-                  <span>Elapsed Time:</span>
-                  <span className="font-bold text-[#202124]">{formatTime(timeSeconds)}</span>
-                </div>
                 <div className="flex items-center justify-between">
                   <span>Total Moves:</span>
                   <span className="font-bold text-[#202124]">{moves} flips</span>

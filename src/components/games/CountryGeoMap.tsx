@@ -225,7 +225,7 @@ export function CountryGeoMap({
   }
 
   return (
-    <div className="relative aspect-[4/3] sm:aspect-video rounded-3xl bg-[#07111e] border border-slate-800 overflow-hidden shadow-xl">
+    <div className="relative w-full h-[clamp(220px,calc(var(--play-height,calc(100dvh-100px))-270px),520px)] lg:h-full lg:min-h-[220px] rounded-2xl bg-[#07111e] border border-slate-800 overflow-hidden shadow-xl">
       <MapContainer
         center={[20, 0]}
         zoom={3}

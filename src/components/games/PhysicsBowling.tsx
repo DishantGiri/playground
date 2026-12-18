@@ -103,7 +103,7 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
   }
 
   return (
-    <div className="max-w-3xl mx-auto rounded-3xl border border-white/10 bg-[#141824] p-5 space-y-4">
+    <div className="w-full min-h-full mx-auto rounded-3xl border border-white/10 bg-[#141824] p-4 sm:p-5 flex flex-col justify-between gap-4">
       {/* 10-frame scoreboard */}
       <div className="grid grid-cols-5 sm:grid-cols-10 gap-1 text-center text-[11px] font-mono">
         {game.frames.map((f, idx) => (
@@ -135,7 +135,7 @@ export function PhysicsBowling({ activitySlug = "physics-bowling" }: { activityS
       {/* Overhead Bowling Lane SVG */}
       <svg
         viewBox="-95 0 190 360"
-        className="w-full max-w-sm mx-auto rounded-2xl border border-white/15 bg-[#0b101d]"
+        className="w-auto h-[clamp(280px,calc(var(--play-height,calc(100dvh-100px))-235px),740px)] max-w-full mx-auto block rounded-2xl border border-white/15 bg-[#0b101d]"
       >
         {/* Gutters */}
         <rect x="-78" y="0" width="16" height="360" fill="#1e293b" />

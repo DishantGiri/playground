@@ -837,7 +837,7 @@ export function RoomSessionView({
   }
 
   return (
-    <div className="min-h-[calc(100dvh-3.5rem)] w-full max-w-4xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-18 sm:pb-4 flex flex-col gap-3 select-none">
+    <div className="min-h-[100dvh] w-full max-w-none mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-18 sm:pb-4 flex flex-col gap-3 select-none">
       {room.status === "playing" && (
         <GameCountdown
           startTimestamp={room.turnStartedAt}

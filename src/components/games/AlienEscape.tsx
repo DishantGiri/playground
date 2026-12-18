@@ -502,7 +502,7 @@ export function AlienEscape({ activitySlug = "alien-escape" }: { activitySlug?: 
       {/* Top-Down Ship Grid */}
       <div className="relative flex justify-center items-center py-1">
         <div
-          className="grid gap-1 p-2 rounded-2xl bg-[#0B0D12] border-2 border-[#3B2366] shadow-inner w-full max-w-[540px]"
+          className="grid gap-1 p-2 rounded-2xl bg-[#0B0D12] border-2 border-[#3B2366] shadow-inner w-full max-w-[min(100%,calc(var(--play-height,calc(100dvh-100px))-215px),720px)]"
           style={{
             gridTemplateColumns: `repeat(${gameState.width}, minmax(0, 1fr))`,
           }}

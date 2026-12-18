@@ -754,7 +754,7 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
         {/* 2. SPLIT WORKSPACE */}
         <div className="sudoku-split w-full flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5 sm:gap-6">
           {/* LEFT COLUMN: 9x9 Sudoku Grid */}
-          <div className="flex-1 w-full max-w-[430px] sm:max-w-[460px]">
+          <div className="flex-1 w-full max-w-[min(100%,calc(var(--play-height,calc(100dvh-100px))-155px),680px)]">
             <GameShake shakeKey={shakeKey}>
               <div className="relative bg-[var(--game-panel)] border-2 border-[#64748B]/70 rounded-2xl sm:rounded-3xl p-1.5 sm:p-2.5 shadow-md aspect-square w-full">
                 {/* Paused Overlay */}

@@ -393,7 +393,7 @@ export function TrafficEscape({ activitySlug = "traffic-escape" }: { activitySlu
         </div>
 
         {/* Highway Viewport */}
-        <div className="relative w-full h-[min(62dvh,490px)] min-h-[320px] flex items-center justify-center bg-[#0B0D12]">
+        <div className="relative w-full h-[calc(var(--play-height,calc(100dvh-100px))-135px)] min-h-[340px] flex items-center justify-center bg-[#0B0D12]">
           <canvas
             ref={canvasRef}
             aria-label="Traffic Escape city highway"

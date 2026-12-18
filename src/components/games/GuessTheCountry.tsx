@@ -419,9 +419,9 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
   }
 
   return (
-    <div className="w-full max-w-4xl mx-auto flex flex-col gap-6">
+    <div className="w-full max-w-none mx-auto flex flex-col gap-3 lg:h-[calc(var(--play-height,calc(100dvh-90px)))]">
       {/* Header telemetry & Gamified HUD */}
-      <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-slate-900/80 border border-slate-800 backdrop-blur-md shadow-xl">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/80 border border-slate-800 backdrop-blur-md shadow-xl">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-gradient-to-tr from-emerald-600 to-teal-500 rounded-xl text-white shadow-lg shadow-emerald-500/20">
             <Globe className={`w-6 h-6 ${reducedMotion ? "" : "animate-pulse"}`} />
@@ -512,84 +512,88 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
           </button>
         </VictoryCallout>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-stretch">
           {/* Left: Real Interactive Geographic Map & Clues (7 cols) */}
-          <div className="lg:col-span-7 flex flex-col gap-4">
-            <CountryGeoMap
-              targetCode={currentCountry.code}
-              targetName={currentCountry.name}
-              targetFlag={currentCountry.flag}
-              isAnswered={isAnswered}
-              isCorrect={isCorrect}
-            />
+          <div className="lg:col-span-7 flex flex-col gap-2.5 min-h-0">
+            <div className="flex-1 min-h-[220px]">
+              <CountryGeoMap
+                targetCode={currentCountry.code}
+                targetName={currentCountry.name}
+                targetFlag={currentCountry.flag}
+                isAnswered={isAnswered}
+                isCorrect={isCorrect}
+              />
+            </div>
 
-            {/* Progressive Hint Cards */}
-            <div className="flex flex-col gap-2.5">
-              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 text-sm">
-                <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
-                  <Globe className="w-4 h-4" />
+            {/* Compact 2x2 Progressive Hint Cards */}
+            <div className="shrink-0 flex flex-col gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs">
+                  <div className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 shrink-0">
+                    <Globe className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[10px] text-slate-400 font-semibold uppercase block">Continent</span>
+                    <span className="text-white font-semibold truncate block">{currentCountry.continent}</span>
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <span className="text-xs text-slate-400 font-semibold block">Continent</span>
-                  <span className="text-white font-medium">{currentCountry.continent}</span>
-                </div>
-              </div>
 
-              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 text-sm">
-                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                  <MapPin className="w-4 h-4" />
+                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs">
+                  <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 shrink-0">
+                    <MapPin className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[10px] text-slate-400 font-semibold uppercase block">Capital City</span>
+                    {revealedHints >= 1 || isAnswered ? (
+                      <span className="text-white font-semibold animate-game-pop truncate block">
+                        {currentCountry.capital}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 italic text-[11px] block">
+                        Locked (-15 pts)
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <span className="text-xs text-slate-400 font-semibold block">Capital City</span>
-                  {revealedHints >= 1 || isAnswered ? (
-                    <span className="text-white font-medium animate-game-pop inline-block">
-                      {currentCountry.capital}
-                    </span>
-                  ) : (
-                    <span className="text-slate-500 italic text-xs">
-                      Locked clue (-15 pts to reveal)
-                    </span>
-                  )}
-                </div>
-              </div>
 
-              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 text-sm">
-                <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-                  <Landmark className="w-4 h-4" />
-                </div>
-                <div className="flex-1">
-                  <span className="text-xs text-slate-400 font-semibold block">
-                    Landmark / Monument
-                  </span>
-                  {revealedHints >= 2 || isAnswered ? (
-                    <span className="text-white font-medium animate-game-pop inline-block">
-                      {currentCountry.landmark}
+                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs">
+                  <div className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400 border border-purple-500/20 shrink-0">
+                    <Landmark className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[10px] text-slate-400 font-semibold uppercase block">
+                      Landmark
                     </span>
-                  ) : (
-                    <span className="text-slate-500 italic text-xs">
-                      Locked clue (-15 pts to reveal)
-                    </span>
-                  )}
+                    {revealedHints >= 2 || isAnswered ? (
+                      <span className="text-white font-semibold animate-game-pop truncate block">
+                        {currentCountry.landmark}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 italic text-[11px] block">
+                        Locked (-15 pts)
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 text-sm">
-                <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                  <Mountain className="w-4 h-4" />
-                </div>
-                <div className="flex-1">
-                  <span className="text-xs text-slate-400 font-semibold block">
-                    Border Clues &amp; Trivia
-                  </span>
-                  {revealedHints >= 3 || isAnswered ? (
-                    <span className="text-white font-medium text-xs leading-relaxed animate-game-pop inline-block">
-                      {currentCountry.fact}
+                <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs">
+                  <div className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20 shrink-0">
+                    <Mountain className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-[10px] text-slate-400 font-semibold uppercase block">
+                      Border &amp; Trivia
                     </span>
-                  ) : (
-                    <span className="text-slate-500 italic text-xs">
-                      Locked clue (-15 pts to reveal)
-                    </span>
-                  )}
+                    {revealedHints >= 3 || isAnswered ? (
+                      <span className="text-white font-medium text-[11px] leading-snug animate-game-pop line-clamp-2">
+                        {currentCountry.fact}
+                      </span>
+                    ) : (
+                      <span className="text-slate-500 italic text-[11px] block">
+                        Locked (-15 pts)
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -597,9 +601,9 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
                 <button
                   type="button"
                   onClick={revealNextHint}
-                  className="flex items-center justify-center gap-2 p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-amber-400 hover:text-amber-300 border border-amber-500/20 transition-all text-xs font-semibold cursor-pointer"
+                  className="flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 text-amber-400 hover:text-amber-300 border border-amber-500/20 transition-all text-xs font-semibold cursor-pointer"
                 >
-                  <Lightbulb className="w-4 h-4" />
+                  <Lightbulb className="w-3.5 h-3.5" />
                   Unlock Next Clue (-15 pts)
                 </button>
               )}
@@ -607,8 +611,8 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
           </div>
 
           {/* Right: Answering Mode (5 cols) */}
-          <div className="lg:col-span-5 flex flex-col gap-4">
-            <div className="flex p-1 bg-slate-900/90 rounded-2xl border border-slate-800">
+          <div className="lg:col-span-5 flex flex-col gap-3 min-h-0">
+            <div className="shrink-0 flex p-1 bg-slate-900/90 rounded-2xl border border-slate-800">
               <button
                 type="button"
                 onClick={() => setInputMode("multiple-choice")}
@@ -638,15 +642,15 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
 
             <GameShake
               shakeKey={wrongShake}
-              className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 flex flex-col justify-between flex-1 shadow-xl"
+              className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-slate-900/90 border border-slate-800 flex flex-col justify-between flex-1 min-h-0 gap-3 shadow-xl"
             >
-              <div className="space-y-4">
+              <div className="space-y-3">
                 <span className="text-xs uppercase tracking-wider text-slate-400 font-bold block">
                   Identify this Nation
                 </span>
 
                 {inputMode === "multiple-choice" ? (
-                  <div className="grid grid-cols-1 gap-2.5">
+                  <div className="grid grid-cols-1 gap-2">
                     {options.map((opt) => {
                       const isSelected = selectedOption === opt.name;
                       const isRealAnswer = opt.code === currentCountry.code;
@@ -672,7 +676,7 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
                           data-answer=""
                           onClick={() => handleSelectOption(opt)}
                           disabled={isAnswered}
-                          className={`w-full flex items-center justify-between p-4 rounded-2xl border text-left font-semibold text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] cursor-pointer ${btnStyle}`}
+                          className={`w-full flex items-center justify-between px-3.5 py-2.5 sm:py-3 rounded-xl border text-left font-semibold text-sm transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] cursor-pointer ${btnStyle}`}
                         >
                           <span className="flex items-center gap-3">
                             <span className="w-7 h-7 rounded-lg bg-slate-700/50 flex items-center justify-center text-xs font-bold text-slate-300">
@@ -701,14 +705,14 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
                         onChange={(e) => setTypedAnswer(e.target.value)}
                         placeholder="Type country name..."
                         disabled={isAnswered}
-                        className="w-full pl-11 pr-4 py-3.5 bg-slate-800/80 border border-slate-700 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-medium text-sm"
+                        className="w-full pl-11 pr-4 py-3 bg-slate-800/80 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all font-medium text-sm"
                       />
                     </div>
                     {!isAnswered && (
                       <button
                         type="submit"
                         disabled={!typedAnswer.trim()}
-                        className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold rounded-2xl transition-all shadow-md shadow-emerald-600/30 text-sm cursor-pointer"
+                        className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-bold rounded-xl transition-all shadow-md shadow-emerald-600/30 text-sm cursor-pointer"
                       >
                         Submit Guess
                       </button>
@@ -718,9 +722,9 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
               </div>
 
               {isAnswered && (
-                <GamePop className="mt-6 pt-5 border-t border-slate-800 space-y-4">
+                <GamePop className="pt-3 border-t border-slate-800 space-y-2.5 shrink-0">
                   <div
-                    className={`p-3.5 rounded-2xl border flex items-center gap-3 ${
+                    className={`p-3 rounded-xl border flex items-center gap-3 ${
                       isCorrect
                         ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
                         : "bg-rose-500/10 border-rose-500/30 text-rose-300"
@@ -745,7 +749,7 @@ export function GuessTheCountry({ activitySlug = "guess-the-country" }: Props) {
                   <button
                     type="button"
                     onClick={handleNext}
-                    className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-2xl transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm cursor-pointer"
+                    className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold rounded-xl transition-all shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-sm cursor-pointer"
                   >
                     <span>{currentIndex + 1 >= 10 ? "Finish Challenge" : "Next Country"}</span>
                     <ArrowRight className="w-4 h-4" />

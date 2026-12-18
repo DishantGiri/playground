@@ -68,7 +68,7 @@ export function WorldMapSvg({
       onClick={handleClick}
       role="img"
       aria-label="Interactive world map"
-      className={`w-full h-auto rounded-2xl border border-white/15 bg-[#081322] select-none ${
+      className={`w-auto max-w-full max-h-[calc(var(--play-height,calc(100dvh-100px))-225px)] h-auto mx-auto block rounded-2xl border border-white/15 bg-[#081322] select-none ${
         interactive ? "cursor-crosshair" : "cursor-default"
       } ${className}`}
     >

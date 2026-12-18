@@ -41,7 +41,7 @@ export function OnlineTrivia({room,seat,offset,busy,onAction,onLeave,error}:Prop
  window.addEventListener("keydown",key)
  return ()=>window.removeEventListener("keydown",key)
  })
- return <div className="w-full max-w-3xl mx-auto px-3 py-4">
+ return <div className="w-full max-w-none mx-auto px-2 sm:px-4 py-2">
  <header className="flex items-center gap-2 text-sm font-bold">
  <strong className="mr-auto">{bomb?"Bomb Pass":"Quiz Battle"} · {room.code}</strong>
  <button className="h-11 w-11 grid place-items-center" aria-label={muted?"Unmute":"Mute"} onClick={()=>sound.toggleMute()}>{muted?<VolumeX/>:<Volume2/>}</button>
