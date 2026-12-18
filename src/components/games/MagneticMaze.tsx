@@ -26,7 +26,6 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
   const marbleRef = useRef<MarbleState>(createMarbleForLevel(getMazeLevel(0)));
   const startMsRef = useRef<number>(0);
   const polarityRef = useRef<"attract" | "repel">(polarity);
-  polarityRef.current = polarity;
 
   useEffect(() => {
     if (done) return;
@@ -148,6 +147,7 @@ export function MagneticMaze({ activitySlug = "magnetic-maze" }: { activitySlug?
 
   // Keep marble polarity synced without resetting position
   useEffect(() => {
+    polarityRef.current = polarity;
     marbleRef.current.polarity = polarity;
   }, [polarity]);
 
