@@ -202,7 +202,7 @@ export function Sudoku({ activitySlug = "sudoku" }: Props) {
         );
       }
     },
-    [difficulty]
+    [activitySlug, difficulty]
   );
 
   // Persist active progress locally on every state update
