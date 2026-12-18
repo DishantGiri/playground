@@ -329,7 +329,7 @@ function buildEndlessAlienRoom(roomIndex: number): AlienRoomDef {
   const W = 9;
   const H = 7;
   // Build outer border walls and interior floor
-  const chars = Array.from({ length: H }, (_, y) =>
+  const chars: string[][] = Array.from({ length: H }, (_, y) =>
     Array.from({ length: W }, (__, x) =>
       x === 0 || x === W - 1 || y === 0 || y === H - 1 ? "#" : "."
     )
