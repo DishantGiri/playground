@@ -123,7 +123,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 10,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "multiplayer",
   },
   {
@@ -183,7 +183,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 4,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "multiplayer",
   },
   {
@@ -223,7 +223,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 2,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "multiplayer",
   },
   {
@@ -243,7 +243,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 2,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "multiplayer",
   },
   {
@@ -263,7 +263,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 2,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "multiplayer",
   },
   {
@@ -283,7 +283,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 6,
     resultType: "wins",
-    implemented: false,
+    implemented: true,
     series: "multiplayer",
   },
   {
@@ -323,7 +323,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 8,
     resultType: "wins",
-    implemented: false,
+    implemented: true,
     series: "multiplayer",
   },
 
@@ -768,7 +768,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 10,
     resultType: "wins",
-    implemented: false,
+    implemented: true,
     series: "party",
   },
 
@@ -866,7 +866,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 2,
     maxPlayers: 8,
     resultType: "score",
-    implemented: false,
+    implemented: true,
     series: "alien",
   },
   {
@@ -943,7 +943,7 @@ export const ARCADE_48_GAMES: ArcadeGameSpec[] = [
     minPlayers: 1,
     maxPlayers: 6,
     resultType: "time",
-    implemented: false,
+    implemented: true,
     series: "alien",
   },
   {
