@@ -118,6 +118,30 @@ export function getActivityIcon(slug: string, className = "w-6 h-6") {
       return <Compass className={`${className} text-[#38BDF8]`} />;
     case "rps-arena":
       return <Swords className={`${className} text-[#A78BFA]`} />;
+    case "random-wheel":
+      return <Dices className={`${className} text-[#BEF43E]`} />;
+    case "spend-a-billion":
+      return <Sparkles className={`${className} text-[#BEF43E]`} />;
+    case "dont-press-the-button":
+      return <Zap className={`${className} text-[#F43F5E]`} />;
+    case "alien-dodge":
+      return <Rocket className={`${className} text-[#38BDF8]`} />;
+    case "alien-planet-builder":
+      return <Globe className={`${className} text-[#4ADE80]`} />;
+    case "draw-and-guess":
+      return <Palette className={`${className} text-[#A78BFA]`} />;
+    case "find-the-imposter":
+      return <Users className={`${className} text-[#FB7185]`} />;
+    case "typing-race":
+      return <Keyboard className={`${className} text-[#BEF43E]`} />;
+    case "word-chain":
+      return <Binary className={`${className} text-[#38BDF8]`} />;
+    case "guess-the-location":
+      return <Compass className={`${className} text-[#38BDF8]`} />;
+    case "two-truths-and-a-lie":
+      return <Scale className={`${className} text-[#4ADE80]`} />;
+    case "emoji-movie-challenge":
+      return <Smile className={`${className} text-[#FBBF24]`} />;
     default:
       return <ActivityIcon className={`${className} text-violet-500`} />;
   }

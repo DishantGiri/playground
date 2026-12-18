@@ -56,7 +56,7 @@ export async function GET(req: Request, { params }: RouteParams) {
 
       unsubscribe = subscribeToRoom(normalizedCode, (event) => {
         sendEvent(event);
-      });
+      }, playerToken);
 
       // Keepalive heartbeat + timer check every 4 seconds
       heartbeat = setInterval(() => {

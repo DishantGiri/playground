@@ -1,0 +1,63 @@
+"use client";
+
+import {
+  alienMoonJumpInput,
+  createAlienMoonJump,
+  MJ_H,
+  MJ_W,
+  stepAlienMoonJump,
+  type AlienMoonJumpState,
+} from "@/lib/games/alienMoonJump";
+import { Console, type Arcade } from "./Console";
+import { alien, box, dot, label, sky } from "./draw";
+
+const game: Arcade<AlienMoonJumpState> = {
+  slug: "alien-moon-jump",
+  guide: "Hold Space or Pointer to charge jump power, release to leap, and use ← / → to steer onto moving ledges!",
+  practice: "Low gravity",
+  width: MJ_W,
+  height: MJ_H,
+  controls: [
+    { key: "ArrowLeft", label: "← Left", color: "#38BDF8" },
+    { key: "Space", label: "Hold & Release", color: "#BEF43E" },
+    { key: "ArrowRight", label: "→ Right", color: "#38BDF8" },
+  ],
+  create: createAlienMoonJump,
+  step: stepAlienMoonJump,
+  input: alienMoonJumpInput,
+  draw(c, s, reduced) {
+    sky(c, MJ_W, MJ_H, "#050711", "#10172b", "#1c2541");
+    for (let i = 0; i < 36; i++) {
+      const sy = ((i * 83 - (reduced ? 0 : s.camY * 0.25)) % MJ_H + MJ_H) % MJ_H;
+      dot(c, (i * 149) % MJ_W, sy, 1.3, "#ffffffaa");
+    }
+
+    c.save();
+    c.translate(0, -s.camY);
+
+    for (const l of s.ledges) {
+      box(c, l.x, l.y, l.w, 12, l.vx !== 0 ? "#38bdf8" : "#64748b", 6);
+      box(c, l.x + 2, l.y, l.w - 4, 4, "#e2e8f088", 3);
+      if (l.crystal && !l.crystalTaken) {
+        c.shadowColor = "#bef43e";
+        c.shadowBlur = 12;
+        dot(c, l.x + l.w / 2, l.y - 22, 8, "#bef43e");
+        c.shadowBlur = 0;
+      }
+    }
+
+    alien(c, s.x, s.y - 14, 0.5);
+    c.restore();
+
+    // Charge bar
+    if (s.grounded) {
+      box(c, 16, 16, 120, 12, "#0f172a", 6);
+      box(c, 18, 18, s.charge * 116, 8, "#bef43e", 4);
+      label(c, 185, 26, `${s.maxAltitude}m ALT`, 11, "#94a3b8");
+    }
+  },
+};
+
+export function AlienMoonJump() {
+  return <Console game={game} />;
+}

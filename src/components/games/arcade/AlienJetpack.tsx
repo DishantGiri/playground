@@ -1,0 +1,80 @@
+"use client";
+
+import {
+  alienJetpackInput,
+  createAlienJetpack,
+  JP_H,
+  JP_W,
+  stepAlienJetpack,
+  type AlienJetpackState,
+} from "@/lib/games/alienJetpack";
+import { Console, type Arcade } from "./Console";
+import { alien, box, dot, label, sky } from "./draw";
+
+const game: Arcade<AlienJetpackState> = {
+  slug: "alien-jetpack",
+  guide: "Hold Space or Pointer to fire your thruster. Grab cyan fuel batteries and avoid asteroids & laser gates!",
+  practice: "Low gravity",
+  width: JP_W,
+  height: JP_H,
+  controls: [{ key: "Space", label: "Boost Thrust", color: "#BEF43E" }],
+  create: createAlienJetpack,
+  step: stepAlienJetpack,
+  input: alienJetpackInput,
+  draw(c, s, reduced) {
+    sky(c, JP_W, JP_H, "#090d19", "#131e36", "#1e1b4b");
+    for (let i = 0; i < 36; i++) {
+      const x = ((i * 97 - (reduced ? 0 : s.distance * 0.2)) % JP_W + JP_W) % JP_W;
+      dot(c, x, (i * 53) % (JP_H - 40), 1.3, "#ffffff88");
+    }
+
+    // Scrap floor
+    box(c, 0, JP_H - 18, JP_W, 18, "#334155");
+    box(c, 0, JP_H - 18, JP_W, 3, "#bef43e66");
+
+    for (const cell of s.cells) {
+      if (cell.taken) continue;
+      c.shadowColor = "#38bdf8";
+      c.shadowBlur = 12;
+      box(c, cell.x - 10, cell.y - 12, 20, 24, "#0284c7", 5);
+      c.shadowBlur = 0;
+      box(c, cell.x - 5, cell.y - 5, 10, 10, "#bef43e", 2);
+    }
+
+    for (const h of s.hazards) {
+      if (h.kind === "asteroid") {
+        dot(c, h.x, h.y, h.r, "#475569");
+        dot(c, h.x - h.r * 0.3, h.y - h.r * 0.25, h.r * 0.28, "#64748b");
+        dot(c, h.x + h.r * 0.25, h.y + h.r * 0.2, h.r * 0.18, "#334155");
+      } else {
+        const height = h.height ?? 80;
+        c.shadowColor = "#fb7185";
+        c.shadowBlur = 14;
+        box(c, h.x - 4, h.y, 8, height, "#fb7185", 4);
+        c.shadowBlur = 0;
+        dot(c, h.x, h.y, 7, "#fda4af");
+        dot(c, h.x, h.y + height, 7, "#fda4af");
+      }
+    }
+
+    // Thruster flame
+    if (s.thrusting && s.fuel > 0) {
+      c.shadowColor = "#fb923c";
+      c.shadowBlur = 16;
+      dot(c, 92, s.y + 14, 9, "#fbbf24");
+      dot(c, 84, s.y + 20, 6, "#fb7185");
+      c.shadowBlur = 0;
+    }
+
+    alien(c, 110, s.y, 0.56);
+
+    // Fuel gauge bar
+    box(c, 16, 16, 130, 14, "#0f172a", 7);
+    box(c, 18, 18, (s.fuel / 100) * 126, 10, s.fuel < 25 ? "#fb7185" : "#38bdf8", 5);
+    label(c, 178, 27, `${Math.round(s.fuel)}% FUEL`, 11, "#94a3b8");
+  },
+};
+
+export function AlienJetpack() {
+  return <Console game={game} />;
+}

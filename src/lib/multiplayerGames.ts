@@ -1,7 +1,7 @@
 import { MultiplayerGameType, VALID_GAME_TYPES, GAME_TITLES } from "@/lib/multiplayerShared";
 import { getActivityImage } from "@/lib/activityImages";
 
-export type MultiplayerCategory = "Strategy" | "Puzzle" | "Speed" | "Memory";
+export type MultiplayerCategory = "Strategy" | "Puzzle" | "Speed" | "Memory" | "Party";
 
 export interface MultiplayerGameMeta {
   id: MultiplayerGameType;
@@ -112,6 +112,83 @@ const GAME_META_MAP: Record<
     soloSlug: "number-guess",
     popularityRank: 7,
   },
+  "find-the-imposter": {
+    shortDescription: "Give subtle one-word clues and spot the imposter before voting ends.",
+    category: "Party",
+    players: 12,
+    playersLabel: "3–12 Players",
+    badge: "Party",
+    duration: "4 min",
+    durationMinutes: 4,
+    soloSlug: null,
+    popularityRank: 11,
+  },
+  "typing-race": {
+    shortDescription: "Sprint word-for-word against rivals with live WPM gauges.",
+    category: "Speed",
+    players: 8,
+    playersLabel: "2–8 Players",
+    badge: "Race",
+    duration: "2 min",
+    durationMinutes: 2,
+    soloSlug: null,
+    popularityRank: 12,
+  },
+  "word-chain": {
+    shortDescription: "Chain valid English words starting with your rival's ending letter.",
+    category: "Party",
+    players: 10,
+    playersLabel: "2–10 Players",
+    badge: "Word",
+    duration: "3 min",
+    durationMinutes: 3,
+    soloSlug: null,
+    popularityRank: 13,
+  },
+  "two-truths-and-a-lie": {
+    shortDescription: "Write three statements and fool opponents into picking a truth.",
+    category: "Party",
+    players: 12,
+    playersLabel: "3–12 Players",
+    badge: "Party",
+    duration: "4 min",
+    durationMinutes: 4,
+    soloSlug: null,
+    popularityRank: 14,
+  },
+  "emoji-movie-challenge": {
+    shortDescription: "Decode classic movies from emoji clues faster than other players.",
+    category: "Puzzle",
+    players: 10,
+    playersLabel: "2–10 Players",
+    badge: "Quiz",
+    duration: "3 min",
+    durationMinutes: 3,
+    soloSlug: "emoji-movie-challenge",
+    popularityRank: 15,
+  },
+  "draw-and-guess": {
+    shortDescription: "Sketch the secret word live on canvas while friends race to guess it.",
+    category: "Party",
+    players: 12,
+    playersLabel: "3–12 Players",
+    badge: "Party",
+    duration: "4 min",
+    durationMinutes: 4,
+    soloSlug: null,
+    popularityRank: 16,
+  },
+  "guess-the-location": {
+    shortDescription: "Pin famous world & Himalayan landmarks accurately using geographic clues.",
+    category: "Puzzle",
+    players: 8,
+    playersLabel: "2–8 Players",
+    badge: "Map",
+    duration: "3 min",
+    durationMinutes: 3,
+    soloSlug: "guess-the-location",
+    popularityRank: 17,
+  },
 };
 
 export const MULTIPLAYER_GAMES: MultiplayerGameMeta[] = VALID_GAME_TYPES.map((id, idx) => {
@@ -153,7 +230,7 @@ export function getDynamicCategories(games: MultiplayerGameMeta[]): { label: str
 
   const ordered: { label: string; value: string }[] = [{ label: "All Games", value: "ALL" }];
   if (has1v1) ordered.push({ label: "1v1 Duels", value: "1V1" });
-  const order: MultiplayerCategory[] = ["Strategy", "Puzzle", "Speed", "Memory"];
+  const order: MultiplayerCategory[] = ["Strategy", "Puzzle", "Speed", "Memory", "Party"];
   for (const c of order) {
     if (cats.has(c)) {
       ordered.push({ label: c, value: c });

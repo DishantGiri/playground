@@ -74,6 +74,16 @@ const AlienEscape = dynamic(
   { ssr: false, loading: () => <GameLoadFallback /> }
 );
 
+const SoloEmojiMovies = dynamic(
+  () => import("@/components/games/SoloEmojiMovies").then((m) => m.SoloEmojiMovies),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
+const SoloGuessLocation = dynamic(
+  () => import("@/components/games/SoloGuessLocation").then((m) => m.SoloGuessLocation),
+  { ssr: false, loading: () => <GameLoadFallback /> }
+);
+
 const StackTower = dynamic(
   () => import("@/components/games/StackTower").then((m) => m.StackTower),
   { ssr: false, loading: () => <GameLoadFallback /> }
@@ -139,6 +149,11 @@ const ShowerThoughts = dynamic(() => import("./ShowerThoughts").then(m=>m.Shower
 const DadJokes = dynamic(() => import("./DadJokes").then(m=>m.DadJokes), { ssr:false, loading:GameLoadFallback });
 const PersonalityArchetype = dynamic(() => import("./PersonalityArchetype").then(m=>m.PersonalityArchetype), { ssr:false, loading:GameLoadFallback });
 const SoloRpsArena = dynamic(() => import("./SoloRpsArena").then(m=>m.SoloRpsArena), { ssr:false, loading:GameLoadFallback });
+const RandomWheel = dynamic(() => import("./RandomWheel").then(m=>m.RandomWheel), { ssr:false, loading:GameLoadFallback });
+const SpendBillion = dynamic(() => import("./SpendBillion").then(m=>m.SpendBillion), { ssr:false, loading:GameLoadFallback });
+const DontPressButton = dynamic(() => import("./DontPressButton").then(m=>m.DontPressButton), { ssr:false, loading:GameLoadFallback });
+const AlienDodge = dynamic(() => import("./AlienDodge"), { ssr:false, loading:GameLoadFallback });
+const AlienPlanetBuilder = dynamic(() => import("./AlienPlanetBuilder").then(m=>m.AlienPlanetBuilder), { ssr:false, loading:GameLoadFallback });
 export function ArcadeGameRenderer({ slug }: { slug: string }) {
   const [retryKey, setRetryKey] = React.useState(0);
 
@@ -216,6 +231,20 @@ export function ArcadeGameRenderer({ slug }: { slug: string }) {
         return <PersonalityArchetype key={retryKey} activitySlug={slug} />;
       case "rps-arena":
         return <SoloRpsArena key={retryKey} activitySlug={slug} />;
+      case "random-wheel":
+        return <RandomWheel key={retryKey} activitySlug={slug} />;
+      case "spend-a-billion":
+        return <SpendBillion key={retryKey} activitySlug={slug} />;
+      case "dont-press-the-button":
+        return <DontPressButton key={retryKey} activitySlug={slug} />;
+      case "alien-dodge":
+        return <AlienDodge key={retryKey} />;
+      case "alien-planet-builder":
+        return <AlienPlanetBuilder key={retryKey} activitySlug={slug} />;
+      case "emoji-movie-challenge":
+        return <SoloEmojiMovies key={retryKey} activitySlug={slug} />;
+      case "guess-the-location":
+        return <SoloGuessLocation key={retryKey} activitySlug={slug} />;
       default:
         return <ReactionTest key={retryKey} activitySlug={slug} />;
     }

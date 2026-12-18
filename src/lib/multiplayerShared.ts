@@ -8,7 +8,14 @@ export type MultiplayerGameType =
   | "bomb-pass"
   | "rps-arena"
   | "reaction-duel"
-  | "number-guess";
+  | "number-guess"
+  | "find-the-imposter"
+  | "typing-race"
+  | "word-chain"
+  | "two-truths-and-a-lie"
+  | "emoji-movie-challenge"
+  | "draw-and-guess"
+  | "guess-the-location";
 
 export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "dots-and-boxes": "Dots & Boxes Duel",
@@ -21,6 +28,13 @@ export const GAME_TITLES: Record<MultiplayerGameType, string> = {
   "rps-arena": "Rock Paper Scissors Arena",
   "reaction-duel": "Reaction Duel",
   "number-guess": "Number Guess Duel",
+  "find-the-imposter": "Find the Imposter",
+  "typing-race": "Typing Race",
+  "word-chain": "Word Chain",
+  "two-truths-and-a-lie": "Two Truths and a Lie",
+  "emoji-movie-challenge": "Emoji Movie Challenge",
+  "draw-and-guess": "Draw & Guess",
+  "guess-the-location": "Guess the Location",
 };
 
 export const VALID_GAME_TYPES: MultiplayerGameType[] = [
@@ -34,6 +48,13 @@ export const VALID_GAME_TYPES: MultiplayerGameType[] = [
   "rps-arena",
   "reaction-duel",
   "number-guess",
+  "find-the-imposter",
+  "typing-race",
+  "word-chain",
+  "two-truths-and-a-lie",
+  "emoji-movie-challenge",
+  "draw-and-guess",
+  "guess-the-location",
 ];
 
 export const MORRIS_ADJACENCY: Record<number, number[]> = {
@@ -187,8 +208,11 @@ export function checkConnectFourWinner(board: (1 | 2 | null)[]): { winner: 1 | 2
   return null;
 }
 
-export function capacity(type:MultiplayerGameType){
-  if(type==="quiz-battle")return 20;
-  if(type==="bomb-pass")return 10;
+export function capacity(type: MultiplayerGameType) {
+  if (type === "quiz-battle") return 20;
+  if (type === "find-the-imposter" || type === "two-truths-and-a-lie" || type === "draw-and-guess")
+    return 12;
+  if (type === "bomb-pass" || type === "word-chain" || type === "emoji-movie-challenge") return 10;
+  if (type === "typing-race" || type === "guess-the-location") return 8;
   return 2;
 }

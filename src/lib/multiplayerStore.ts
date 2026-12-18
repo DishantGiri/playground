@@ -13,8 +13,17 @@ import {
 export type { ReactionDuelState };
 
 export * from "./multiplayerShared";
-import {capacity,GAME_TITLES,VALID_GAME_TYPES,type MultiplayerGameType,MORRIS_ADJACENCY,checkMorrisMillFormed,isPartOfAnyMill,CARD_IMAGE_ITEMS,RICH_MEMORY_ITEMS,checkConnectFourWinner} from "./multiplayerShared";
+import {capacity,VALID_GAME_TYPES,type MultiplayerGameType,MORRIS_ADJACENCY,checkMorrisMillFormed,isPartOfAnyMill,CARD_IMAGE_ITEMS,RICH_MEMORY_ITEMS,checkConnectFourWinner} from "./multiplayerShared";
 import {createTrivia,tickTrivia,answerTrivia,leaveTrivia,type Trivia} from "./games/trivia";
+import {
+  createPartyState,
+  handlePartyAction,
+  leaveParty,
+  sanitizePartyForViewer,
+  tickPartyState,
+  type PartyGameType,
+  type PartyState,
+} from "./games/partyEngine";
 
 export interface Player {
   id: string; // unique token for the player
@@ -147,6 +156,7 @@ export interface MultiplayerRoom {
   ticTacToe?: TicTacToeState;
   rps?: Rps;
   trivia?: Trivia;
+  party?: PartyState;
   reactionDuel?: ReactionDuelState;
   connectFour?: ConnectFourState;
   memoryDuel?: MemoryDuelState;
@@ -156,11 +166,22 @@ export interface MultiplayerRoom {
   messages: QuickMessage[];
 }
 
-type RoomSubscriber = (event: { type: "room_update" | "room_closed"; room?: MultiplayerRoom; serverTime: number }) => void;
+type RoomEventPayload = {
+  type: "room_update" | "room_closed";
+  room?: MultiplayerRoom;
+  serverTime: number;
+};
+
+type RoomSubscriber = (event: RoomEventPayload) => void;
+
+interface SubscriberEntry {
+  listener: RoomSubscriber;
+  viewerToken?: string;
+}
 
 declare global {
   var __multiplayerRooms: Map<string, MultiplayerRoom> | undefined;
-  var __multiplayerSubscribers: Map<string, Set<RoomSubscriber>> | undefined;
+  var __multiplayerSubscribers: Map<string, Set<SubscriberEntry>> | undefined;
   var __multiplayerTimers: Map<string, ReturnType<typeof setTimeout>> | undefined;
 }
 
@@ -168,8 +189,8 @@ const rooms: Map<string, MultiplayerRoom> =
   globalThis.__multiplayerRooms ?? new Map<string, MultiplayerRoom>();
 globalThis.__multiplayerRooms = rooms;
 
-const subscribers: Map<string, Set<RoomSubscriber>> =
-  globalThis.__multiplayerSubscribers ?? new Map<string, Set<RoomSubscriber>>();
+const subscribers: Map<string, Set<SubscriberEntry>> =
+  globalThis.__multiplayerSubscribers ?? new Map<string, Set<SubscriberEntry>>();
 globalThis.__multiplayerSubscribers = subscribers;
 
 const activeTimers: Map<string, ReturnType<typeof setTimeout>> =
@@ -184,16 +205,21 @@ export function clearRoomTimer(code: string) {
   }
 }
 
-export function subscribeToRoom(code: string, listener: RoomSubscriber): () => void {
+export function subscribeToRoom(
+  code: string,
+  listener: RoomSubscriber,
+  viewerToken?: string
+): () => void {
   const normalized = extractRoomCode(code);
   if (!subscribers.has(normalized)) {
     subscribers.set(normalized, new Set());
   }
-  subscribers.get(normalized)!.add(listener);
+  const entry: SubscriberEntry = { listener, viewerToken };
+  subscribers.get(normalized)!.add(entry);
   return () => {
     const set = subscribers.get(normalized);
     if (set) {
-      set.delete(listener);
+      set.delete(entry);
       if (set.size === 0) {
         subscribers.delete(normalized);
       }
@@ -210,15 +236,15 @@ export function notifyRoomSubscribers(
   if (!set || set.size === 0) return;
 
   const room = rooms.get(normalized);
-  const payload = {
-    type,
-    room: room ? sanitizeRoomForClient(room) : undefined,
-    serverTime: Date.now(),
-  };
+  const now = Date.now();
 
-  for (const listener of set) {
+  for (const entry of set) {
     try {
-      listener(payload);
+      entry.listener({
+        type,
+        room: room ? sanitizeRoomForClient(room, entry.viewerToken) : undefined,
+        serverTime: now,
+      });
     } catch {
       // ignore broken stream listeners
     }
@@ -229,8 +255,15 @@ export function roomSeat(code: string, token?: string) {
   return rooms.get(code)?.players.find(p => p.id === token)?.playerNumber;
 }
 
-export function sanitizeRoomForClient(room: MultiplayerRoom): MultiplayerRoom {
-  // Never expose raw future reaction goTimestamp or secret number-guess targetNumber while playing
+export function sanitizeRoomForClient(
+  room: MultiplayerRoom,
+  viewerToken?: string
+): MultiplayerRoom {
+  const viewerSeat = viewerToken
+    ? room.players.find((p) => p.id === viewerToken)?.playerNumber
+    : undefined;
+
+  // Never expose raw future reaction goTimestamp, secret targets, or other seats' roles
   const clone: MultiplayerRoom = {
     ...room,
     players: room.players.map((p) => ({ ...p, id: "seat-" + p.playerNumber, clientId: undefined })),
@@ -249,6 +282,10 @@ export function sanitizeRoomForClient(room: MultiplayerRoom): MultiplayerRoom {
           ? null
           : room.reactionDuel.pendingResolveAt,
     };
+  }
+
+  if (room.party) {
+    clone.party = sanitizePartyForViewer(room.party, viewerSeat);
   }
 
   return clone;
@@ -740,7 +777,7 @@ export function joinRoom(
     notifyRoomSubscribers(code, "room_update");
     return {
       success: true,
-      room: sanitizeRoomForClient(room),
+      room: sanitizeRoomForClient(room, existingPlayer.id),
       playerToken: existingPlayer.id,
       playerNumber: existingPlayer.playerNumber,
       reconnected: true,
@@ -794,7 +831,7 @@ export function joinRoom(
 
   return {
     success: true,
-    room: sanitizeRoomForClient(room),
+    room: sanitizeRoomForClient(room, playerToken),
     playerToken,
     playerNumber: assignedNumber,
   };
@@ -860,6 +897,12 @@ export function setPlayerConnection(code: string, playerToken: string, connected
         updateTrivia(liveRoom,true);
         return;
       }
+      if(liveRoom.party){
+        liveRoom.players=liveRoom.players.filter(p=>p!==departed);
+        leaveParty(liveRoom.party,departed.playerNumber,Date.now());
+        updateParty(liveRoom,true);
+        return;
+      }
       if (liveRoom.maxPlayers === 2 && connectedPlayers.length === 1) {
         clearRoomTimer(normalized);
         const survivor = connectedPlayers[0];
@@ -889,6 +932,7 @@ export function getRoom(
   checkReactionTimer(room);
   checkMemoryDuelTimer(room);
   updateTrivia(room);
+  updateParty(room);
   checkTurnTimer(room);
 
   let playerNumber: number | undefined;
@@ -902,7 +946,7 @@ export function getRoom(
   }
 
   room.lastActivity = Date.now();
-  return { room: sanitizeRoomForClient(room), playerNumber };
+  return { room: sanitizeRoomForClient(room, playerToken), playerNumber };
 }
 
 function checkMemoryDuelTimer(room: MultiplayerRoom) {
@@ -997,10 +1041,57 @@ function updateTrivia(room:MultiplayerRoom,changed=false){
  notifyRoomSubscribers(room.code)
 }
 
+const PARTY_GAME_TYPES = new Set<string>([
+  "find-the-imposter",
+  "typing-race",
+  "word-chain",
+  "two-truths-and-a-lie",
+  "emoji-movie-challenge",
+  "draw-and-guess",
+  "guess-the-location",
+]);
+
+function updateParty(room: MultiplayerRoom, changed = false) {
+  const s = room.party;
+  if (!s || room.status !== "playing") return;
+  if (!tickPartyState(s, Date.now()) && !changed) return;
+  clearRoomTimer(room.code);
+  for (const p of room.players) {
+    if (s.scores[p.playerNumber] !== undefined && p.playerNumber <= 2) {
+      if (p.playerNumber === 1) room.scores.p1 = s.scores[1] ?? room.scores.p1;
+      if (p.playerNumber === 2) room.scores.p2 = s.scores[2] ?? room.scores.p2;
+    }
+  }
+  if (s.phase === "done") {
+    room.status = "finished";
+    room.winner = s.winners.length === 1 ? s.winners[0] : "draw";
+    room.winReason = s.notice || "Match complete!";
+    room.turnStartedAt = null;
+  } else {
+    const timer = setTimeout(() => {
+      if (rooms.get(room.code) === room && room.party === s) updateParty(room, true);
+    }, Math.max(1, s.until - Date.now()));
+    timer.unref?.();
+    activeTimers.set(room.code, timer);
+  }
+  notifyRoomSubscribers(room.code);
+}
+
 function beginTimedGame(room: MultiplayerRoom) {
   if(room.gameType==="quiz-battle"||room.gameType==="bomb-pass"){
     room.trivia=createTrivia(room.gameType,room.players.map(p=>p.playerNumber).sort((a,b)=>a-b),Date.now(),crypto.getRandomValues(new Uint32Array(1))[0]);
     updateTrivia(room,true);return;
+  }
+  if (PARTY_GAME_TYPES.has(room.gameType)) {
+    room.party = createPartyState(
+      room.gameType as PartyGameType,
+      room.players.map((p) => p.playerNumber).sort((a, b) => a - b),
+      Date.now(),
+      crypto.getRandomValues(new Uint32Array(1))[0]
+    );
+    room.scores = { p1: 0, p2: 0 };
+    updateParty(room, true);
+    return;
   }
   if (room.gameType !== "rps-arena") return;
   room.rps = createRps(Date.now());
@@ -1034,7 +1125,7 @@ function checkTurnTimer(room: MultiplayerRoom) {
   if (room.status !== "playing") return;
   const limitSec = room.customOptions?.timerSeconds || 0;
   if (limitSec <= 0 || !room.turnStartedAt) return;
-  if (room.gameType === "reaction-duel" || room.rps || room.trivia) return;
+  if (room.gameType === "reaction-duel" || room.rps || room.trivia || room.party) return;
 
   const elapsed = Date.now() - room.turnStartedAt;
   if (elapsed < limitSec * 1000) return;
@@ -1083,6 +1174,14 @@ export interface RoomActionPayload {
   round?: number;
   move?: string;
   clientReactionMs?: number;
+  segment?: { x0: number; y0: number; x1: number; y1: number; color: string; size: number };
+  targetSeat?: number;
+  word?: string;
+  statements?: [string, string, string];
+  lieIndex?: 0 | 1 | 2;
+  lat?: number;
+  lon?: number;
+  [key: string]: unknown;
 }
 
 // Handle in-game and lobby actions
@@ -1136,7 +1235,15 @@ export function handleRoomAction(
       room.players=remaining;
       leaveTrivia(room.trivia,player.playerNumber,Date.now());
       updateTrivia(room,true);
-      return {success:true,room:sanitizeRoomForClient(room)};
+      return {success:true,room:sanitizeRoomForClient(room, playerToken)};
+    }
+
+    if(room.status==="playing"&&room.party){
+      if(player.role==="host")remaining[0].role="host";
+      room.players=remaining;
+      leaveParty(room.party,player.playerNumber,Date.now());
+      updateParty(room,true);
+      return {success:true,room:sanitizeRoomForClient(room, playerToken)};
     }
 
     if (room.status === "playing") {
@@ -1221,13 +1328,14 @@ export function handleRoomAction(
     room.memoryDuel = undefined;
     room.ticTacToe = undefined;
     room.trivia = undefined;
+    room.party = undefined;
     room.rps = undefined;
     room.reactionDuel = undefined;
     room.numberGuess = undefined;
     Object.assign(room, initGameState(room.gameType, room.startingPlayer, nextOptions));
 
     notifyRoomSubscribers(code, "room_update");
-    return { success: true, room: sanitizeRoomForClient(room) };
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
 
   // 0E. Host kicks a player in waiting lobby
@@ -1246,7 +1354,7 @@ export function handleRoomAction(
         (targetId ? "seat-" + p.playerNumber !== targetId : p.playerNumber !== targetNum)
     );
     notifyRoomSubscribers(code, "room_update");
-    return { success: true, room: sanitizeRoomForClient(room) };
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
 
   // 0F. Host starts the match from lobby
@@ -1271,13 +1379,14 @@ export function handleRoomAction(
     beginTimedGame(room);
 
     notifyRoomSubscribers(code, "room_update");
-    return { success: true, room: sanitizeRoomForClient(room) };
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
 
   // 0G. Return to lobby after match ends
   if (action === "return_to_lobby") {
-    if ((room.trivia||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.party||room.rps) && room.status !== "finished") return {success:false,error:"Finish this match first."};
     room.trivia = undefined;
+    room.party = undefined;
     room.rps = undefined;
     clearRoomTimer(code);
     room.status = "waiting";
@@ -1293,7 +1402,7 @@ export function handleRoomAction(
     });
     Object.assign(room, initGameState(room.gameType, room.startingPlayer, room.customOptions));
     notifyRoomSubscribers(code, "room_update");
-    return { success: true, room: sanitizeRoomForClient(room) };
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
 
   // 1. Temporary In-Game Chat message (ephemeral, in-memory only)
@@ -1324,11 +1433,14 @@ export function handleRoomAction(
 
   // 2. Rematch
   if (action === "rematch") {
-    if ((room.trivia||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
+    if ((room.trivia||room.party||room.gameType === "rps-arena") && room.status !== "finished") return {success:false,error:"Finish this match first."};
     if (room.players.length < 2) {
       return { success: false, error: "Need 2 players in the room to start a rematch." };
     }
     clearRoomTimer(code);
+    room.trivia = undefined;
+    room.party = undefined;
+    room.rps = undefined;
     room.winner = null;
     room.winReason = undefined;
     room.status = "playing";
@@ -1345,7 +1457,7 @@ export function handleRoomAction(
     beginTimedGame(room);
 
     notifyRoomSubscribers(code, "room_update");
-    return { success: true, room: sanitizeRoomForClient(room) };
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
 
   if(room.trivia){
@@ -1353,7 +1465,20 @@ export function handleRoomAction(
     if(action!=="answer"||room.status!=="playing"||!answerTrivia(room.trivia,player.playerNumber,payload?.match,payload?.round,payload?.move,Date.now()))
       return {success:false,error:"This answer is unavailable."};
     updateTrivia(room,true);
-    return {success:true,room:sanitizeRoomForClient(room)};
+    return {success:true,room:sanitizeRoomForClient(room, playerToken)};
+  }
+
+  if (room.party) {
+    updateParty(room);
+    if (room.status !== "playing") {
+      return { success: false, error: "Match is not active." };
+    }
+    const res = handlePartyAction(room.party, player.playerNumber, action, payload, Date.now());
+    if (!res.ok) {
+      return { success: false, error: res.error || "Action unavailable." };
+    }
+    updateParty(room, true);
+    return { success: true, room: sanitizeRoomForClient(room, playerToken) };
   }
   if(player.playerNumber!==1&&player.playerNumber!==2)return {success:false,error:"Invalid duel seat."};
   if (room.gameType==="rps-arena") {

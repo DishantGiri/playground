@@ -41,6 +41,20 @@ export const ACTIVITY_IMAGES: Record<string, string> = {
   "sliding-puzzle": "/images/thumbs/sliding-puzzle.svg",
   "memory-sequence": "/images/thumbs/memory-sequence.svg",
   "color-switch-challenge": "/images/thumbs/color-switch-challenge.svg",
+  "shadow-runner": "/images/thumbs/shadow-runner.svg",
+  "one-brain-two-hands": "/images/thumbs/one-brain-two-hands.svg",
+  "feed-the-alien": "/images/thumbs/feed-the-alien.svg",
+  "spend-a-billion": "/images/thumbs/spend-a-billion.svg",
+  "dont-press-the-button": "/images/thumbs/dont-press-the-button.svg",
+  "alien-dodge": "/images/thumbs/alien-dodge.svg",
+  "alien-planet-builder": "/images/thumbs/alien-planet-builder.svg",
+  "draw-and-guess": "/images/thumbs/draw-and-guess.svg",
+  "find-the-imposter": "/images/thumbs/find-the-imposter.svg",
+  "typing-race": "/images/thumbs/typing-race.svg",
+  "word-chain": "/images/thumbs/word-chain.svg",
+  "guess-the-location": "/images/thumbs/guess-the-location.svg",
+  "two-truths-and-a-lie": "/images/thumbs/two-truths-and-a-lie.svg",
+  "emoji-movie-challenge": "/images/thumbs/emoji-movie-challenge.svg",
 };
 
 export function getActivityImage(activity: { slug: string; thumbnail?: string | null }): string {

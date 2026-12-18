@@ -1,6 +1,7 @@
 "use client";
 
 import { OnlineTrivia } from "./OnlineTrivia";
+import { OnlinePartyStage } from "./OnlinePartyStage";
 import { OnlineRps } from "./OnlineRps";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -805,6 +806,7 @@ export function RoomSessionView({
 
   // =========================================================================
   if(room.trivia)return <OnlineTrivia room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
+  if(room.party)return <OnlinePartyStage room={room} seat={playerNumber} offset={serverClockOffsetMs} busy={isSubmitting} onAction={handleAction} onLeave={handleLeave} error={actionError}/>;
   if(playerNumber!==1&&playerNumber!==2)return null;
   // LIVE GAMEPLAY VIEW (room.status === "playing" | "finished")
   // =========================================================================

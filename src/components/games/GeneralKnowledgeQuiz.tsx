@@ -1,482 +1,662 @@
 "use client";
-import {useGameClock} from "@/components/game/Session";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import {
-  Trophy,
-  RotateCcw,
-  Sparkles,
-  Clock,
-  CheckCircle2,
-  XCircle,
-  HelpCircle,
   ArrowRight,
-  Brain,
-  Globe,
-  SlidersHorizontal,
+  CheckCircle2,
+  Clock,
+  Flame,
+  Heart,
+  HelpCircle,
+  Loader2,
+  RotateCcw,
+  Shield,
+  Sparkles,
+  Trophy,
+  XCircle,
+  Zap,
 } from "lucide-react";
+import { Paused, useGameClock } from "@/components/game/Session";
 import { sound } from "@/lib/audio";
+import {
+  GK_CATEGORIES,
+  getCuratedGkQuestions,
+  type GkCategoryKey,
+  type GkDifficulty,
+  type GkQuestionItem,
+} from "@/lib/gkTrivia";
+import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 
 interface Props {
   activitySlug?: string;
 }
 
-interface Question {
-  id: number;
-  question: string;
-  options: string[];
-  correctAnswer: number;
-  explanation: string;
-  category: "Science" | "History" | "Geography" | "Technology" | "General";
-  difficulty: "easy" | "medium" | "hard";
-}
+type QuestionCount = 10 | 15;
+type GkPlayStyle = "classic" | "rapid" | "survival";
 
-const QUESTION_BANK: Question[] = [
+const DIFFICULTIES: Array<{
+  key: GkDifficulty;
+  label: string;
+  xpPerCorrect: number;
+  badgeStyle: string;
+}> = [
   {
-    id: 1,
-    question: "Which planet in our solar system has the most confirmed moons?",
-    options: ["Jupiter", "Saturn", "Uranus", "Neptune"],
-    correctAnswer: 1,
-    explanation: "Saturn leads with 146 confirmed moons, surpassing Jupiter's 95.",
-    category: "Science",
-    difficulty: "medium",
+    key: "easy",
+    label: "Easy",
+    xpPerCorrect: 10,
+    badgeStyle: "border-emerald-400/50 bg-emerald-500/15 text-emerald-300",
   },
   {
-    id: 2,
-    question: "What is the only mammal capable of true sustained flight?",
-    options: ["Flying Squirrel", "Bat", "Sugar Glider", "Colugo"],
-    correctAnswer: 1,
-    explanation: "Bats have membranous wings allowing true sustained aerodynamic flight.",
-    category: "Science",
-    difficulty: "easy",
+    key: "medium",
+    label: "Medium",
+    xpPerCorrect: 15,
+    badgeStyle: "border-amber-400/50 bg-amber-500/15 text-amber-300",
   },
   {
-    id: 3,
-    question: "In what year did the Apollo 11 mission land humans on the Moon?",
-    options: ["1965", "1969", "1972", "1975"],
-    correctAnswer: 1,
-    explanation: "Neil Armstrong and Buzz Aldrin landed on the Moon on July 20, 1969.",
-    category: "History",
-    difficulty: "medium",
+    key: "hard",
+    label: "Hard",
+    xpPerCorrect: 20,
+    badgeStyle: "border-rose-400/50 bg-rose-500/15 text-rose-300",
   },
   {
-    id: 4,
-    question: "What is the capital city of Australia?",
-    options: ["Sydney", "Melbourne", "Canberra", "Brisbane"],
-    correctAnswer: 2,
-    explanation: "Canberra was chosen as a compromise between rivals Sydney and Melbourne in 1908.",
-    category: "Geography",
-    difficulty: "easy",
-  },
-  {
-    id: 5,
-    question: "Who is widely considered the inventor of the World Wide Web in 1989?",
-    options: ["Tim Berners-Lee", "Bill Gates", "Steve Jobs", "Alan Turing"],
-    correctAnswer: 0,
-    explanation: "Sir Tim Berners-Lee invented the World Wide Web while working at CERN in 1989.",
-    category: "Technology",
-    difficulty: "easy",
-  },
-  {
-    id: 6,
-    question: "What is the hardest naturally occurring substance on Earth?",
-    options: ["Titanium", "Diamond", "Graphene", "Tungsten"],
-    correctAnswer: 1,
-    explanation: "Diamond has a hardness of 10 on the Mohs scale, the highest of any natural mineral.",
-    category: "Science",
-    difficulty: "easy",
-  },
-  {
-    id: 7,
-    question: "Which country has the longest total coastline in the world?",
-    options: ["Russia", "Australia", "Canada", "Chile"],
-    correctAnswer: 2,
-    explanation: "Canada's coastline measures over 202,080 km, by far the longest in the world.",
-    category: "Geography",
-    difficulty: "medium",
-  },
-  {
-    id: 8,
-    question: "What programming language was created by Brendan Eich in just 10 days in 1995?",
-    options: ["Python", "Java", "JavaScript", "C++"],
-    correctAnswer: 2,
-    explanation: "Brendan Eich created JavaScript in May 1995 while at Netscape Communications.",
-    category: "Technology",
-    difficulty: "medium",
-  },
-  {
-    id: 9,
-    question: "In which year did the Titanic sink in the North Atlantic Ocean?",
-    options: ["1905", "1912", "1918", "1923"],
-    correctAnswer: 1,
-    explanation: "The RMS Titanic sank on the night of April 14–15, 1912 during her maiden voyage.",
-    category: "History",
-    difficulty: "easy",
-  },
-  {
-    id: 10,
-    question: "How many bones are in the adult human body?",
-    options: ["186", "206", "216", "230"],
-    correctAnswer: 1,
-    explanation: "An adult human has 206 bones after several infant bones fuse during growth.",
-    category: "Science",
-    difficulty: "medium",
-  },
-  {
-    id: 11,
-    question: "Which sea is considered the saltiest natural body of water in the world?",
-    options: ["Dead Sea", "Red Sea", "Baltic Sea", "Mediterranean Sea"],
-    correctAnswer: 0,
-    explanation: "The Dead Sea is nearly 10 times saltier than typical ocean seawater.",
-    category: "Geography",
-    difficulty: "easy",
-  },
-  {
-    id: 12,
-    question: "Who painted the masterpiece 'The Starry Night'?",
-    options: ["Pablo Picasso", "Vincent van Gogh", "Claude Monet", "Salvador Dalí"],
-    correctAnswer: 1,
-    explanation: "Vincent van Gogh painted The Starry Night in June 1889 in Saint-Rémy-de-Provence.",
-    category: "General",
-    difficulty: "easy",
-  },
-  {
-    id: 13,
-    question: "What is the primary gas found in Earth's atmosphere?",
-    options: ["Oxygen", "Carbon Dioxide", "Nitrogen", "Argon"],
-    correctAnswer: 2,
-    explanation: "Nitrogen makes up approximately 78% of Earth's atmosphere.",
-    category: "Science",
-    difficulty: "easy",
-  },
-  {
-    id: 14,
-    question: "Which ancient civilization built the legendary Machu Picchu in Peru?",
-    options: ["Aztec", "Maya", "Inca", "Olmec"],
-    correctAnswer: 2,
-    explanation: "Machu Picchu was constructed by the Inca Empire around 1450 AD.",
-    category: "History",
-    difficulty: "easy",
-  },
-  {
-    id: 15,
-    question: "What does the 'HTTP' acronym stand for in web browsing?",
-    options: [
-      "Hypertext Transfer Protocol",
-      "High Transmission Transit Protocol",
-      "Hyper Transfer Text Path",
-      "Hybrid Text Transmission Portal",
-    ],
-    correctAnswer: 0,
-    explanation: "HTTP stands for Hypertext Transfer Protocol, the foundation of data communication on the Web.",
-    category: "Technology",
-    difficulty: "medium",
+    key: "mixed",
+    label: "Mixed",
+    xpPerCorrect: 15,
+    badgeStyle: "border-[#BEF43E]/55 bg-[#BEF43E]/15 text-[#BEF43E]",
   },
 ];
 
-type QuestionCount = 10 | 15;
+const PLAY_STYLES: Array<{
+  key: GkPlayStyle;
+  label: string;
+  seconds: number;
+}> = [
+  { key: "classic", label: "Classic 20s", seconds: 20 },
+  { key: "rapid", label: "Rapid Fire 10s", seconds: 10 },
+  { key: "survival", label: "Survival (3 Lives)", seconds: 15 },
+];
 
-export function GeneralKnowledgeQuiz({ activitySlug = "general-knowledge-quiz" }: Props) {
-  const clock=useGameClock();
+export function GeneralKnowledgeQuiz({
+  activitySlug = "general-knowledge-quiz",
+}: Props) {
+  const clock = useGameClock();
+  const paused = useContext(Paused);
+
+  const [difficulty, setDifficulty] = useState<GkDifficulty>("medium");
+  const [category, setCategory] = useState<GkCategoryKey>("all");
+  const [playStyle, setPlayStyle] = useState<GkPlayStyle>("classic");
   const [questionCount, setQuestionCount] = useState<QuestionCount>(10);
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [timeLimit, setTimeLimit] = useState<number>(20); // seconds per question
 
-  // Active Quiz State
-  const [activeSession, setActiveSession] = useState<
-    { question: Question; shuffledOptions: string[]; correctIdx: number }[]
-  >([]);
+  const [questions, setQuestions] = useState<GkQuestionItem[]>(() =>
+    getCuratedGkQuestions({ difficulty: "medium", category: "all", amount: 10 })
+  );
+  const [sourceLabel, setSourceLabel] = useState<"opentdb" | "curated" | "mixed">("curated");
+  const [isLoadingQuestions, setIsLoadingQuestions] = useState<boolean>(false);
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [isAnswerSubmitted, setIsAnswerSubmitted] = useState(false);
   const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [lives, setLives] = useState(3);
   const [timer, setTimer] = useState(20);
   const [isQuizCompleted, setIsQuizCompleted] = useState(false);
-  const [answersHistory, setAnswersHistory] = useState<
-    { question: string; chosen: string; correct: string; isCorrect: boolean }[]
-  >([]);
 
-  // Start / Restart Quiz
-  const startQuiz = useCallback(
-    (count = questionCount, cat = selectedCategory) => {
-      sound.playClick();
-      setQuestionCount(count);
-      setSelectedCategory(cat);
+  const fetchSeqRef = useRef(0);
+  const runIdRef = useRef<string>(createRunResultId(activitySlug));
+  const submittedRef = useRef<boolean>(false);
 
-      // Filter by category
-      let pool = [...QUESTION_BANK];
-      if (cat !== "All") {
-        pool = pool.filter((q) => q.category === cat);
-      }
+  const secondsForStyle = (style: GkPlayStyle) =>
+    PLAY_STYLES.find((s) => s.key === style)?.seconds ?? 20;
 
-      // Shuffle questions
-      pool.sort(() => Math.random() - 0.5);
-      const chosenPool = pool.slice(0, Math.min(count, pool.length));
-
-      // Shuffle options for each question without corrupting answer key
-      const session = chosenPool.map((q) => {
-        const correctText = q.options[q.correctAnswer];
-        const shuffled = [...q.options].sort(() => Math.random() - 0.5);
-        const newCorrectIdx = shuffled.indexOf(correctText);
-        return {
-          question: q,
-          shuffledOptions: shuffled,
-          correctIdx: newCorrectIdx,
-        };
-      });
-
-      setActiveSession(session);
+  const resetRoundState = useCallback(
+    (style: GkPlayStyle, nextQuestions: GkQuestionItem[], source: "opentdb" | "curated" | "mixed") => {
+      setQuestions(nextQuestions);
+      setSourceLabel(source);
       setCurrentIndex(0);
       setSelectedAnswer(null);
       setIsAnswerSubmitted(false);
       setScore(0);
-      setTimer(timeLimit);
+      setStreak(0);
+      setLives(3);
+      setTimer(secondsForStyle(style));
       setIsQuizCompleted(false);
-      setAnswersHistory([]);
+      runIdRef.current = createRunResultId(activitySlug);
+      submittedRef.current = false;
     },
-    [questionCount, selectedCategory, timeLimit]
+    [activitySlug]
   );
 
+  const loadQuizSet = useCallback(
+    async (
+      nextDiff: GkDifficulty,
+      nextCat: GkCategoryKey,
+      nextCount: QuestionCount,
+      nextStyle: GkPlayStyle
+    ) => {
+      const seq = ++fetchSeqRef.current;
+      setIsLoadingQuestions(true);
+
+      try {
+        const params = new URLSearchParams({
+          difficulty: nextDiff,
+          category: nextCat,
+          amount: String(nextCount),
+        });
+        const res = await fetch(`/api/gk/questions?${params.toString()}`);
+        if (seq !== fetchSeqRef.current) return;
+
+        if (res.ok) {
+          const data = (await res.json()) as {
+            questions?: GkQuestionItem[];
+            source?: "opentdb" | "curated" | "mixed";
+          };
+          if (data.questions && data.questions.length > 0) {
+            resetRoundState(nextStyle, data.questions, data.source ?? "opentdb");
+            return;
+          }
+        }
+      } catch {
+        // Fall through to offline difficulty-filtered deck cleanly
+      } finally {
+        if (seq === fetchSeqRef.current) {
+          setIsLoadingQuestions(false);
+        }
+      }
+
+      if (seq === fetchSeqRef.current) {
+        const fallback = getCuratedGkQuestions({
+          difficulty: nextDiff,
+          category: nextCat,
+          amount: nextCount,
+        });
+        resetRoundState(nextStyle, fallback, "curated");
+      }
+    },
+    [resetRoundState]
+  );
+
+  // Hydrate initial session cleanly with Open Trivia DB questions on mount
   useEffect(() => {
-    startQuiz();
-  }, [startQuiz]);
+    const seq = ++fetchSeqRef.current;
+    const controller = new AbortController();
 
-  const currentItem = activeSession[currentIndex];
+    fetch("/api/gk/questions?difficulty=medium&category=all&amount=10", {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            questions?: GkQuestionItem[];
+            source?: "opentdb" | "curated" | "mixed";
+          } | null
+        ) => {
+          if (seq !== fetchSeqRef.current || !data?.questions?.length) return;
+          resetRoundState("classic", data.questions, data.source ?? "opentdb");
+        }
+      )
+      .catch(() => {});
 
-  // Countdown timer per question
+    return () => controller.abort();
+  }, [resetRoundState]);
+
+  const finishQuiz = useCallback(
+    (finalScore: number, totalAnswered: number) => {
+      setIsQuizCompleted(true);
+      sound.playWin();
+      confetti({ particleCount: 70, spread: 60 });
+
+      if (submittedRef.current) return;
+      submittedRef.current = true;
+      const mult =
+        DIFFICULTIES.find((d) => d.key === difficulty)?.xpPerCorrect ?? 15;
+      const totalPoints = finalScore * mult;
+      const acc = totalAnswered > 0 ? Math.round((finalScore / totalAnswered) * 100) : 0;
+
+      void submitGameResultOnce({
+        resultId: runIdRef.current,
+        activitySlug,
+        score: totalPoints,
+        accuracy: acc,
+        moves: totalAnswered,
+      });
+    },
+    [activitySlug, difficulty]
+  );
+
+  const currentItem = questions[currentIndex];
+
+  const handleSubmitAnswer = useCallback(
+    (chosenIdx: number) => {
+      if (isAnswerSubmitted || !currentItem || isQuizCompleted) return;
+
+      sound.playClick();
+      setSelectedAnswer(chosenIdx);
+      setIsAnswerSubmitted(true);
+
+      const isCorrect = chosenIdx === currentItem.correctAnswer;
+      if (isCorrect) {
+        sound.playSuccess();
+        setScore((s) => s + 1);
+        setStreak((st) => st + 1);
+      } else {
+        sound.playError();
+        setStreak(0);
+        if (playStyle === "survival") {
+          setLives((prev) => Math.max(0, prev - 1));
+        }
+      }
+    },
+    [isAnswerSubmitted, currentItem, isQuizCompleted, playStyle]
+  );
+
+  // Countdown timer per question (paused cleanly by GameShell)
   useEffect(() => {
-    if (isQuizCompleted || isAnswerSubmitted || !currentItem) return;
-
-    if (timer <= 0) {
-      // Time expired: auto-submit as incorrect
-      handleSubmitAnswer(-1);
+    if (paused || isLoadingQuestions || isQuizCompleted || isAnswerSubmitted || !currentItem) {
       return;
     }
 
-    const interval = clock.repeat(() => {
+    if (timer <= 0) {
+      const expireTimer = setTimeout(() => {
+        handleSubmitAnswer(-1);
+      }, 0);
+      return () => clearTimeout(expireTimer);
+    }
+
+    const task = clock.repeat(() => {
       setTimer((t) => t - 1);
     }, 1000);
 
-    return () => clock.cancel(interval);
-  }, [currentIndex, isAnswerSubmitted, isQuizCompleted, timer, currentItem]);
+    return () => clock.cancel(task);
+  }, [
+    paused,
+    isLoadingQuestions,
+    isQuizCompleted,
+    isAnswerSubmitted,
+    currentItem,
+    timer,
+    clock,
+    handleSubmitAnswer,
+  ]);
 
-  // Handle answer click & submission
-  const handleSubmitAnswer = (chosenIdx: number) => {
-    if (isAnswerSubmitted || !currentItem) return;
-
-    sound.playClick();
-    setSelectedAnswer(chosenIdx);
-    setIsAnswerSubmitted(true);
-
-    const isCorrect = chosenIdx === currentItem.correctIdx;
-    if (isCorrect) {
-      setScore((s) => s + 1);
-    }
-
-    setAnswersHistory((prev) => [
-      ...prev,
-      {
-        question: currentItem.question.question,
-        chosen: chosenIdx >= 0 ? currentItem.shuffledOptions[chosenIdx] : "Time Expired",
-        correct: currentItem.shuffledOptions[currentItem.correctIdx],
-        isCorrect,
-      },
-    ]);
-  };
-
-  // Next question
   const handleNextQuestion = () => {
     sound.playClick();
-    if (currentIndex + 1 >= activeSession.length) {
-      setIsQuizCompleted(true);
-      confetti({ particleCount: 75, spread: 60 });
+    if (playStyle === "survival" && lives <= 0) {
+      finishQuiz(score, currentIndex + 1);
       return;
     }
-
+    if (currentIndex + 1 >= questions.length) {
+      finishQuiz(score, questions.length);
+      return;
+    }
     setCurrentIndex((prev) => prev + 1);
     setSelectedAnswer(null);
     setIsAnswerSubmitted(false);
-    setTimer(timeLimit);
+    setTimer(secondsForStyle(playStyle));
   };
 
-  const accuracy =
-    activeSession.length > 0 ? Math.round((score / activeSession.length) * 100) : 0;
+  const handleDifficultyChange = (nextDiff: GkDifficulty) => {
+    if (isLoadingQuestions) return;
+    sound.playClick();
+    setDifficulty(nextDiff);
+    void loadQuizSet(nextDiff, category, questionCount, playStyle);
+  };
+
+  const handleCategoryChange = (nextCat: GkCategoryKey) => {
+    if (isLoadingQuestions) return;
+    sound.playClick();
+    setCategory(nextCat);
+    void loadQuizSet(difficulty, nextCat, questionCount, playStyle);
+  };
+
+  const handleStyleChange = (nextStyle: GkPlayStyle) => {
+    sound.playClick();
+    setPlayStyle(nextStyle);
+    void loadQuizSet(difficulty, category, questionCount, nextStyle);
+  };
+
+  const handleCountChange = (nextCount: QuestionCount) => {
+    if (isLoadingQuestions) return;
+    sound.playClick();
+    setQuestionCount(nextCount);
+    void loadQuizSet(difficulty, category, nextCount, playStyle);
+  };
+
+  const xpMult =
+    DIFFICULTIES.find((d) => d.key === difficulty)?.xpPerCorrect ?? 15;
+  const totalShown = isQuizCompleted ? Math.max(1, currentIndex + 1) : Math.max(1, questions.length);
+  const accuracy = Math.round((score / totalShown) * 100);
 
   return (
-    <div className="w-full max-w-2xl mx-auto flex flex-col items-center gap-4 select-none">
-      {/* Top Controls & Category Filters */}
-      <div className="w-full bg-white border border-[#E8E8E5] rounded-2xl p-3 shadow-xs flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {["All", "Science", "History", "Geography", "Technology"].map((cat) => (
+    <div className="w-full max-w-3xl mx-auto flex flex-col items-center gap-4 select-none">
+      {/* Control Panel: Difficulty (Easy/Medium/Hard/Mixed), Modes, Category & Length */}
+      <div className="w-full rounded-2xl border border-[#2C334B] bg-[#131726] p-3.5 sm:p-4 space-y-3">
+        {/* Row 1: Difficulty Mode Selector + Play Style + Refresh */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Difficulty Mode">
+            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#94A3B8] mr-1">
+              Difficulty:
+            </span>
+            {DIFFICULTIES.map((diff) => {
+              const active = difficulty === diff.key;
+              return (
+                <button
+                  key={diff.key}
+                  type="button"
+                  disabled={isLoadingQuestions}
+                  onClick={() => handleDifficultyChange(diff.key)}
+                  aria-pressed={active}
+                  className={`px-3 py-1.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer disabled:opacity-60 ${
+                    active
+                      ? diff.badgeStyle
+                      : "border-[#2A3147] bg-[#1A2033] text-[#CBD5E1] hover:border-white/30 hover:text-white"
+                  }`}
+                >
+                  {diff.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {([10, 15] as QuestionCount[]).map((count) => (
+              <button
+                key={count}
+                type="button"
+                disabled={isLoadingQuestions}
+                onClick={() => handleCountChange(count)}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  questionCount === count
+                    ? "bg-[#BEF43E] text-[#090B10] font-black"
+                    : "bg-[#1A2033] text-[#94A3B8] hover:text-white border border-[#2A3147]"
+                }`}
+              >
+                {count} Qs
+              </button>
+            ))}
+
             <button
-              key={cat}
-              onClick={() => startQuiz(questionCount, cat)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                selectedCategory === cat
-                  ? "bg-[#6366F1] text-white shadow-xs"
-                  : "bg-[#F0F0ED] text-[#6B7280] hover:text-[#202124]"
-              }`}
+              type="button"
+              disabled={isLoadingQuestions}
+              onClick={() => void loadQuizSet(difficulty, category, questionCount, playStyle)}
+              aria-label="Fetch fresh Open Trivia DB questions"
+              title="New Questions"
+              className="p-2 rounded-xl bg-[#1A2033] border border-[#2A3147] text-[#CBD5E1] hover:text-[#BEF43E] hover:border-[#BEF43E]/50 transition-colors cursor-pointer disabled:opacity-50"
             >
-              {cat}
+              {isLoadingQuestions ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <RotateCcw className="w-4 h-4" />
+              )}
             </button>
-          ))}
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {([10, 15] as QuestionCount[]).map((count) => (
-            <button
-              key={count}
-              onClick={() => startQuiz(count, selectedCategory)}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                questionCount === count
-                  ? "bg-[#202124] text-white"
-                  : "bg-[#F0F0ED] text-[#6B7280]"
-              }`}
+        {/* Row 2: Mode Selector (Classic / Rapid Fire / Survival) + Category Picker */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Game Mode">
+            {PLAY_STYLES.map((style) => {
+              const active = playStyle === style.key;
+              return (
+                <button
+                  key={style.key}
+                  type="button"
+                  disabled={isLoadingQuestions}
+                  onClick={() => handleStyleChange(style.key)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                    active
+                      ? "bg-[#818CF8]/25 text-[#C7D2FE] border border-[#818CF8]/55"
+                      : "bg-[#0F1320] text-[#94A3B8] border border-white/10 hover:text-white"
+                  }`}
+                >
+                  {style.key === "rapid" && <Zap className="w-3 h-3" aria-hidden="true" />}
+                  {style.key === "survival" && <Shield className="w-3 h-3" aria-hidden="true" />}
+                  {style.key === "classic" && <Sparkles className="w-3 h-3" aria-hidden="true" />}
+                  <span>{style.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <label className="flex items-center gap-2 text-xs">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#94A3B8]">
+              Topic:
+            </span>
+            <select
+              value={category}
+              disabled={isLoadingQuestions}
+              onChange={(e) => handleCategoryChange(e.target.value as GkCategoryKey)}
+              className="rounded-xl border border-[#2C334B] bg-[#0E121E] px-2.5 py-1.5 text-xs font-semibold text-white focus:border-[#BEF43E] focus:outline-none cursor-pointer"
             >
-              {count} Qs
-            </button>
-          ))}
-          <button
-            onClick={() => startQuiz()}
-            className="p-1.5 rounded-xl bg-[#F0F0ED] text-[#6B7280] hover:text-[#202124] transition-colors cursor-pointer"
-            title="Restart Quiz"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
+              {GK_CATEGORIES.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
+      {/* Loading State */}
+      {isLoadingQuestions && (
+        <div className="w-full rounded-3xl border border-[#2C334B] bg-[#131726] p-10 flex flex-col items-center justify-center gap-3 text-center">
+          <Loader2 className="w-7 h-7 text-[#BEF43E] animate-spin" />
+          <p className="text-xs font-mono text-[#CBD5E1]">
+            Loading {difficulty.toUpperCase()} Open Trivia DB questions...
+          </p>
+        </div>
+      )}
+
       {/* Main Question Card */}
-      {!isQuizCompleted && currentItem && (
-        <div className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col gap-6">
-          {/* Question Progress & Timer */}
-          <div className="flex items-center justify-between gap-3 text-xs font-bold text-[#6B7280]">
-            <div className="flex items-center gap-2">
-              <span className="text-[#6366F1] font-black text-sm">
-                Question {currentIndex + 1}
+      {!isLoadingQuestions && !isQuizCompleted && currentItem && (
+        <div className="w-full rounded-3xl border border-[#2C334B] bg-[#131726] p-5 sm:p-7 shadow-xl flex flex-col gap-5">
+          {/* HUD Bar: Index, Difficulty Tag, Streak, Survival Lives, Timer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-sm font-black text-[#BEF43E]">
+                Q{currentIndex + 1}/{questions.length}
               </span>
-              <span>of {activeSession.length}</span>
+              <span className="rounded-md bg-[#1D243A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#CBD5E1] border border-white/10">
+                {currentItem.category}
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider border ${
+                  currentItem.difficulty === "hard"
+                    ? "border-rose-400/40 bg-rose-500/15 text-rose-300"
+                    : currentItem.difficulty === "medium"
+                      ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+                      : "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                }`}
+              >
+                {currentItem.difficulty}
+              </span>
             </div>
 
-            <div
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-xs border ${
-                timer <= 5
-                  ? "bg-rose-50 text-rose-600 border-rose-200 animate-pulse"
-                  : "bg-[#F7F7F5] text-[#202124] border-[#E8E8E5]"
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>{timer}s</span>
+            <div className="flex items-center gap-2">
+              {streak > 1 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/40 px-2.5 py-0.5 font-mono text-[11px] text-amber-300">
+                  <Flame className="w-3 h-3" aria-hidden="true" />
+                  {streak} streak
+                </span>
+              )}
+
+              {playStyle === "survival" && (
+                <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-400/30" aria-label={`${lives} lives remaining`}>
+                  {[0, 1, 2].map((i) => (
+                    <Heart
+                      key={i}
+                      className={`w-3.5 h-3.5 ${
+                        i < lives
+                          ? "text-rose-400 fill-rose-400"
+                          : "text-white/20"
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-xs border ${
+                  timer <= 5
+                    ? "bg-rose-500/20 text-rose-300 border-rose-400/50 animate-pulse"
+                    : "bg-[#0D111C] text-[#BEF43E] border-[#2C334B]"
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{timer}s</span>
+              </div>
             </div>
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full h-1.5 bg-[#F0F0ED] rounded-full overflow-hidden">
+          <div className="w-full h-1.5 bg-[#0A0D16] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#6366F1] transition-all duration-300"
+              className="h-full bg-gradient-to-r from-[#818CF8] to-[#BEF43E] transition-[width] duration-300"
               style={{
-                width: `${((currentIndex + 1) / activeSession.length) * 100}%`,
+                width: `${((currentIndex + 1) / questions.length) * 100}%`,
               }}
             />
           </div>
 
-          {/* Question Title */}
-          <h2 className="text-lg sm:text-xl font-black text-[#202124] tracking-tight leading-snug">
-            {currentItem.question.question}
+          {/* Question Text */}
+          <h2 className="text-lg sm:text-xl font-extrabold text-white tracking-tight leading-snug">
+            {currentItem.question}
           </h2>
 
-          {/* 4 Answer Choice Buttons */}
+          {/* Answer Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
-            {currentItem.shuffledOptions.map((opt, optIdx) => {
+            {currentItem.options.map((opt, optIdx) => {
               const isSelected = selectedAnswer === optIdx;
-              const isCorrect = optIdx === currentItem.correctIdx;
+              const isCorrect = optIdx === currentItem.correctAnswer;
 
-              let btnStyle = "bg-[#F7F7F5] border-[#E8E8E5] text-[#202124] hover:bg-[#EEF2FF] hover:border-[#C7D2FE]";
+              let btnStyle =
+                "bg-[#1A2033] border-[#2C344E] text-[#F1F5F9] hover:border-[#BEF43E]/70 hover:bg-[#222940]";
 
               if (isAnswerSubmitted) {
                 if (isCorrect) {
-                  btnStyle = "bg-emerald-500 text-white border-emerald-600 shadow-sm";
+                  btnStyle =
+                    "bg-emerald-500/25 border-emerald-400 text-white shadow-[0_0_16px_rgba(34,197,94,0.22)]";
                 } else if (isSelected) {
-                  btnStyle = "bg-rose-500 text-white border-rose-600 shadow-sm";
+                  btnStyle = "bg-rose-500/25 border-rose-400 text-rose-100";
                 } else {
-                  btnStyle = "bg-[#F7F7F5] text-[#9CA3AF] border-[#E8E8E5] opacity-50";
+                  btnStyle = "bg-[#111524] border-[#242A3E] text-[#64748B] opacity-55";
                 }
               }
 
               return (
                 <button
                   key={optIdx}
+                  type="button"
                   disabled={isAnswerSubmitted}
-                  data-answer="" onClick={() => handleSubmitAnswer(optIdx)}
-                  className={`p-4 rounded-2xl border-2 text-sm font-bold text-left transition-all flex items-center justify-between cursor-pointer active:scale-98 ${btnStyle}`}
+                  data-answer=""
+                  onClick={() => handleSubmitAnswer(optIdx)}
+                  className={`p-4 rounded-2xl border-2 text-sm font-bold text-left transition-all flex items-center justify-between gap-2 cursor-pointer disabled:cursor-default ${btnStyle}`}
                 >
-                  <span>{opt}</span>
+                  <span className="leading-snug">{opt}</span>
                   {isAnswerSubmitted && isCorrect && (
-                    <CheckCircle2 className="w-4 h-4 text-white shrink-0 ml-2" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                   )}
                   {isAnswerSubmitted && isSelected && !isCorrect && (
-                    <XCircle className="w-4 h-4 text-white shrink-0 ml-2" />
+                    <XCircle className="w-4 h-4 text-rose-400 shrink-0" />
                   )}
                 </button>
               );
             })}
           </div>
 
-          {/* Explanation Box (Reveals after answer submission) */}
+          {/* Feedback / Explanation */}
           {isAnswerSubmitted && (
-            <div className="bg-[#EEF2FF] border border-[#C7D2FE] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
-              <div className="text-xs text-[#202124]">
-                <strong className="block text-sm font-bold text-[#6366F1] mb-1">
-                  {selectedAnswer === currentItem.correctIdx ? "Correct! 🎉" : "Incorrect! 💡"}
-                </strong>
-                <p>{currentItem.question.explanation}</p>
+            <div className="rounded-2xl border border-[#3B4463] bg-[#1A2136] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-[#E2E8F0] space-y-1">
+                <div className="flex items-center gap-1.5 font-extrabold text-sm">
+                  {selectedAnswer === currentItem.correctAnswer ? (
+                    <span className="text-emerald-400">Correct (+{xpMult} XP)</span>
+                  ) : selectedAnswer === -1 ? (
+                    <span className="text-rose-400">Time Expired</span>
+                  ) : (
+                    <span className="text-rose-400">Incorrect</span>
+                  )}
+                </div>
+                <p className="text-[#CBD5E1]">{currentItem.explanation}</p>
               </div>
 
               <button
+                type="button"
                 onClick={handleNextQuestion}
-                className="px-5 py-2.5 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all shrink-0 cursor-pointer self-end sm:self-auto"
+                className="px-5 py-2.5 rounded-xl bg-[#BEF43E] hover:bg-[#D0FC65] text-[#090B10] font-extrabold text-xs inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer self-end sm:self-auto"
               >
-                <span>{currentIndex + 1 === activeSession.length ? "Finish Quiz" : "Next"}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <span>
+                  {playStyle === "survival" && lives <= 0
+                    ? "View Results"
+                    : currentIndex + 1 === questions.length
+                      ? "Finish Quiz"
+                      : "Next"}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Final Results Modal */}
-      {isQuizCompleted && (
-        <div className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-4 animate-in zoom-in-95">
-          <div className="w-16 h-16 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5] flex items-center justify-center text-[#F97316] text-3xl">
+      {/* Results Summary */}
+      {!isLoadingQuestions && isQuizCompleted && (
+        <div className="w-full rounded-3xl border border-[#2C334B] bg-[#131726] p-6 sm:p-8 shadow-xl flex flex-col items-center text-center space-y-4">
+          <div className="w-16 h-16 rounded-2xl bg-[#BEF43E]/15 border border-[#BEF43E]/40 flex items-center justify-center text-[#BEF43E]">
             <Trophy className="w-8 h-8" />
           </div>
 
-          <h3 className="text-2xl font-black text-[#202124]">Quiz Completed!</h3>
-          <p className="text-xs text-[#6B7280]">
-            You scored {score} out of {activeSession.length} questions correctly.
+          <h3 className="text-2xl font-black text-white">
+            {playStyle === "survival" && lives <= 0
+              ? "Survival Run Ended"
+              : "Quiz Completed!"}
+          </h3>
+          <p className="text-xs text-[#94A3B8]">
+            You answered <strong className="text-white">{score}</strong> out of{" "}
+            <strong className="text-white">{totalShown}</strong> questions correctly on{" "}
+            <span className="uppercase font-bold text-[#BEF43E]">{difficulty}</span> difficulty.
           </p>
 
-          <div className="grid grid-cols-2 gap-3 w-full max-w-xs pt-2">
-            <div className="p-3 rounded-2xl bg-[#F7F7F5] border border-[#E8E8E5]">
-              <span className="text-[10px] font-bold uppercase text-[#6B7280]">Accuracy</span>
-              <div className="text-xl font-black text-[#202124]">{accuracy}%</div>
+          <div className="grid grid-cols-2 gap-3 w-full max-w-xs pt-1">
+            <div className="p-3 rounded-2xl bg-[#0E121E] border border-white/10">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#94A3B8]">
+                Accuracy
+              </span>
+              <div className="text-xl font-black text-white font-mono">{accuracy}%</div>
             </div>
-            <div className="p-3 rounded-2xl bg-[#F7F7F5] border border-[#E8E8E5]">
-              <span className="text-[10px] font-bold uppercase text-[#F97316]">XP Earned</span>
-              <div className="text-xl font-black text-[#F97316]">+{score * 10} XP</div>
+            <div className="p-3 rounded-2xl bg-[#0E121E] border border-white/10">
+              <span className="text-[10px] font-mono font-bold uppercase text-[#BEF43E]">
+                XP Earned
+              </span>
+              <div className="text-xl font-black text-[#BEF43E] font-mono">
+                +{score * xpMult} XP
+              </div>
             </div>
           </div>
 
           <button
-            onClick={() => startQuiz()}
-            className="px-6 py-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs shadow-md transition-all flex items-center gap-2 cursor-pointer"
+            type="button"
+            onClick={() => void loadQuizSet(difficulty, category, questionCount, playStyle)}
+            className="px-6 py-3 rounded-xl bg-[#BEF43E] hover:bg-[#D0FC65] text-[#090B10] font-extrabold text-xs inline-flex items-center gap-2 cursor-pointer transition-colors"
           >
-            <RotateCcw className="w-4 h-4" />
-            <span>Retake Quiz</span>
+            <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            <span>Play New Set</span>
           </button>
         </div>
       )}
+
+      {/* Open Trivia DB Source & License Footer Note */}
+      <div className="flex items-center justify-center gap-2 text-[11px] font-mono text-[#64748B]">
+        <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>
+          {sourceLabel === "opentdb"
+            ? "Live questions powered by Open Trivia DB (CC BY-SA 4.0)"
+            : "Offline GK pool active · Powered by Open Trivia DB (CC BY-SA 4.0)"}
+        </span>
+      </div>
     </div>
   );
 }

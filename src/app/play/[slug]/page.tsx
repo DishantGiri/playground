@@ -120,6 +120,15 @@ const FALLBACK_ACTIVITIES: Record<
     estimatedTime: "2 min",
     rating: 4.8,
   },
+  "random-wheel": {
+    title: "Bizarre Dilemmas & Random Wheel",
+    description: "Spin the interactive challenge wheel with preset party decks or custom slices.",
+    category: "FUN",
+    difficulty: "EASY",
+    points: 25,
+    estimatedTime: "2 min",
+    rating: 4.8,
+  },
 };
 
 export default async function PlayPage({ params }: PageProps) {
