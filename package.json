@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "db:init": "tsx scripts/ensure-db.ts",
+    "db:clean": "tsx scripts/clean-db.ts",
     "seed": "tsx prisma/seed.ts",
     "test": "tsx --test tests/**/*.test.ts"
   },
