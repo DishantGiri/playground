@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { calculateLevel } from "@/lib/gamification";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -80,10 +80,44 @@ export async function GET(req: NextRequest) {
       recentGames: user.gameResults,
       recentQuizzes: user.quizResults,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Profile fetch error:", error);
     return NextResponse.json(
       { error: "Failed to fetch profile" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const rawImage = typeof body.image === "string" ? body.image.trim() : "";
+    const isAllowedSvg = /^\/svg\/(?:boys|girls)\/[A-Za-z0-9_-]+\.svg$/.test(rawImage);
+
+    if (!isAllowedSvg) {
+      return NextResponse.json(
+        { error: "Invalid profile avatar selection." },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: session.user.id },
+      data: { image: rawImage },
+      select: { id: true, name: true, email: true, image: true },
+    });
+
+    return NextResponse.json({ success: true, user: updated });
+  } catch (error) {
+    console.error("Profile avatar update error:", error);
+    return NextResponse.json(
+      { error: "Failed to update profile avatar" },
       { status: 500 }
     );
   }

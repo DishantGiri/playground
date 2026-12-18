@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { getSeededAvatarOption } from "@/lib/playerIdentity";
 
 export type AvatarRingVariant = "default" | "gold" | "silver" | "bronze" | "lime";
 
@@ -43,7 +44,8 @@ export function PlayerAvatar({
   className = "",
 }: PlayerAvatarProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showImage = Boolean(image && failedSrc !== image);
+  const resolvedSrc = image || getSeededAvatarOption(name).src;
+  const showImage = Boolean(resolvedSrc && failedSrc !== resolvedSrc);
 
   return (
     <div
@@ -52,10 +54,10 @@ export function PlayerAvatar({
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={image as string}
+          src={resolvedSrc}
           alt={name}
-          onError={() => setFailedSrc(image || null)}
-          className="w-full h-full object-cover"
+          onError={() => setFailedSrc(resolvedSrc)}
+          className="w-full h-full object-contain p-0.5"
         />
       ) : (
         <span className="tracking-tight text-white/95">{getInitials(name)}</span>

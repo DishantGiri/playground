@@ -45,12 +45,12 @@ export function Navbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [isSurprising, setIsSurprising] = useState(false);
   const [playerName, setPlayerName] = useState("Guest");
-  const [playerAvatar, setPlayerAvatar] = useState("fox");
+  const [playerAvatar, setPlayerAvatar] = useState("ace");
   const [liveXp, setLiveXp] = useState<number | null>(null);
   const [liveLevel, setLiveLevel] = useState<number | null>(null);
 
   useEffect(() => {
-    const t = setTimeout(() => {
+    const syncProfile = () => {
       const saved = getSavedPlayerName();
       if (saved) {
         setPlayerName(saved);
@@ -58,8 +58,13 @@ export function Navbar() {
         setPlayerName(session.user.name.split(" ")[0]);
       }
       setPlayerAvatar(getSavedAvatar());
-    }, 0);
-    return () => clearTimeout(t);
+    };
+    const t = setTimeout(syncProfile, 0);
+    window.addEventListener("bored-profile-updated", syncProfile);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("bored-profile-updated", syncProfile);
+    };
   }, [session?.user?.name]);
 
   useEffect(() => {
@@ -225,7 +230,12 @@ export function Navbar() {
                 }}
                 className="min-h-[44px] pl-1.5 pr-3 py-1 rounded-xl bg-[#181B23] hover:bg-[#20232C] border border-[#2C303A] flex items-center gap-2 transition-colors cursor-pointer"
               >
-                <PlayerAvatar avatarId={playerAvatar} name={playerName} size="xs" />
+                <PlayerAvatar
+                  avatarId={playerAvatar}
+                  image={user?.image}
+                  name={playerName}
+                  size="xs"
+                />
                 <span className="text-xs font-display font-semibold text-white max-w-[84px] truncate">
                   {status === "authenticated" && user?.name
                     ? user.name.split(" ")[0]

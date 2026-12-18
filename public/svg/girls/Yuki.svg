@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Yuki, animated gamer"><style>
+.head{transform-origin:100px 110px;animation:bop 2s ease-in-out infinite}
+@keyframes bop{0%,100%{transform:translateY(5px) rotate(4deg)}25%,75%{transform:translateY(-5px)}50%{transform:translateY(5px) rotate(-4deg)}}
+.gaze{animation:look 2.4s ease-in-out infinite}
+@keyframes look{25%{transform:translateX(3px)}75%{transform:translateX(-3px)}}
+.blink,.wink{transform-origin:100px 109px;animation:blink 2.4s linear infinite}
+.wink{animation-name:wink}
+@keyframes blink{20%,30%{transform:scaleY(1)}25%{transform:scaleY(.07)}}
+@keyframes wink{64%,86%{transform:scaleY(1)}69%,81%{transform:scaleY(.07)}}
+.pop{transform-origin:100px 143px;animation:pop 1.0s ease-in-out infinite}
+@keyframes pop{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.36)}}
+g[class]{animation-delay:-3.1s}
+@media(prefers-reduced-motion:reduce){g[class]{animation:none!important}}
+</style><g stroke="#211732" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><g class="head"><path d="M26 145Q34 129 29 85C30 2 171 0 172 86Q166 140 182 156Q164 184 102 161Q38 184 18 157Z" fill="#36305f" stroke-width="5"/><ellipse cx="34" cy="117" rx="14" ry="17" fill="#ffe0b9" stroke-width="5"/><g transform="translate(200 0) scale(-1 1)"><ellipse cx="34" cy="117" rx="14" ry="17" fill="#ffe0b9" stroke-width="5"/></g><path d="M34 92C34 39 166 33 166 94L166 122C166 195 34 195 34 122Z" fill="#ffe0b9" stroke-width="5"/><ellipse cx="53" cy="132" rx="11" ry="5" fill="#fa766f" stroke-width="0"/><g transform="translate(200 0) scale(-1 1)"><ellipse cx="53" cy="132" rx="11" ry="5" fill="#fa766f" stroke-width="0"/></g><path d="M30 99Q21 24 102 29Q174 22 170 97L146 75H111L104 59L99 75H52Z" fill="#36305f" stroke-width="5"/><path d="M62 53Q72 43 91 42" stroke="white" opacity=".32" stroke-width="7"/><path d="M138 52L155 65M146 46L162 58" fill="none" stroke-width="8"/><path d="M138 52L155 65M146 46L162 58" stroke="#89dbff" stroke-width="4"/><g class="blink"><ellipse cx="71" cy="109" rx="21" ry="22" fill="white" stroke-width="4"/><g class="gaze"><ellipse cx="74" cy="111" rx="12" ry="12" fill="#211732" stroke-width="0"/><ellipse cx="70" cy="106" rx="4" ry="4" fill="white" stroke-width="0"/></g></g><g class="blink"><ellipse cx="129" cy="109" rx="21" ry="22" fill="white" stroke-width="4"/><g class="gaze"><ellipse cx="126" cy="111" rx="12" ry="12" fill="#211732" stroke-width="0"/><ellipse cx="122" cy="106" rx="4" ry="4" fill="white" stroke-width="0"/></g></g><ellipse cx="70" cy="110" rx="26" ry="26" fill="none" stroke-width="5"/><g transform="translate(200 0) scale(-1 1)"><ellipse cx="70" cy="110" rx="26" ry="26" fill="none" stroke-width="5"/></g><path d="M96 108H104" fill="none" stroke-width="5"/><path d="M80 140Q95 152 108 138Q112 148 121 137" fill="none" stroke-width="5"/><path d="M80 139L83 134" fill="none" stroke-width="4"/></g></g></svg>

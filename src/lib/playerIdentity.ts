@@ -3,24 +3,69 @@
 export interface AvatarOption {
   id: string;
   label: string;
+  group: "boys" | "girls";
+  src: string;
   bg: string;
   ring: string;
   fg: string;
 }
 
 export const AVATAR_OPTIONS: AvatarOption[] = [
-  { id: "fox", label: "Vulpix", bg: "#1E293B", ring: "#A3E635", fg: "#A3E635" },
-  { id: "bolt", label: "Spark", bg: "#1E1B4B", ring: "#818CF8", fg: "#818CF8" },
-  { id: "crown", label: "Monarch", bg: "#272014", ring: "#FBBF24", fg: "#FBBF24" },
-  { id: "rocket", label: "Nova", bg: "#162A24", ring: "#22C55E", fg: "#22C55E" },
-  { id: "ghost", label: "Phantom", bg: "#261A2E", ring: "#C084FC", fg: "#C084FC" },
-  { id: "dragon", label: "Draco", bg: "#2C161B", ring: "#F87171", fg: "#F87171" },
-  { id: "prism", label: "Prism", bg: "#14262E", ring: "#38BDF8", fg: "#38BDF8" },
-  { id: "cyber", label: "Cyber", bg: "#222619", ring: "#BEF264", fg: "#BEF264" },
+  // Boys
+  { id: "ace", label: "Ace", group: "boys", src: "/svg/boys/Ace.svg", bg: "#181C28", ring: "#F5C73B", fg: "#F5C73B" },
+  { id: "dex", label: "Dex", group: "boys", src: "/svg/boys/Dex.svg", bg: "#191E29", ring: "#38BDF8", fg: "#38BDF8" },
+  { id: "finn", label: "Finn", group: "boys", src: "/svg/boys/Finn.svg", bg: "#172322", ring: "#34D399", fg: "#34D399" },
+  { id: "pip", label: "Pip", group: "boys", src: "/svg/boys/Pip.svg", bg: "#1F2318", ring: "#B8F13B", fg: "#B8F13B" },
+  { id: "rio", label: "Rio", group: "boys", src: "/svg/boys/Rio.svg", bg: "#261B1D", ring: "#FB923C", fg: "#FB923C" },
+  { id: "zig", label: "Zig", group: "boys", src: "/svg/boys/Zig.svg", bg: "#1E1B30", ring: "#818CF8", fg: "#818CF8" },
+  // Girls
+  { id: "kiki", label: "Kiki", group: "girls", src: "/svg/girls/Kiki.svg", bg: "#26192B", ring: "#F472B6", fg: "#F472B6" },
+  { id: "lulu", label: "Lulu", group: "girls", src: "/svg/girls/Lulu.svg", bg: "#18232E", ring: "#22D3EE", fg: "#22D3EE" },
+  { id: "mimi", label: "Mimi", group: "girls", src: "/svg/girls/Mimi.svg", bg: "#281B22", ring: "#FB7185", fg: "#FB7185" },
+  { id: "nova", label: "Nova", group: "girls", src: "/svg/girls/Nova.svg", bg: "#281721", ring: "#EF506E", fg: "#EF506E" },
+  { id: "yuki", label: "Yuki", group: "girls", src: "/svg/girls/Yuki.svg", bg: "#1E1B2E", ring: "#A78BFA", fg: "#A78BFA" },
+  { id: "zuzu", label: "Zuzu", group: "girls", src: "/svg/girls/Zuzu.svg", bg: "#192622", ring: "#B8F13B", fg: "#B8F13B" },
 ];
 
-export function getAvatarOption(id?: string): AvatarOption {
-  return AVATAR_OPTIONS.find((a) => a.id === id) || AVATAR_OPTIONS[0];
+const LEGACY_AVATAR_MAP: Record<string, string> = {
+  fox: "ace",
+  bolt: "nova",
+  crown: "zig",
+  rocket: "rio",
+  ghost: "yuki",
+  dragon: "dex",
+  prism: "lulu",
+  cyber: "pip",
+};
+
+export function normalizeAvatarId(id?: string | null): string {
+  if (!id) return "ace";
+  const lower = id.trim().toLowerCase();
+  if (lower.startsWith("/svg/")) {
+    const found = AVATAR_OPTIONS.find((a) => a.src.toLowerCase() === lower);
+    if (found) return found.id;
+  }
+  const mapped = LEGACY_AVATAR_MAP[lower] || lower;
+  return AVATAR_OPTIONS.some((a) => a.id === mapped) ? mapped : "ace";
+}
+
+export function getAvatarOption(id?: string | null): AvatarOption {
+  const norm = normalizeAvatarId(id);
+  return AVATAR_OPTIONS.find((a) => a.id === norm) || AVATAR_OPTIONS[0];
+}
+
+export function getSeededAvatarOption(seed?: string | null): AvatarOption {
+  if (!seed) return AVATAR_OPTIONS[0];
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return AVATAR_OPTIONS[hash % AVATAR_OPTIONS.length];
+}
+
+export function isValidAvatarSvgPath(src?: string | null): boolean {
+  if (!src) return false;
+  return AVATAR_OPTIONS.some((a) => a.src === src);
 }
 
 const CLIENT_ID_KEY = "bored_tab_client_id";
@@ -68,19 +113,20 @@ export function savePlayerName(name: string): void {
 }
 
 export function getSavedAvatar(): string {
-  if (typeof window === "undefined") return "fox";
+  if (typeof window === "undefined") return "ace";
   try {
     const val = localStorage.getItem(PLAYER_AVATAR_KEY);
-    return val && AVATAR_OPTIONS.some((a) => a.id === val) ? val : "fox";
+    return normalizeAvatarId(val);
   } catch {
-    return "fox";
+    return "ace";
   }
 }
 
 export function saveAvatar(avatarId: string): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(PLAYER_AVATAR_KEY, avatarId);
+    localStorage.setItem(PLAYER_AVATAR_KEY, normalizeAvatarId(avatarId));
+    window.dispatchEvent(new Event("bored-profile-updated"));
   } catch {
     // ignore
   }

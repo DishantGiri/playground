@@ -7,6 +7,7 @@ import { sound } from "@/lib/audio";
 import { usePerformanceMode, type PerformanceModePreference } from "@/lib/performanceMode";
 import {
   AVATAR_OPTIONS,
+  getAvatarOption,
   getSavedAvatar,
   getSavedPlayerName,
   saveAvatar,
@@ -56,6 +57,12 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
     sound.playClick();
     if (nickname.trim()) savePlayerName(nickname.trim());
     saveAvatar(avatar);
+    const chosen = getAvatarOption(avatar);
+    void fetch("/api/user/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: chosen.src }),
+    }).catch(() => {});
     onProfileChange?.(nickname.trim() || getSavedPlayerName() || "Player", avatar);
     onClose();
   };
@@ -76,7 +83,7 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[20px] bg-[#171B24] border border-[#2A3140] p-6 space-y-5 shadow-2xl"
+            className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-[20px] bg-[#171B24] border border-[#2A3140] p-6 space-y-5 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h2 id="settings-dialog-title" className="font-display text-xl font-bold text-[#F8FAFC]">
@@ -116,7 +123,7 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
                   Player Avatar
                 </label>
-                <div className="grid grid-cols-4 gap-2">
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                   {AVATAR_OPTIONS.map((opt) => {
                     const selected = avatar === opt.id;
                     return (
@@ -127,14 +134,14 @@ export function SettingsDialog({ isOpen, onClose, onProfileChange }: SettingsDia
                           sound.playClick();
                           setAvatar(opt.id);
                         }}
-                        className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 cursor-pointer transition-all btn-tactile ${
+                        className={`p-1.5 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition-all btn-tactile ${
                           selected
                             ? "bg-[#202632] border-[#A3E635]"
                             : "bg-[#10131A] border-[#2A3140] hover:border-[#3B4459]"
                         }`}
                       >
                         <PlayerAvatar avatarId={opt.id} size="sm" />
-                        <span className="text-[11px] font-medium text-[#94A3B8]">{opt.label}</span>
+                        <span className="text-[10px] font-medium text-[#94A3B8]">{opt.label}</span>
                       </button>
                     );
                   })}

@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import {
-  User as UserIcon,
   Flame,
   Gamepad2,
   HelpCircle,
@@ -16,34 +15,128 @@ import {
 import { formatNumber } from "@/lib/utils";
 import { getActivityIcon } from "@/lib/icons";
 import { GameButton } from "@/components/ui/GameButton";
+import { PlayerAvatar } from "@/components/ui/PlayerAvatar";
+import {
+  AVATAR_OPTIONS,
+  getAvatarOption,
+  getSavedAvatar,
+  normalizeAvatarId,
+  saveAvatar,
+} from "@/lib/playerIdentity";
+import { sound } from "@/lib/audio";
+
+interface ProfileUser {
+  id: string;
+  name: string;
+  email: string;
+  image: string | null;
+  role: string;
+  points: number;
+  streak: number;
+  createdAt: string;
+}
+
+interface ProfileAchievement {
+  id: string;
+  title: string;
+  description: string;
+  xpReward: number;
+  unlocked: boolean;
+}
+
+interface ProfileRecentGame {
+  id: string;
+  score: number;
+  createdAt: string;
+  activity: {
+    slug: string;
+    title: string;
+  };
+}
+
+interface ProfileResponse {
+  user: ProfileUser;
+  levelDetails: {
+    level: number;
+    progressPercent: number;
+    xpUntilNextLevel: number;
+  };
+  stats: {
+    gamesPlayed: number;
+    quizzesTaken: number;
+    totalCompleted: number;
+  };
+  achievements: ProfileAchievement[];
+  recentGames: ProfileRecentGame[];
+}
 
 export default function ProfilePage() {
   const { status } = useSession();
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedAvatar, setSelectedAvatar] = useState<string>(() => getSavedAvatar());
+  const [savingAvatar, setSavingAvatar] = useState(false);
 
-  useEffect(() => {
+  const handleSelectAvatar = async (id: string) => {
+    sound.playClick();
+    setSelectedAvatar(id);
+    saveAvatar(id);
+    const chosen = getAvatarOption(id);
+
     if (status === "authenticated") {
-      fetchProfile();
-    } else if (status === "unauthenticated") {
-      setLoading(false);
-    }
-  }, [status]);
-
-  const fetchProfile = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch("/api/user/profile");
-      if (res.ok) {
-        const json = await res.json();
-        setProfile(json);
+      setSavingAvatar(true);
+      try {
+        const res = await fetch("/api/user/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: chosen.src }),
+        });
+        if (res.ok) {
+          setProfile((prev) =>
+            prev ? { ...prev, user: { ...prev.user, image: chosen.src } } : prev
+          );
+        }
+      } catch {} finally {
+        setSavingAvatar(false);
       }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      queueMicrotask(() => setLoading(false));
+      return;
+    }
+    if (status !== "authenticated") return;
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        queueMicrotask(() => {
+          if (!cancelled) setLoading(true);
+        });
+        const res = await fetch("/api/user/profile");
+        if (res.ok && !cancelled) {
+          const json = (await res.json()) as ProfileResponse;
+          setProfile(json);
+          if (json?.user?.image) {
+            const norm = normalizeAvatarId(json.user.image);
+            setSelectedAvatar(norm);
+            saveAvatar(norm);
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
 
   if (status === "loading" || loading) {
     return (
@@ -56,14 +149,42 @@ export default function ProfilePage() {
 
   if (status === "unauthenticated" || !profile) {
     return (
-      <div className="max-w-md mx-auto my-16 p-7 rounded-[20px] bg-[#171B24] border border-[#2A3140] text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-[#202632] border border-[#2A3140] flex items-center justify-center text-[#A3E635]">
-          <UserIcon className="w-7 h-7" />
+      <div className="max-w-lg mx-auto my-12 p-6 sm:p-7 rounded-[20px] bg-[#171B24] border border-[#2A3140] text-center space-y-5">
+        <div className="flex flex-col items-center gap-2">
+          <PlayerAvatar avatarId={selectedAvatar} size="xl" activeTurn />
+          <span className="text-[11px] font-semibold text-[#A3E635]">
+            {getAvatarOption(selectedAvatar).label} Avatar Selected
+          </span>
         </div>
-        <h2 className="font-display text-2xl font-bold text-[#F8FAFC]">Player Profile</h2>
-        <p className="text-xs text-[#94A3B8]">
-          Sign in or create an account to save XP, unlock achievements, and track your rank.
-        </p>
+
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">Player Profile</h1>
+          <p className="text-xs text-[#94A3B8]">
+            Pick your animated SVG gamer avatar below, or sign in to save XP and leaderboard rank.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 text-left">
+          {AVATAR_OPTIONS.map((opt) => {
+            const active = selectedAvatar === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => void handleSelectAvatar(opt.id)}
+                className={`p-1.5 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition-all ${
+                  active
+                    ? "bg-[#202632] border-[#A3E635]"
+                    : "bg-[#10131A] border-[#2A3140] hover:border-[#3B4459]"
+                }`}
+              >
+                <PlayerAvatar avatarId={opt.id} size="sm" />
+                <span className="text-[10px] font-medium text-[#94A3B8]">{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="pt-2 flex gap-3">
           <Link href="/login" className="flex-1">
             <GameButton variant="surface" fullWidth>
@@ -81,49 +202,89 @@ export default function ProfilePage() {
   }
 
   const { user, levelDetails, stats, achievements, recentGames } = profile;
+  const activeAvatarSrc = user.image || getAvatarOption(selectedAvatar).src;
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 w-full space-y-6">
       {/* Header Card */}
-      <div className="p-6 rounded-2xl bg-[#171B24] border border-[#2A3140] flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
-        <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
-          <div className="w-16 h-16 rounded-2xl bg-[#202632] border border-[#A3E635]/50 flex items-center justify-center font-display text-xl font-bold text-[#A3E635]">
-            {user.name?.slice(0, 2).toUpperCase() || "PL"}
-          </div>
-          <div>
-            <div className="flex items-center justify-center sm:justify-start gap-2">
-              <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">{user.name}</h1>
-              <span className="text-[10px] font-mono font-bold text-[#818CF8] bg-[#818CF8]/15 px-2 py-0.5 rounded border border-[#818CF8]/30">
-                {user.role}
-              </span>
+      <div className="p-6 rounded-2xl bg-[#171B24] border border-[#2A3140] space-y-5">
+        <div className="flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
+          <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+            <PlayerAvatar
+              avatarId={selectedAvatar}
+              image={activeAvatarSrc}
+              name={user.name}
+              size="xl"
+              activeTurn
+            />
+            <div>
+              <div className="flex items-center justify-center sm:justify-start gap-2">
+                <h1 className="font-display text-2xl font-bold text-[#F8FAFC]">{user.name}</h1>
+                <span className="text-[10px] font-mono font-bold text-[#818CF8] bg-[#818CF8]/15 px-2 py-0.5 rounded border border-[#818CF8]/30">
+                  {user.role}
+                </span>
+              </div>
+              <p className="text-xs text-[#94A3B8] mt-0.5">{user.email}</p>
+              <div className="flex items-center justify-center sm:justify-start gap-3 mt-2.5 text-xs">
+                <span className="flex items-center gap-1 font-mono font-bold text-[#A3E635] bg-[#A3E635]/12 px-2.5 py-1 rounded-lg border border-[#A3E635]/30">
+                  <Flame className="w-3.5 h-3.5" />
+                  {user.streak}d Streak
+                </span>
+                <span className="text-[#94A3B8]">
+                  Joined {new Date(user.createdAt).toLocaleDateString()}
+                </span>
+              </div>
             </div>
-            <p className="text-xs text-[#94A3B8] mt-0.5">{user.email}</p>
-            <div className="flex items-center justify-center sm:justify-start gap-3 mt-2.5 text-xs">
-              <span className="flex items-center gap-1 font-mono font-bold text-[#A3E635] bg-[#A3E635]/12 px-2.5 py-1 rounded-lg border border-[#A3E635]/30">
-                <Flame className="w-3.5 h-3.5" />
-                {user.streak}d Streak
-              </span>
-              <span className="text-[#94A3B8]">
-                Joined {new Date(user.createdAt).toLocaleDateString()}
-              </span>
-            </div>
           </div>
-        </div>
 
-        {/* XP Gauge */}
-        <div className="w-full md:w-72 p-4 rounded-xl bg-[#10131A] border border-[#2A3140] space-y-2.5">
-          <div className="flex items-center justify-between text-xs font-mono font-bold">
-            <span className="text-[#818CF8]">Level {levelDetails.level}</span>
-            <span className="text-[#A3E635]">{formatNumber(user.points)} XP</span>
-          </div>
-          <div className="w-full bg-[#202632] rounded-full h-2.5 overflow-hidden">
-            <div
+          {/* XP Gauge */}
+          <div className="w-full md:w-72 p-4 rounded-xl bg-[#10131A] border border-[#2A3140] space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-mono font-bold">
+              <span className="text-[#818CF8]">Level {levelDetails.level}</span>
+              <span className="text-[#A3E635]">{formatNumber(user.points)} XP</span>
+            </div>
+            <div className="w-full bg-[#202632] rounded-full h-2.5 overflow-hidden">
+              <div
               className="bg-[#A3E635] h-full rounded-full transition-all duration-500"
               style={{ width: `${levelDetails.progressPercent}%` }}
             />
           </div>
           <div className="text-[11px] text-[#94A3B8] text-right font-mono">
             {levelDetails.xpUntilNextLevel} XP to Level {levelDetails.level + 1}
+          </div>
+        </div>
+        </div>
+
+        {/* Profile Avatar Picker */}
+        <div className="pt-4 border-t border-[#2A3140] space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+              Profile Avatar
+            </span>
+            <span className="text-[11px] font-mono text-[#A3E635]">
+              {savingAvatar ? "Saving..." : getAvatarOption(selectedAvatar).label}
+            </span>
+          </div>
+          <div className="grid grid-cols-6 sm:grid-cols-12 gap-2">
+            {AVATAR_OPTIONS.map((opt) => {
+              const active = selectedAvatar === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => void handleSelectAvatar(opt.id)}
+                  title={opt.label}
+                  className={`p-1.5 rounded-xl border flex flex-col items-center gap-1 cursor-pointer transition-all ${
+                    active
+                      ? "bg-[#202632] border-[#A3E635]"
+                      : "bg-[#10131A] border-[#2A3140] hover:border-[#3B4459]"
+                  }`}
+                >
+                  <PlayerAvatar avatarId={opt.id} size="xs" />
+                  <span className="text-[10px] font-medium text-[#94A3B8]">{opt.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -154,12 +315,12 @@ export default function ProfilePage() {
         <div className="flex items-center justify-between">
           <h2 className="font-display text-lg font-bold text-[#F8FAFC]">Achievements</h2>
           <span className="text-xs font-mono font-bold text-[#A3E635] bg-[#A3E635]/12 px-2.5 py-1 rounded-lg border border-[#A3E635]/30">
-            {achievements.filter((a: any) => a.unlocked).length}/{achievements.length}
+            {achievements.filter((a) => a.unlocked).length}/{achievements.length}
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-          {achievements.map((ach: any) => (
+          {achievements.map((ach) => (
             <div
               key={ach.id}
               className={`p-3.5 rounded-xl border flex flex-col items-center text-center ${
@@ -194,7 +355,7 @@ export default function ProfilePage() {
           <p className="text-xs text-[#94A3B8] py-2">No recent games recorded yet.</p>
         ) : (
           <div className="space-y-2">
-            {recentGames.map((rg: any) => (
+            {recentGames.map((rg) => (
               <div
                 key={rg.id}
                 className="p-3 rounded-xl bg-[#10131A] border border-[#2A3140] flex items-center justify-between text-xs"
