@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { prisma } from "../src/lib/prisma";
 import { ensureDatabaseExists } from "../src/lib/ensureDatabase";
-import { QUIZ_CATALOG } from "../src/lib/dynamicQuizzes";
+import { QUIZ_CATALOG } from "../src/lib/quizCatalog";
 import { syncImplementedArcadeGamesToDb } from "../src/lib/syncArcadeCatalog";
 
 // ==========================================
