@@ -10,6 +10,7 @@ import { MatchParticles } from "./MatchParticles";
 export interface MemoryCardProps {
   index: number;
   iconKey: string;
+  image?: string;
   label?: string;
   flipped: boolean;
   matched: boolean;
@@ -28,6 +29,7 @@ export interface MemoryCardProps {
 export function MemoryCard({
   index,
   iconKey,
+  image,
   label,
   flipped,
   matched,
@@ -90,6 +92,7 @@ export function MemoryCard({
         <CardBack interactive={canClick} theme={theme} />
         <CardFront
           iconKey={iconKey}
+          image={image}
           label={label}
           matched={matched}
           matchedBy={matchedBy}

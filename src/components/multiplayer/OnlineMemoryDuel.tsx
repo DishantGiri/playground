@@ -146,6 +146,7 @@ export function OnlineMemoryDuel({
     return (state?.cards ?? []).map((c) => ({
       id: c.id,
       iconKey: c.iconKey,
+      image: c.image,
       name: c.iconKey,
       matched: c.matched,
       matchedBy: c.matchedBy,

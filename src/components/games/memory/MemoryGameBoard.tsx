@@ -7,6 +7,7 @@ import { MemoryCard } from "./MemoryCard";
 export interface MemoryBoardCard {
   id: string | number;
   iconKey: string;
+  image?: string;
   name?: string;
   matched: boolean;
   matchedBy?: 1 | 2;
@@ -99,6 +100,7 @@ export function MemoryGameBoard({
               key={card.id}
               index={idx}
               iconKey={card.iconKey}
+              image={card.image}
               label={card.name || card.iconKey}
               flipped={isFlipped}
               matched={card.matched}
