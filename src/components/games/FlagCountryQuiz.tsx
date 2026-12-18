@@ -1,20 +1,19 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import confetti from "canvas-confetti";
 import {
-  Trophy,
   RotateCcw,
-  Sparkles,
   Flag,
   Globe,
   CheckCircle2,
   XCircle,
-  Clock,
   ArrowRight,
   Flame,
+  Sparkles,
 } from "lucide-react";
 import { sound } from "@/lib/audio";
+import { createRunResultId, submitGameResultOnce } from "@/lib/submitGameResult";
 
 interface Props {
   activitySlug?: string;
@@ -25,80 +24,134 @@ interface CountryData {
   code: string;
   capital: string;
   continent: string;
-  emoji: string;
+  flagUrl: string;
 }
 
-const COUNTRIES: CountryData[] = [
-  { name: "Japan", code: "JP", capital: "Tokyo", continent: "Asia", emoji: "🇯🇵" },
-  { name: "France", code: "FR", capital: "Paris", continent: "Europe", emoji: "🇫🇷" },
-  { name: "Brazil", code: "BR", capital: "Brasília", continent: "South America", emoji: "🇧🇷" },
-  { name: "Canada", code: "CA", capital: "Ottawa", continent: "North America", emoji: "🇨🇦" },
-  { name: "Australia", code: "AU", capital: "Canberra", continent: "Oceania", emoji: "🇦🇺" },
-  { name: "Germany", code: "DE", capital: "Berlin", continent: "Europe", emoji: "🇩🇪" },
-  { name: "Italy", code: "IT", capital: "Rome", continent: "Europe", emoji: "🇮🇹" },
-  { name: "United Kingdom", code: "GB", capital: "London", continent: "Europe", emoji: "🇬🇧" },
-  { name: "United States", code: "US", capital: "Washington, D.C.", continent: "North America", emoji: "🇺🇸" },
-  { name: "India", code: "IN", capital: "New Delhi", continent: "Asia", emoji: "🇮🇳" },
-  { name: "South Korea", code: "KR", capital: "Seoul", continent: "Asia", emoji: "🇰🇷" },
-  { name: "Spain", code: "ES", capital: "Madrid", continent: "Europe", emoji: "🇪🇸" },
-  { name: "Mexico", code: "MX", capital: "Mexico City", continent: "North America", emoji: "🇲🇽" },
-  { name: "Egypt", code: "EG", capital: "Cairo", continent: "Africa", emoji: "🇪🇬" },
-  { name: "Argentina", code: "AR", capital: "Buenos Aires", continent: "South America", emoji: "🇦🇷" },
-  { name: "Nepal", code: "NP", capital: "Kathmandu", continent: "Asia", emoji: "🇳🇵" },
-];
+function toFlagEmoji(code: string): string {
+  const upper = code.toUpperCase();
+  if (upper.length !== 2) return "🏳️";
+  return String.fromCodePoint(
+    127397 + upper.charCodeAt(0),
+    127397 + upper.charCodeAt(1)
+  );
+}
+
+/**
+ * Dynamically builds initial fallback list using the standard browser/Node
+ * `Intl.DisplayNames` ISO-3166 region library while live `/api/countries` loads.
+ */
+function buildInitialIsoCountries(): CountryData[] {
+  const regionNames =
+    typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function"
+      ? new Intl.DisplayNames(["en"], { type: "region" })
+      : null;
+  const codes = [
+    "JP", "FR", "BR", "CA", "AU", "DE", "IT", "GB", "US", "IN",
+    "KR", "ES", "MX", "EG", "AR", "NP", "NO", "SE", "PT", "CL",
+  ];
+  return codes.map((code) => ({
+    name: regionNames?.of(code) ?? code,
+    code,
+    capital: "Capital City",
+    continent: "World",
+    flagUrl: `https://flagcdn.com/${code.toLowerCase()}.svg`,
+  }));
+}
+
+const INITIAL_ISO_POOL: CountryData[] = buildInitialIsoCountries();
 
 type GameMode = "flag-to-country" | "country-to-flag";
 
 export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
+  const [countriesPool, setCountriesPool] = useState<CountryData[]>(INITIAL_ISO_POOL);
+  const [apiSource, setApiSource] = useState<"restcountries" | "intl">("intl");
   const [mode, setMode] = useState<GameMode>("flag-to-country");
-  const [currentCountry, setCurrentCountry] = useState<CountryData>(COUNTRIES[0]);
-  const [options, setOptions] = useState<CountryData[]>([]);
+  const [currentCountry, setCurrentCountry] = useState<CountryData>(INITIAL_ISO_POOL[0]);
+  const [options, setOptions] = useState<CountryData[]>(() => INITIAL_ISO_POOL.slice(0, 4));
   const [selectedOption, setSelectedOption] = useState<CountryData | null>(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
   const [questionNumber, setQuestionNumber] = useState(1);
   const [gameOver, setGameOver] = useState(false);
+  const [earnedXp, setEarnedXp] = useState<number | null>(null);
+  const submittedRunRef = useRef(false);
 
   const TOTAL_QUESTIONS = 10;
 
-  // Generate new question
+  // Hydrate full live countries bank from REST Countries API
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/countries", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            countries?: Array<{
+              name: string;
+              code: string;
+              capital?: string;
+              region?: string;
+              flagUrl?: string;
+            }>;
+            source?: "restcountries" | "intl";
+          } | null
+        ) => {
+          if (cancelled || !data?.countries || data.countries.length < 8) return;
+          const mapped: CountryData[] = data.countries.map((c) => ({
+            name: c.name,
+            code: c.code,
+            capital: c.capital || "N/A",
+            continent: c.region || "World",
+            flagUrl: c.flagUrl || `https://flagcdn.com/${c.code.toLowerCase()}.svg`,
+          }));
+          setCountriesPool(mapped);
+          setApiSource(data.source ?? "restcountries");
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const pickQuestionFromPool = useCallback((pool: CountryData[]) => {
+    const source = pool.length >= 4 ? pool : INITIAL_ISO_POOL;
+    const target = source[Math.floor(Math.random() * source.length)];
+    const distractors = source
+      .filter((c) => c.code !== target.code)
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 3);
+    const allOptions = [target, ...distractors].sort(() => Math.random() - 0.5);
+    setCurrentCountry(target);
+    setOptions(allOptions);
+  }, []);
+
   const nextQuestion = useCallback(
-    (customMode = mode) => {
+    (poolOverride?: CountryData[]) => {
       sound.playClick();
       setSelectedOption(null);
       setIsAnswered(false);
-
-      // Pick target country
-      const target = COUNTRIES[Math.floor(Math.random() * COUNTRIES.length)];
-      setCurrentCountry(target);
-
-      // Pick 3 distractors
-      const distractors = COUNTRIES.filter((c) => c.name !== target.name)
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 3);
-
-      const allOptions = [target, ...distractors].sort(() => Math.random() - 0.5);
-      setOptions(allOptions);
+      pickQuestionFromPool(poolOverride ?? countriesPool);
     },
-    [mode]
+    [countriesPool, pickQuestionFromPool]
   );
 
   const resetGame = useCallback(
-    (customMode = mode) => {
+    (customMode: GameMode = mode) => {
       setMode(customMode);
       setScore(0);
       setStreak(0);
       setQuestionNumber(1);
       setGameOver(false);
-      nextQuestion(customMode);
+      setEarnedXp(null);
+      submittedRunRef.current = false;
+      setSelectedOption(null);
+      setIsAnswered(false);
+      pickQuestionFromPool(countriesPool);
     },
-    [mode, nextQuestion]
+    [countriesPool, mode, pickQuestionFromPool]
   );
-
-  useEffect(() => {
-    resetGame();
-  }, [resetGame]);
 
   const handleSelectOption = (choice: CountryData) => {
     if (isAnswered || gameOver) return;
@@ -107,7 +160,7 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
     setSelectedOption(choice);
     setIsAnswered(true);
 
-    const isCorrect = choice.name === currentCountry.name;
+    const isCorrect = choice.code === currentCountry.code;
     if (isCorrect) {
       setScore((s) => s + 10);
       setStreak((st) => st + 1);
@@ -120,6 +173,17 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
     if (questionNumber >= TOTAL_QUESTIONS) {
       setGameOver(true);
       confetti({ particleCount: 70, spread: 60 });
+      if (!submittedRunRef.current) {
+        submittedRunRef.current = true;
+        void submitGameResultOnce({
+          activitySlug,
+          score,
+          accuracy: Math.round((score / (TOTAL_QUESTIONS * 10)) * 100),
+          resultId: createRunResultId(activitySlug),
+        }).then((res) => {
+          if (res?.pointsEarned) setEarnedXp(res.pointsEarned);
+        });
+      }
     } else {
       setQuestionNumber((n) => n + 1);
       nextQuestion();
@@ -129,25 +193,27 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
   return (
     <div className="w-full max-w-xl mx-auto flex flex-col items-center gap-4 select-none">
       {/* Top Header Mode Toggle */}
-      <div className="w-full bg-white border border-[#E8E8E5] rounded-2xl p-3 shadow-xs flex items-center justify-between gap-2">
+      <div className="w-full bg-card border border-border rounded-2xl p-3 shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <button
+            type="button"
             onClick={() => resetGame("flag-to-country")}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               mode === "flag-to-country"
-                ? "bg-[#6366F1] text-white shadow-xs"
-                : "bg-[#F0F0ED] text-[#6B7280] hover:text-[#202124]"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-muted text-muted-foreground hover:text-foreground"
             }`}
           >
             <Flag className="w-3.5 h-3.5 inline mr-1" />
             <span>Guess Country</span>
           </button>
           <button
+            type="button"
             onClick={() => resetGame("country-to-flag")}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               mode === "country-to-flag"
-                ? "bg-[#6366F1] text-white shadow-xs"
-                : "bg-[#F0F0ED] text-[#6B7280] hover:text-[#202124]"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "bg-muted text-muted-foreground hover:text-foreground"
             }`}
           >
             <Globe className="w-3.5 h-3.5 inline mr-1" />
@@ -157,14 +223,16 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
 
         {/* Streak and Score */}
         <div className="flex items-center gap-3 text-xs font-bold">
-          <div className="text-[#F97316] flex items-center gap-1">
+          <div className="text-orange-500 flex items-center gap-1">
             <Flame className="w-3.5 h-3.5" />
             <span>{streak} Streak</span>
           </div>
-          <div className="text-[#202124]">Score: {score}</div>
+          <div className="text-foreground">Score: {score}</div>
           <button
+            type="button"
             onClick={() => resetGame()}
-            className="p-1.5 rounded-xl bg-[#F0F0ED] text-[#6B7280] hover:text-[#202124] transition-colors cursor-pointer"
+            aria-label="Restart flag quiz"
+            className="p-1.5 rounded-xl bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -173,31 +241,38 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
 
       {/* Main Challenge Card */}
       {!gameOver ? (
-        <div className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center gap-6">
-          <div className="w-full flex items-center justify-between text-xs font-bold text-[#6B7280]">
+        <div className="w-full bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center gap-6">
+          <div className="w-full flex items-center justify-between text-xs font-bold text-muted-foreground">
             <span>
               Question {questionNumber} of {TOTAL_QUESTIONS}
             </span>
-            <span className="text-[#6366F1]">{currentCountry.continent}</span>
+            <span className="text-primary">
+              {currentCountry.continent} ·{" "}
+              {apiSource === "restcountries" ? `${countriesPool.length} Nations Live` : "ISO Regions"}
+            </span>
           </div>
 
-          {/* Prominent Question Target */}
           {mode === "flag-to-country" ? (
-            <div className="flex flex-col items-center gap-2">
-              <span className="text-[100px] leading-none drop-shadow-md transition-transform hover:scale-105">
-                {currentCountry.emoji}
-              </span>
-              <p className="text-xs text-[#6B7280] font-medium">
+            <div className="flex flex-col items-center gap-3">
+              <div className="w-44 h-28 rounded-2xl overflow-hidden border border-border shadow-md bg-muted/40 flex items-center justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={currentCountry.flagUrl}
+                  alt="Mystery country flag"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground font-medium">
                 Which nation does this flag represent?
               </p>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2 text-center">
-              <h2 className="text-2xl sm:text-3xl font-black text-[#202124] tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
                 {currentCountry.name}
               </h2>
-              <p className="text-xs text-[#6B7280] font-medium">
-                Capital: <strong className="text-[#202124]">{currentCountry.capital}</strong>
+              <p className="text-xs text-muted-foreground font-medium">
+                Capital: <strong className="text-foreground">{currentCountry.capital}</strong>
               </p>
             </div>
           )}
@@ -205,10 +280,11 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
           {/* 4 Answer Options */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
             {options.map((opt, idx) => {
-              const isSelected = selectedOption?.name === opt.name;
-              const isCorrect = opt.name === currentCountry.name;
+              const isSelected = selectedOption?.code === opt.code;
+              const isCorrect = opt.code === currentCountry.code;
 
-              let style = "bg-[#F7F7F5] border-[#E8E8E5] text-[#202124] hover:bg-[#EEF2FF] hover:border-[#C7D2FE]";
+              let style =
+                "bg-muted/40 border-border text-foreground hover:bg-primary/10 hover:border-primary/40";
 
               if (isAnswered) {
                 if (isCorrect) {
@@ -216,43 +292,49 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
                 } else if (isSelected) {
                   style = "bg-rose-500 text-white border-rose-600 shadow-sm";
                 } else {
-                  style = "bg-[#F7F7F5] text-[#9CA3AF] border-[#E8E8E5] opacity-50";
+                  style = "bg-muted/30 text-muted-foreground border-border opacity-50";
                 }
               }
 
               return (
                 <button
-                  key={idx}
+                  key={`${opt.code}-${idx}`}
+                  type="button"
                   disabled={isAnswered}
-                  data-answer="" onClick={() => handleSelectOption(opt)}
+                  data-answer=""
+                  onClick={() => handleSelectOption(opt)}
                   className={`p-4 rounded-2xl border-2 font-bold text-sm flex items-center justify-between transition-all cursor-pointer active:scale-98 ${style}`}
                 >
-                  <div className="flex items-center gap-3">
-                    {mode === "country-to-flag" ? (
-                      <span className="text-3xl">{opt.emoji}</span>
-                    ) : null}
-                    <span>{opt.name}</span>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {mode === "country-to-flag" && (
+                      <span className="text-2xl shrink-0" aria-hidden="true">
+                        {toFlagEmoji(opt.code)}
+                      </span>
+                    )}
+                    <span className="truncate">{opt.name}</span>
                   </div>
 
-                  {isAnswered && isCorrect && <CheckCircle2 className="w-4 h-4 text-white" />}
+                  {isAnswered && isCorrect && (
+                    <CheckCircle2 className="w-4 h-4 text-white shrink-0" />
+                  )}
                   {isAnswered && isSelected && !isCorrect && (
-                    <XCircle className="w-4 h-4 text-white" />
+                    <XCircle className="w-4 h-4 text-white shrink-0" />
                   )}
                 </button>
               );
             })}
           </div>
 
-          {/* Continue Button when Answered */}
           {isAnswered && (
-            <div className="w-full flex items-center justify-between pt-2 border-t border-[#F0F0ED] animate-in fade-in">
-              <span className="text-xs font-semibold text-[#6B7280]">
-                Capital: <strong className="text-[#202124]">{currentCountry.capital}</strong>
+            <div className="w-full flex items-center justify-between pt-2 border-t border-border animate-in fade-in">
+              <span className="text-xs font-semibold text-muted-foreground">
+                Capital: <strong className="text-foreground">{currentCountry.capital}</strong>
               </span>
 
               <button
+                type="button"
                 onClick={handleContinue}
-                className="px-6 py-2.5 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-primary hover:opacity-90 text-primary-foreground font-bold text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
               >
                 <span>{questionNumber >= TOTAL_QUESTIONS ? "View Results" : "Next Flag"}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -261,19 +343,24 @@ export function FlagCountryQuiz({ activitySlug = "flag-country-quiz" }: Props) {
           )}
         </div>
       ) : (
-        /* Results View */
-        <div className="w-full bg-white border border-[#E8E8E5] rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-4 animate-in zoom-in-95">
-          <div className="w-16 h-16 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5] flex items-center justify-center text-3xl">
+        <div className="w-full bg-card border border-border rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center text-center space-y-4 animate-in zoom-in-95">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-3xl">
             🏆
           </div>
-          <h3 className="text-2xl font-black text-[#202124]">Flag Quiz Completed!</h3>
-          <p className="text-xs text-[#6B7280]">
+          <h3 className="text-2xl font-black text-foreground">Flag Quiz Completed!</h3>
+          <p className="text-xs text-muted-foreground">
             You scored {score} points out of {TOTAL_QUESTIONS * 10} possible!
           </p>
+          {earnedXp && earnedXp > 0 && (
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+              <Sparkles className="w-3 h-3" />+{earnedXp} XP Earned
+            </span>
+          )}
 
           <button
+            type="button"
             onClick={() => resetGame()}
-            className="px-6 py-2.5 rounded-xl bg-[#F97316] text-white font-bold text-xs shadow-md"
+            className="px-6 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md cursor-pointer"
           >
             Play Again
           </button>

@@ -1,27 +1,58 @@
 "use client";
-import {useGameClock} from "@/components/game/Session";
-import type {GameTask} from "@/lib/game/clock";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useGameClock } from "@/components/game/Session";
+import type { GameTask } from "@/lib/game/clock";
+import { useState, useEffect, useCallback } from "react";
 import confetti from "canvas-confetti";
-import { Clock, CheckCircle2, XCircle, ArrowRight, RotateCcw, Trophy, Gift, HelpCircle, Sparkles, Shuffle } from "lucide-react";
+import {
+  Clock,
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+  RotateCcw,
+  Trophy,
+  Gift,
+  HelpCircle,
+  Sparkles,
+  Shuffle,
+} from "lucide-react";
 import { RewardedAdModal } from "@/components/ads/RewardedAdModal";
 import { getQuizIcon } from "@/lib/icons";
 import { sound } from "@/lib/audio";
 import Link from "next/link";
 
-interface Question {
+interface QuizQuestionInput {
   id: string;
   question: string;
-  optionsJson: string;
+  options: string[];
   points: number;
+  flagUrl?: string;
+  countryCode?: string;
+  category?: string;
 }
 
 interface PreparedQuestion {
   id: string;
   question: string;
   points: number;
+  flagUrl?: string;
+  countryCode?: string;
+  category?: string;
   options: { text: string; originalIndex: number }[];
+}
+
+interface QuizResultState {
+  score: number;
+  totalQuestions: number;
+  accuracy: number;
+  pointsEarned: number;
+  percentile: number;
+  reviewDetails?: Array<{
+    questionId: string;
+    question: string;
+    isCorrect: boolean;
+    explanation: string | null;
+  }>;
 }
 
 interface QuizPlayerProps {
@@ -32,84 +63,112 @@ interface QuizPlayerProps {
     description: string;
     timeLimit: number;
     thumbnail: string;
-    questions: Question[];
+    questions: QuizQuestionInput[];
+    roundToken?: string;
+    source?: string;
   };
 }
 
-// Fisher-Yates shuffle algorithm
-function shuffleArray<T>(array: T[]): T[] {
-  const arr = [...array];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+function buildPreparedQuestions(questions: QuizQuestionInput[]): PreparedQuestion[] {
+  return questions.map((q) => ({
+    id: q.id,
+    question: q.question,
+    points: q.points,
+    flagUrl: q.flagUrl,
+    countryCode: q.countryCode,
+    category: q.category,
+    options: q.options.map((text, idx) => ({
+      text,
+      originalIndex: idx,
+    })),
+  }));
 }
 
-const QUESTIONS_PER_GAME = 6;
+function formatSourceBadge(source?: string): string {
+  if (source === "opentdb") return "Live Open Trivia DB";
+  if (source === "restcountries") return "Live REST Countries";
+  if (source === "hybrid") return "Live API + Procedural";
+  if (source === "procedural") return "Dynamic Generator";
+  return "Live Quiz";
+}
 
 export function QuizPlayer({ quiz }: QuizPlayerProps) {
-  const clock=useGameClock();
-  // Prepare questions with random sample, shuffled order and shuffled options
-  const prepareQuestions = useCallback((): PreparedQuestion[] => {
-    const shuffledPool = shuffleArray(quiz.questions);
-    const selectedQuestions = shuffledPool.slice(0, Math.min(shuffledPool.length, QUESTIONS_PER_GAME));
-    
-    return selectedQuestions.map((q) => {
-      let rawOptions: string[] = [];
-      try {
-        rawOptions = JSON.parse(q.optionsJson);
-      } catch {
-        rawOptions = [];
-      }
-      const indexedOptions = rawOptions.map((text, idx) => ({
-        text,
-        originalIndex: idx,
-      }));
-      return {
-        id: q.id,
-        question: q.question,
-        points: q.points,
-        options: shuffleArray(indexedOptions),
-      };
-    });
-  }, [quiz.questions]);
+  const clock = useGameClock();
 
-  const [preparedQuestions, setPreparedQuestions] = useState<PreparedQuestion[]>([]);
+  const [preparedQuestions, setPreparedQuestions] = useState<PreparedQuestion[]>(() =>
+    buildPreparedQuestions(quiz.questions)
+  );
+  const [roundToken, setRoundToken] = useState<string | undefined>(quiz.roundToken);
+  const [sourceLabel, setSourceLabel] = useState<string | undefined>(quiz.source);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
   const [timeLeft, setTimeLeft] = useState(quiz.timeLimit || 15);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [result, setResult] = useState<any>(null);
+  const [isReloading, setIsReloading] = useState(false);
+  const [result, setResult] = useState<QuizResultState | null>(null);
   const [showRewardedAd, setShowRewardedAd] = useState(false);
-
-  // Initialize questions on mount
-  useEffect(() => {
-    setPreparedQuestions(prepareQuestions());
-  }, [prepareQuestions]);
 
   const currentQ = preparedQuestions[currentIdx];
 
-  // Question Timer
-  useEffect(() => {
-    let timer: GameTask;
-    if (!result && timeLeft > 0 && preparedQuestions.length > 0) {
-      timer = clock.delay(() => setTimeLeft((t) => t - 1), 1000);
-    } else if (!result && timeLeft === 0 && preparedQuestions.length > 0) {
-      handleTimeExpire();
-    }
-    return () => clock.cancel(timer);
-  }, [timeLeft, result, currentIdx, preparedQuestions.length]);
+  const submitQuiz = useCallback(
+    async (answers: Record<string, number>) => {
+      try {
+        setIsSubmitting(true);
+        const res = await fetch("/api/quizzes/result", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            quizSlug: quiz.slug,
+            answers,
+            ...(roundToken ? { roundToken } : {}),
+          }),
+        });
 
-  const handleTimeExpire = () => {
+        const data = (await res.json()) as QuizResultState;
+        setResult(data);
+
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("bored:xp_updated"));
+        }
+
+        if (data.accuracy >= 70) {
+          sound.playWin();
+          confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+        } else {
+          sound.playIncorrect();
+        }
+      } catch (err) {
+        console.error("Quiz evaluation error:", err);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [quiz.slug, roundToken]
+  );
+
+  const handleTimeExpire = useCallback(() => {
     if (currentIdx + 1 < preparedQuestions.length) {
       sound.playIncorrect();
       setCurrentIdx((i) => i + 1);
       setTimeLeft(quiz.timeLimit || 15);
     } else {
-      submitQuiz(selectedAnswers);
+      void submitQuiz(selectedAnswers);
     }
-  };
+  }, [currentIdx, preparedQuestions.length, quiz.timeLimit, selectedAnswers, submitQuiz]);
+
+  // Question Timer
+  useEffect(() => {
+    let timer: GameTask | undefined;
+    if (!result && !isReloading && timeLeft > 0 && preparedQuestions.length > 0) {
+      timer = clock.delay(() => setTimeLeft((t) => t - 1), 1000);
+    } else if (!result && !isReloading && timeLeft === 0 && preparedQuestions.length > 0) {
+      const expireTask = clock.delay(() => handleTimeExpire(), 0);
+      return () => clock.cancel(expireTask);
+    }
+    return () => {
+      if (timer) clock.cancel(timer);
+    };
+  }, [clock, handleTimeExpire, isReloading, preparedQuestions.length, result, timeLeft]);
 
   const handleSelectOption = (originalIndex: number) => {
     if (!currentQ || selectedAnswers[currentQ.id] !== undefined) return;
@@ -123,104 +182,110 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
         setCurrentIdx((i) => i + 1);
         setTimeLeft(quiz.timeLimit || 15);
       } else {
-        submitQuiz(nextAnswers);
+        void submitQuiz(nextAnswers);
       }
     }, 380);
   };
 
-  const submitQuiz = async (answers: Record<string, number>) => {
+  const restartQuiz = async () => {
+    sound.playClick();
+    setIsReloading(true);
     try {
-      setIsSubmitting(true);
-      const res = await fetch("/api/quizzes/result", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          quizSlug: quiz.slug,
-          answers,
-        }),
-      });
-
-      const data = await res.json();
-      setResult(data);
-
-      if (data.accuracy >= 70) {
-        sound.playWin();
-        confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+      const res = await fetch(
+        `/api/quizzes/questions?slug=${encodeURIComponent(quiz.slug)}&amount=8`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          questions: QuizQuestionInput[];
+          roundToken?: string;
+          source?: string;
+        };
+        if (Array.isArray(data.questions) && data.questions.length > 0) {
+          setPreparedQuestions(buildPreparedQuestions(data.questions));
+          setRoundToken(data.roundToken);
+          setSourceLabel(data.source);
+        }
       } else {
-        sound.playIncorrect();
+        setPreparedQuestions(buildPreparedQuestions(quiz.questions));
       }
-    } catch (err) {
-      console.error("Quiz evaluation error:", err);
+    } catch {
+      setPreparedQuestions(buildPreparedQuestions(quiz.questions));
     } finally {
-      setIsSubmitting(false);
+      setCurrentIdx(0);
+      setSelectedAnswers({});
+      setTimeLeft(quiz.timeLimit || 15);
+      setResult(null);
+      setIsReloading(false);
     }
   };
 
-  const restartQuiz = () => {
-    sound.playClick();
-    setPreparedQuestions(prepareQuestions());
-    setCurrentIdx(0);
-    setSelectedAnswers({});
-    setTimeLeft(quiz.timeLimit || 15);
-    setResult(null);
-  };
-
-  // Loading state
-  if (isSubmitting) {
+  if (isSubmitting || isReloading) {
     return (
-      <div className="w-full max-w-xl mx-auto p-12 text-center rounded-3xl bg-white border border-slate-200 shadow-xl space-y-4">
+      <div className="w-full max-w-xl mx-auto p-12 text-center rounded-3xl bg-card border border-border shadow-xl space-y-4">
         <div className="w-12 h-12 mx-auto border-4 border-violet-600 border-t-transparent rounded-full animate-spin" />
-        <h3 className="text-xl font-bold text-slate-900">Grading your answers...</h3>
-        <p className="text-sm text-slate-500">Checking results against the leaderboard</p>
+        <h3 className="text-xl font-bold text-foreground">
+          {isReloading ? "Fetching fresh live questions..." : "Grading your answers..."}
+        </h3>
+        <p className="text-sm text-muted-foreground">
+          {isReloading
+            ? "Connecting to live trivia & geography APIs"
+            : "Checking results against the leaderboard"}
+        </p>
       </div>
     );
   }
 
-  // Result View
   if (result) {
     return (
       <div className="w-full max-w-2xl mx-auto space-y-6">
-        <div className="p-8 sm:p-10 rounded-3xl bg-white border border-slate-200 shadow-xl text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-violet-50 text-violet-700 border border-violet-200">
-            <Trophy className="w-3.5 h-3.5 text-violet-600" />
+        <div className="p-8 sm:p-10 rounded-3xl bg-card border border-border shadow-xl text-center space-y-6">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/30">
+            <Trophy className="w-3.5 h-3.5" />
             <span>Quiz Complete</span>
           </div>
 
           <div className="space-y-1">
-            <div className="text-6xl font-black text-slate-900 font-mono tracking-tight">
-              {result.score} <span className="text-2xl text-slate-400 font-medium">/ {result.totalQuestions}</span>
+            <div className="text-6xl font-black text-foreground font-mono tracking-tight">
+              {result.score}{" "}
+              <span className="text-2xl text-muted-foreground font-medium">
+                / {result.totalQuestions}
+              </span>
             </div>
-            <h3 className="text-2xl font-black text-emerald-600">
+            <h3 className="text-2xl font-black text-emerald-500">
               {result.accuracy}% Accuracy
             </h3>
-            <p className="text-sm text-slate-600 pt-1">
-              You scored higher than <span className="text-violet-600 font-bold">{result.percentile}%</span> of all challengers!
+            <p className="text-sm text-muted-foreground pt-1">
+              You scored higher than{" "}
+              <span className="text-violet-500 font-bold">{result.percentile}%</span> of all
+              challengers!
             </p>
           </div>
 
-          <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-bold text-sm shadow-sm">
-            <Sparkles className="w-4 h-4 text-amber-600" />
+          <div className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300 font-bold text-sm shadow-sm">
+            <Sparkles className="w-4 h-4" />
             <span>+{result.pointsEarned} XP Earned</span>
           </div>
 
-          {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-3">
             <button
+              type="button"
               onClick={() => {
                 sound.playClick();
                 setShowRewardedAd(true);
               }}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-amber-800 bg-amber-50 border border-amber-300 hover:bg-amber-100 transition-all cursor-pointer shadow-sm"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-amber-800 dark:text-amber-200 bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25 transition-all cursor-pointer shadow-sm"
             >
-              <Gift className="w-4 h-4 text-amber-600" />
+              <Gift className="w-4 h-4" />
               <span>Watch Ad for +50 Bonus XP</span>
             </button>
 
             <button
-              onClick={restartQuiz}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer"
+              type="button"
+              onClick={() => void restartQuiz()}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-muted hover:bg-muted/80 text-foreground border border-border transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-4 h-4 text-slate-600" />
+              <RotateCcw className="w-4 h-4" />
               <span>Play Again (New Questions)</span>
             </button>
 
@@ -234,26 +299,25 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
           </div>
         </div>
 
-        {/* Answer Breakdown */}
         {result.reviewDetails && result.reviewDetails.length > 0 && (
-          <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-4">
+          <div className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-sm space-y-4">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              <h4 className="text-sm font-bold text-foreground uppercase tracking-wider">
                 Question Breakdown
               </h4>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-muted-foreground">
                 {result.score} of {result.totalQuestions} correct
               </span>
             </div>
 
             <div className="space-y-3">
-              {result.reviewDetails.map((rev: any, idx: number) => (
+              {result.reviewDetails.map((rev, idx) => (
                 <div
-                  key={idx}
+                  key={rev.questionId || idx}
                   className={`p-4 rounded-2xl border text-sm space-y-2 ${
                     rev.isCorrect
-                      ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
-                      : "bg-rose-50/70 border-rose-200 text-rose-950"
+                      ? "bg-emerald-500/10 border-emerald-500/30 text-foreground"
+                      : "bg-rose-500/10 border-rose-500/30 text-foreground"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3 font-semibold">
@@ -261,13 +325,13 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
                       {idx + 1}. {rev.question}
                     </span>
                     {rev.isCorrect ? (
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
                     ) : (
-                      <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+                      <XCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
                     )}
                   </div>
                   {rev.explanation && (
-                    <div className="flex items-start gap-2 text-xs text-slate-600 bg-white/70 p-2.5 rounded-xl border border-slate-100">
+                    <div className="flex items-start gap-2 text-xs text-muted-foreground bg-background/60 p-2.5 rounded-xl border border-border/60">
                       <HelpCircle className="w-3.5 h-3.5 text-violet-500 shrink-0 mt-0.5" />
                       <span>{rev.explanation}</span>
                     </div>
@@ -282,10 +346,14 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
           isOpen={showRewardedAd}
           onClose={() => setShowRewardedAd(false)}
           onRewardClaimed={(bonus) =>
-            setResult((prev: any) => ({
-              ...prev,
-              pointsEarned: (prev?.pointsEarned || 0) + bonus,
-            }))
+            setResult((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    pointsEarned: (prev.pointsEarned || 0) + bonus,
+                  }
+                : prev
+            )
           }
         />
       </div>
@@ -294,42 +362,43 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
 
   if (!currentQ) {
     return (
-      <div className="w-full max-w-xl mx-auto p-8 text-center bg-white rounded-3xl border border-slate-200">
-        <p className="text-slate-600">Loading quiz questions...</p>
+      <div className="w-full max-w-xl mx-auto p-8 text-center bg-card rounded-3xl border border-border">
+        <p className="text-muted-foreground">Loading quiz questions...</p>
       </div>
     );
   }
 
   return (
     <div className="w-full max-w-xl mx-auto space-y-5">
-      {/* Top Question Progress & Timer */}
-      <div className="flex items-center justify-between p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
+      <div className="flex items-center justify-between p-4 rounded-2xl bg-card border border-border shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-violet-50 border border-violet-100 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center">
             {getQuizIcon(quiz.slug, "w-5 h-5")}
           </div>
           <div>
-            <span className="text-xs font-bold text-slate-900 block">
+            <span className="text-xs font-bold text-foreground block">
               Question {currentIdx + 1} of {preparedQuestions.length}
             </span>
-            <span className="text-[11px] text-slate-500 flex items-center gap-1">
-              <Shuffle className="w-3 h-3 text-violet-500" /> Random {preparedQuestions.length} from pool of {quiz.questions.length}
+            <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+              <Shuffle className="w-3 h-3 text-violet-500" />
+              {formatSourceBadge(sourceLabel)}
             </span>
           </div>
         </div>
 
-        <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono text-xs font-bold ${
-          timeLeft <= 5 
-            ? "bg-rose-50 border-rose-200 text-rose-700 animate-pulse" 
-            : "bg-violet-50 border-violet-200 text-violet-700"
-        }`}>
+        <div
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono text-xs font-bold ${
+            timeLeft <= 5
+              ? "bg-rose-500/15 border-rose-500/35 text-rose-500 animate-pulse"
+              : "bg-violet-500/15 border-violet-500/35 text-violet-600 dark:text-violet-300"
+          }`}
+        >
           <Clock className="w-3.5 h-3.5" />
           <span>{timeLeft}s</span>
         </div>
       </div>
 
-      {/* Progress Bar */}
-      <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+      <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
         <div
           className="bg-violet-600 h-full transition-all duration-300"
           style={{
@@ -338,32 +407,45 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
         />
       </div>
 
-      {/* Question Card */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-6">
-        <h3 className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
+      <div className="p-6 sm:p-8 rounded-3xl bg-card border border-border shadow-sm space-y-6">
+        {currentQ.flagUrl && (
+          <div className="w-40 h-26 mx-auto rounded-xl overflow-hidden border border-border shadow-sm bg-muted/40">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={currentQ.flagUrl}
+              alt="Country flag clue"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+
+        <h3 className="text-xl sm:text-2xl font-bold text-foreground leading-snug">
           {currentQ.question}
         </h3>
 
-        {/* Shuffled Options */}
         <div className="space-y-3">
           {currentQ.options.map((opt, i) => {
             const isSelected = selectedAnswers[currentQ.id] === opt.originalIndex;
             return (
               <button
                 key={i}
-                data-answer="" onClick={() => handleSelectOption(opt.originalIndex)}
+                type="button"
+                data-answer=""
+                onClick={() => handleSelectOption(opt.originalIndex)}
                 className={`w-full p-4 rounded-2xl border text-left text-sm font-semibold transition-all flex items-center justify-between cursor-pointer ${
                   isSelected
                     ? "bg-violet-600 text-white border-violet-600 shadow-md shadow-violet-500/20 scale-[1.01]"
-                    : "bg-slate-50/70 border-slate-200 text-slate-800 hover:bg-violet-50/50 hover:border-violet-300 hover:text-violet-900"
+                    : "bg-muted/40 border-border text-foreground hover:bg-violet-500/10 hover:border-violet-500/40"
                 }`}
               >
                 <span>{opt.text}</span>
-                <span className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold transition-colors ${
-                  isSelected
-                    ? "bg-white/20 text-white"
-                    : "bg-white border border-slate-200 text-slate-600"
-                }`}>
+                <span
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold transition-colors ${
+                    isSelected
+                      ? "bg-white/20 text-white"
+                      : "bg-card border border-border text-muted-foreground"
+                  }`}
+                >
                   {String.fromCharCode(65 + i)}
                 </span>
               </button>
@@ -374,11 +456,12 @@ export function QuizPlayer({ quiz }: QuizPlayerProps) {
 
       <div className="text-center">
         <button
-          onClick={restartQuiz}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+          type="button"
+          onClick={() => void restartQuiz()}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Restart Quiz</span>
+          <span>Load New Live Questions</span>
         </button>
       </div>
     </div>

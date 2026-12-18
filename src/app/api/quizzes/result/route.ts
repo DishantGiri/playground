@@ -3,10 +3,12 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { awardUserPointsAndCheckAchievements, POINTS_CONFIG } from "@/lib/gamification";
+import { getDynamicQuizMeta, verifyDynamicRoundToken } from "@/lib/dynamicQuizzes";
 
 const QuizSubmitSchema = z.object({
   quizSlug: z.string(),
   answers: z.record(z.string(), z.number().int().nonnegative()),
+  roundToken: z.string().optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -24,29 +26,36 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { quizSlug, answers } = parsed.data;
+    const { quizSlug, answers, roundToken } = parsed.data;
+    const dynamicMeta = getDynamicQuizMeta(quizSlug);
 
-    const quiz = await prisma.quiz.findUnique({
+    let quiz = await prisma.quiz.findUnique({
       where: { slug: quizSlug },
       include: { questions: true },
     });
+
+    if (!quiz && dynamicMeta) {
+      quiz = await prisma.quiz.upsert({
+        where: { slug: dynamicMeta.slug },
+        create: {
+          id: dynamicMeta.id,
+          slug: dynamicMeta.slug,
+          title: dynamicMeta.title,
+          description: dynamicMeta.description,
+          category: dynamicMeta.category,
+          difficulty: dynamicMeta.difficulty,
+          timeLimit: dynamicMeta.timeLimit,
+          thumbnail: dynamicMeta.thumbnail,
+        },
+        update: {},
+        include: { questions: true },
+      });
+    }
 
     if (!quiz) {
       return NextResponse.json({ error: "Quiz not found" }, { status: 404 });
     }
 
-    const answeredKeys = Object.keys(answers);
-    const relevantQuestions = answeredKeys.length > 0
-      ? quiz.questions.filter((q) => answeredKeys.includes(q.id))
-      : quiz.questions;
-
-    const totalQuestions = relevantQuestions.length;
-    if (totalQuestions === 0) {
-      return NextResponse.json({ error: "Quiz has no questions" }, { status: 400 });
-    }
-
-    // Evaluate answers strictly on the server
-    let correctCount = 0;
     const reviewDetails: Array<{
       questionId: string;
       question: string;
@@ -56,21 +65,64 @@ export async function POST(req: NextRequest) {
       explanation: string | null;
     }> = [];
 
-    for (const q of relevantQuestions) {
-      const userSelected = answers[q.id];
-      const isCorrect = userSelected === q.correctAnswer;
-      if (isCorrect) {
-        correctCount += 1;
+    let correctCount = 0;
+    let totalQuestions = 0;
+
+    if (roundToken) {
+      const verifiedAnswers = verifyDynamicRoundToken(roundToken, quizSlug);
+      if (!verifiedAnswers) {
+        return NextResponse.json(
+          { error: "Invalid or expired quiz round token" },
+          { status: 400 }
+        );
       }
 
-      reviewDetails.push({
-        questionId: q.id,
-        question: q.question,
-        selected: userSelected,
-        correct: q.correctAnswer,
-        isCorrect,
-        explanation: q.explanation,
-      });
+      const entries = Object.entries(verifiedAnswers);
+      totalQuestions = entries.length;
+      if (totalQuestions === 0) {
+        return NextResponse.json({ error: "Quiz round has no questions" }, { status: 400 });
+      }
+
+      for (const [questionId, truth] of entries) {
+        const userSelected = answers[questionId];
+        const isCorrect = userSelected === truth.correctAnswer;
+        if (isCorrect) correctCount += 1;
+
+        reviewDetails.push({
+          questionId,
+          question: truth.question,
+          selected: userSelected,
+          correct: truth.correctAnswer,
+          isCorrect,
+          explanation: truth.explanation,
+        });
+      }
+    } else {
+      const answeredKeys = Object.keys(answers);
+      const relevantQuestions =
+        answeredKeys.length > 0
+          ? quiz.questions.filter((q) => answeredKeys.includes(q.id))
+          : quiz.questions;
+
+      totalQuestions = relevantQuestions.length;
+      if (totalQuestions === 0) {
+        return NextResponse.json({ error: "Quiz has no questions" }, { status: 400 });
+      }
+
+      for (const q of relevantQuestions) {
+        const userSelected = answers[q.id];
+        const isCorrect = userSelected === q.correctAnswer;
+        if (isCorrect) correctCount += 1;
+
+        reviewDetails.push({
+          questionId: q.id,
+          question: q.question,
+          selected: userSelected,
+          correct: q.correctAnswer,
+          isCorrect,
+          explanation: q.explanation,
+        });
+      }
     }
 
     const accuracy = Math.round((correctCount / totalQuestions) * 100);
@@ -83,7 +135,6 @@ export async function POST(req: NextRequest) {
       pointsEarned += POINTS_CONFIG.COMPLETE_QUIZ;
     }
 
-    // Record QuizResult
     await prisma.quizResult.create({
       data: {
         userId: userId || null,
@@ -95,7 +146,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Calculate percentile ranking against previous attempts
     const totalPreviousResults = await prisma.quizResult.count({
       where: { quizId: quiz.id },
     });
@@ -108,7 +158,6 @@ export async function POST(req: NextRequest) {
         ? Math.min(99, Math.max(15, Math.round((lowerResults / totalPreviousResults) * 100)))
         : Math.round((correctCount / totalQuestions) * 90);
 
-    // Gamification for authenticated users
     let gamificationResult = null;
     if (userId) {
       gamificationResult = await awardUserPointsAndCheckAchievements(
@@ -121,23 +170,18 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({
-      success: true,
       score: correctCount,
       totalQuestions,
       accuracy,
-      percentile,
       pointsEarned,
-      isPerfect,
+      percentile,
       reviewDetails,
-      user: gamificationResult?.user,
-      newUnlockedAchievements: gamificationResult?.newUnlockedAchievements || [],
-      dailyChallengeCompleted: gamificationResult?.dailyChallengeCompleted || false,
-      isGuest: !userId,
+      gamification: gamificationResult,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Quiz evaluation error:", error);
     return NextResponse.json(
-      { error: "Internal server error" },
+      { error: "Failed to evaluate quiz submission" },
       { status: 500 }
     );
   }
