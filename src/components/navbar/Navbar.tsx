@@ -49,13 +49,16 @@ export function Navbar() {
   const [liveLevel, setLiveLevel] = useState<number | null>(null);
 
   useEffect(() => {
-    const saved = getSavedPlayerName();
-    if (saved) {
-      setPlayerName(saved);
-    } else if (session?.user?.name) {
-      setPlayerName(session.user.name.split(" ")[0]);
-    }
-    setPlayerAvatar(getSavedAvatar());
+    const t = setTimeout(() => {
+      const saved = getSavedPlayerName();
+      if (saved) {
+        setPlayerName(saved);
+      } else if (session?.user?.name) {
+        setPlayerName(session.user.name.split(" ")[0]);
+      }
+      setPlayerAvatar(getSavedAvatar());
+    }, 0);
+    return () => clearTimeout(t);
   }, [session?.user?.name]);
 
   useEffect(() => {
@@ -128,7 +131,7 @@ export function Navbar() {
   const isGameplayPage = pathname?.startsWith("/play/") || pathname?.startsWith("/quiz/");
   const isRoomPage = pathname?.startsWith("/room/");
   const user = session?.user;
-  const isAdmin = (user as any)?.role === "ADMIN";
+  const isAdmin = (user as { role?: string } | undefined)?.role === "ADMIN";
 
   if (isRoomPage || isGameplayPage) {
     return null;
