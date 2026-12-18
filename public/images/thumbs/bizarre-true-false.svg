@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bg-btf" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1A1025"/>
+      <stop offset="1" stop-color="#7C2D12"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-btf)"/>
+  <rect x="135" y="102" width="160" height="156" rx="28" fill="#141821" stroke="#22C55E" stroke-width="4"/>
+  <rect x="345" y="102" width="160" height="156" rx="28" fill="#141821" stroke="#F87171" stroke-width="4"/>
+  <path d="M180 182L204 206L252 156" stroke="#B8F13B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M396 154L454 212M454 154L396 212" stroke="#F87171" stroke-width="12" stroke-linecap="round"/>
+</svg>

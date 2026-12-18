@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPageMetadata, canonicalUrl, SITE_URL } from "../src/lib/seo";
+import { buildPageMetadata, canonicalUrl, HOME_FAQS, SITE_URL } from "../src/lib/seo";
+import { getActivityImage } from "../src/lib/activityImages";
 import {
   CATEGORY_LIST,
   getCategoryMeta,
@@ -111,4 +112,18 @@ test("Every catalog entry has unique title, H1, rules, controls, FAQs, and valid
       assert.notEqual(rel, item.slug, `Self-referencing related slug on ${item.slug}`);
     }
   }
+});
+
+test("Catalog uses unique thumbnails per game and exposes complete FAQ", () => {
+  const catalog = getUnifiedCatalog();
+  const seenImages = new Map<string, string>();
+  for (const item of catalog) {
+    const img = getActivityImage(item);
+    assert.ok(
+      !seenImages.has(img),
+      `Duplicate thumbnail ${img} shared by ${seenImages.get(img)} and ${item.slug}`
+    );
+    seenImages.set(img, item.slug);
+  }
+  assert.equal(HOME_FAQS.length, 10);
 });

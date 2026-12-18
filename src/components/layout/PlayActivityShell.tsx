@@ -1,7 +1,9 @@
 "use client";
 
-import {useEffect} from "react";
-import {GameShell} from "../game/GameShell";
+import { useEffect } from "react";
+import { GameShell } from "../game/GameShell";
+import { getCategoryMeta, getPrimaryCategorySlugForItem } from "@/lib/categoryCatalog";
+import { recordGameSession, updateLatestSessionDuration } from "@/lib/playHistory";
 
 interface Props {
   activity: {
@@ -22,15 +24,21 @@ export function PlayActivityShell({ activity, children, guide }: Props) {
 
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem(
-          "bored_last_game",
-          JSON.stringify({ slug: activity.slug, title: activity.title })
-        );
-      } catch {}
-    }
-  }, [activity.slug, activity.title]);
+    const startedAt = Date.now();
+    const catSlug = getPrimaryCategorySlugForItem(activity.slug, activity.category);
+    const catLabel = getCategoryMeta(catSlug)?.name.replace(/ & .*| Games/g, "") ?? "Arcade";
+    recordGameSession({
+      slug: activity.slug,
+      title: activity.title,
+      category: catLabel,
+      playedAt: startedAt,
+      durationSec: 30,
+    });
+    return () => {
+      const elapsedSec = Math.round((Date.now() - startedAt) / 1000);
+      updateLatestSessionDuration(activity.slug, startedAt, elapsedSec);
+    };
+  }, [activity.slug, activity.title, activity.category]);
 
   return (
     <GameShell
