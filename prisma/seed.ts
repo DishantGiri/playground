@@ -1,22 +1,8 @@
 import "dotenv/config";
-import { PrismaClient } from "@prisma/client";
-import { PrismaMariaDb } from "@prisma/adapter-mariadb";
-import { ensureDatabaseExists, resolveDatabaseConfig } from "../src/lib/ensureDatabase";
+import { prisma } from "../src/lib/prisma";
+import { ensureDatabaseExists } from "../src/lib/ensureDatabase";
 import { QUIZ_CATALOG } from "../src/lib/dynamicQuizzes";
 import { syncImplementedArcadeGamesToDb } from "../src/lib/syncArcadeCatalog";
-
-const dbConfig = resolveDatabaseConfig();
-
-const adapter = new PrismaMariaDb({
-  host: dbConfig.host,
-  user: dbConfig.user,
-  password: dbConfig.password,
-  database: dbConfig.database,
-  port: dbConfig.port,
-  connectionLimit: 5,
-});
-
-const prisma = new PrismaClient({ adapter });
 
 // ==========================================
 // CATALOG-ONLY DATABASE SEEDER

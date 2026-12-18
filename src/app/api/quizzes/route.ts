@@ -4,16 +4,13 @@ import { QUIZ_CATALOG } from "@/lib/dynamicQuizzes";
 
 export async function GET() {
   try {
-    const dbQuizzes = await prisma.quiz.findMany({
-      include: {
-        _count: {
-          select: { results: true },
-        },
-      },
+    const grouped = await prisma.quizResult.groupBy({
+      by: ["quizId"],
+      _count: { _all: true },
     });
 
-    const resultCountsBySlug = new Map(
-      dbQuizzes.map((q) => [q.slug, q._count.results])
+    const resultCountsById = new Map(
+      grouped.map((row) => [row.quizId, row._count._all])
     );
 
     const quizzes = QUIZ_CATALOG.map((meta) => ({
@@ -27,7 +24,7 @@ export async function GET() {
       thumbnail: meta.thumbnail,
       _count: {
         questions: 8,
-        results: resultCountsBySlug.get(meta.slug) ?? 0,
+        results: resultCountsById.get(meta.id) ?? 0,
       },
     }));
 
